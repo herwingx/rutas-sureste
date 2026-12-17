@@ -229,6 +229,7 @@ export function MapCanvas({
   tab,
   sel,
   dark,
+  isAdmin = false,
   onToggleStop,
   onAddDetour,
   onAddPoiStop,
@@ -317,7 +318,7 @@ export function MapCanvas({
     return `https://www.google.com/maps?q=${lat},${lng}&hl=es&z=${z}&t=${t}&output=embed`;
   }, [tab, sel?.lat, sel?.lng, ruta.paradas, tiendas, baseNombre, mapType]);
 
-  const selBloqueada = Boolean(sel && !sel.nueva && sel.verificada && !sel.desbloqueada);
+  const selBloqueada = !isAdmin || Boolean(sel && !sel.nueva && sel.verificada && !sel.desbloqueada);
   const deltaMeters = sel?.orig && sel?.lat != null ? haversineM(sel.orig, sel) : 0;
   const rumbo = sel?.orig && sel?.lat != null ? rumboCardinal(sel.orig, sel) : '';
 
@@ -471,17 +472,18 @@ export function MapCanvas({
                   Street View
                 </a>
               </Button>
-              {selBloqueada ? (
-                <Button variant="secondary" size="xs" onClick={() => onUnlockSelected?.(true)}>
-                  <LockKeyOpen weight="duotone" />
-                  Desbloquear pin
-                </Button>
-              ) : (
-                <Button size="xs" onClick={() => onSaveSelected()}>
-                  <CheckCircle weight="duotone" />
-                  Guardar
-                </Button>
-              )}
+              {isAdmin &&
+                (selBloqueada ? (
+                  <Button variant="secondary" size="xs" onClick={() => onUnlockSelected?.(true)}>
+                    <LockKeyOpen weight="duotone" />
+                    Desbloquear pin
+                  </Button>
+                ) : (
+                  <Button size="xs" onClick={() => onSaveSelected()}>
+                    <CheckCircle weight="duotone" />
+                    Guardar
+                  </Button>
+                ))}
             </div>
           )}
         </Card>
@@ -820,7 +822,7 @@ export function MapCanvas({
                       {/* Píldora de Nombre y Badge Adaptada al Tema del Mapa */}
                       <span
                         className={cn(
-                          'pointer-events-none absolute left-full ml-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] shadow-md border flex items-center gap-1.5 transition-all max-w-[220px]',
+                          'pointer-events-none absolute left-full ml-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] shadow-md border flex items-center gap-1.5 transition-all max-w-55',
                           mostrarLbl ? 'inline-flex' : 'hidden group-hover:inline-flex group-hover:z-50',
                           (esSel || nums)
                             ? isDarkMap

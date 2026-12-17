@@ -237,7 +237,7 @@ export function CoordinateAuditTab({
   }, [tiendas, filtroTexto, estadoFiltro, zonaFiltro, ingenieroFiltro, ingenieros]);
 
   const tiendaActualCat = sel && !sel.nueva ? porNombre.get(sel.nombre) : null;
-  const bloqueada = Boolean(tiendaActualCat?.verificada && !sel?.desbloqueada);
+  const bloqueada = !isAdmin || Boolean(tiendaActualCat?.verificada && !sel?.desbloqueada);
   const deltaM = sel?.orig && sel?.lat != null ? haversineM(sel.orig, sel) : 0;
   const rumbo = sel?.orig && sel?.lat != null ? rumboCardinal(sel.orig, sel) : '';
 
@@ -254,11 +254,13 @@ export function CoordinateAuditTab({
       {/* ================= BARRA SUPERIOR DE CATÁLOGO ================= */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 min-w-0">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <Button size="sm" onClick={() => onOpenNewStoreModal?.()} className="h-8 text-xs">
-            <PlusCircle weight="duotone" />
-            <span>Nueva<span className="hidden sm:inline"> tienda</span></span>
-          </Button>
-          {stats.pendientes > 0 && (
+          {isAdmin && (
+            <Button size="sm" onClick={() => onOpenNewStoreModal?.()} className="h-8 text-xs">
+              <PlusCircle weight="duotone" />
+              <span>Nueva<span className="hidden sm:inline"> tienda</span></span>
+            </Button>
+          )}
+          {isAdmin && stats.pendientes > 0 && (
             <Button variant="outline" size="sm" onClick={() => onNextPending('')} className="h-8 text-xs">
               <FastForward weight="duotone" />
               <span>Siguiente ({stats.pendientes})</span>
@@ -336,18 +338,20 @@ export function CoordinateAuditTab({
                 </div>
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => setEditModalOpen(true)}
-                className="gap-1 text-xs font-medium shrink-0 h-7.5 px-2 hover:bg-muted"
-                title="Editar tipo de instalación, nombre, ECO, CECO o región"
-              >
-                <PencilSimple weight="duotone" className="h-3.5 w-3.5 text-primary" />
-                <span className="hidden sm:inline">Editar ficha</span>
-                <span className="sm:hidden">Editar</span>
-              </Button>
+              {isAdmin && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setEditModalOpen(true)}
+                  className="gap-1 text-xs font-medium shrink-0 h-7.5 px-2 hover:bg-muted"
+                  title="Editar tipo de instalación, nombre, ECO, CECO o región"
+                >
+                  <PencilSimple weight="duotone" className="h-3.5 w-3.5 text-primary" />
+                  <span className="hidden sm:inline">Editar ficha</span>
+                  <span className="sm:hidden">Editar</span>
+                </Button>
+              )}
             </div>
 
             {bloqueada ? (
@@ -383,7 +387,7 @@ export function CoordinateAuditTab({
                     </Button>
                   ) : (
                     <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/30">
-                      Coordenada Oficial
+                      {tiendaActualCat?.verificada ? 'Coordenada Oficial' : 'Solo lectura (Admin)'}
                     </Badge>
                   )}
                 </div>
@@ -506,25 +510,27 @@ export function CoordinateAuditTab({
 
             {/* Guardar / Siguiente adaptado a mobile */}
             <div className="space-y-1.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {!bloqueada && (
-                  <Button size="sm" className="w-full h-8 text-xs font-semibold" onClick={() => onSaveSelected()}>
-                    <CheckCircle weight="duotone" className="h-4 w-4 shrink-0" />
-                    <span className="truncate">Verificar y bloquear GPS</span>
-                  </Button>
-                )}
-                {!sel.nueva && stats.pendientes > 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className={cn('w-full h-8 text-xs font-medium', bloqueada && 'sm:col-span-2')}
-                    onClick={() => onNextPending()}
-                  >
-                    <span>Siguiente ({stats.pendientes})</span>
-                    <FastForward weight="duotone" className="h-4 w-4 shrink-0" />
-                  </Button>
-                )}
-              </div>
+              {isAdmin && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {!bloqueada && (
+                    <Button size="sm" className="w-full h-8 text-xs font-semibold" onClick={() => onSaveSelected()}>
+                      <CheckCircle weight="duotone" className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Verificar y bloquear GPS</span>
+                    </Button>
+                  )}
+                  {!sel.nueva && stats.pendientes > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={cn('w-full h-8 text-xs font-medium', bloqueada && 'sm:col-span-2')}
+                      onClick={() => onNextPending()}
+                    >
+                      <span>Siguiente ({stats.pendientes})</span>
+                      <FastForward weight="duotone" className="h-4 w-4 shrink-0" />
+                    </Button>
+                  )}
+                </div>
+              )}
               {onShowMap && (
                 <Button
                   type="button"
@@ -539,65 +545,67 @@ export function CoordinateAuditTab({
               )}
             </div>
 
-            <Separator className="bg-border/60" />
+            {isAdmin && <Separator className="bg-border/60" />}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="switch-auto-paste"
-                  checked={autoSaveOnPaste}
-                  onCheckedChange={onToggleAutoSaveOnPaste}
-                />
-                <Label
-                  htmlFor="switch-auto-paste"
-                  className="flex items-center gap-1.5 text-[11px] font-normal text-muted-foreground cursor-pointer"
-                >
-                  <span>Guardar al pegar</span>
-                  <Kbd>Ctrl+V</Kbd>
-                </Label>
-              </div>
-
-              <div className="flex items-center gap-1">
-                {isAdmin && tiendaActualCat?.coordsAnteriores && (
-                  <ActionTooltip
-                    label={`Restaurar coordenada anterior (${tiendaActualCat.coordsAnteriores})`}
+            {isAdmin && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="switch-auto-paste"
+                    checked={autoSaveOnPaste}
+                    onCheckedChange={onToggleAutoSaveOnPaste}
+                  />
+                  <Label
+                    htmlFor="switch-auto-paste"
+                    className="flex items-center gap-1.5 text-[11px] font-normal text-muted-foreground cursor-pointer"
                   >
+                    <span>Guardar al pegar</span>
+                    <Kbd>Ctrl+V</Kbd>
+                  </Label>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {tiendaActualCat?.coordsAnteriores && (
+                    <ActionTooltip
+                      label={`Restaurar coordenada anterior (${tiendaActualCat.coordsAnteriores})`}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => {
+                          const c = parseCoords(tiendaActualCat.coordsAnteriores);
+                          onMoveSelected(c.lat, c.lng);
+                        }}
+                      >
+                        <ArrowCounterClockwise weight="bold" />
+                        Original
+                      </Button>
+                    </ActionTooltip>
+                  )}
+                  {tiendaActualCat?.verificada && (
                     <Button
                       variant="ghost"
                       size="xs"
-                      onClick={() => {
-                        const c = parseCoords(tiendaActualCat.coordsAnteriores);
-                        onMoveSelected(c.lat, c.lng);
-                      }}
+                      onClick={() => onPatchStore({ verificada: false }, 'Marcada por revisar')}
                     >
-                      <ArrowCounterClockwise weight="bold" />
-                      Original
+                      Marcar por revisar
                     </Button>
-                  </ActionTooltip>
-                )}
-                {isAdmin && tiendaActualCat?.verificada && (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => onPatchStore({ verificada: false }, 'Marcada por revisar')}
-                  >
-                    Marcar por revisar
-                  </Button>
-                )}
-                {isAdmin && !sel.nueva && (
-                  <ActionTooltip label="Eliminar tienda del catálogo (Exclusivo Administrador)">
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="text-muted-foreground hover:text-destructive"
-                      onClick={onDeleteSelected}
-                    >
-                      <Trash />
-                    </Button>
-                  </ActionTooltip>
-                )}
+                  )}
+                  {!sel.nueva && (
+                    <ActionTooltip label="Eliminar tienda del catálogo (Exclusivo Administrador)">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={onDeleteSelected}
+                      >
+                        <Trash />
+                      </Button>
+                    </ActionTooltip>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       )}

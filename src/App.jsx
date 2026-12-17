@@ -1491,6 +1491,7 @@ export default function App() {
                 tab={tab}
                 sel={sel}
                 dark={dark}
+                isAdmin={isAdmin}
                 onToggleStop={toggleParadaMapa}
                 onAddDetour={agregarDesvio}
                 onAddPoiStop={agregarParadaPoi}
