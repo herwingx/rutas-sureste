@@ -1,4 +1,9 @@
-# Rutas Sureste
+# Neto Ops · Sureste (`rutas-sureste` v2.0)
+
+> **Documentación clave:**
+> - **[`AGENTS.md`](AGENTS.md)** — Guía maestra para modelos de IA y desarrolladores (contexto, reglas inquebrantables, comandos y mapa de módulos).
+> - **[`docs/ROADMAP.md`](docs/ROADMAP.md)** — Lo realizado, pendientes prioritarios (`Complementos Jueves`, seguridad RLS), visión ERP (Cruce de Asistencias, Inventario CEDIS) e ideas futuras.
+> - **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)** — Diagrama v2.0, los 18 endpoints REST, esquemas de Supabase y estrategia de costo `$0`.
 
 Sistema de planeación de rutas carreteras, cálculo de kilometraje/combustible para Excel y gestión geoespacial de tiendas para la región **Sureste de México** (**Chiapas, Tabasco, Campeche, Yucatán, Quintana Roo, Veracruz y Oaxaca**).
 
