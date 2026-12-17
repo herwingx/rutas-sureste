@@ -574,7 +574,7 @@ export function RouteBuilderTab({
                 {[
                   { id: 'lun_dom', label: 'Lun–Dom' },
                   { id: 'dom_sab', label: 'Dom–Sáb' },
-                  { id: 'sab_vie', label: 'Sáb–Vie' },
+                  { id: 'sab_sab', label: 'Sáb–Sáb' },
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -582,7 +582,7 @@ export function RouteBuilderTab({
                     onClick={() => handleCambiarVarianteComprobacion(opt.id)}
                     className={cn(
                       'px-2 py-0.5 rounded text-[10px] font-medium transition-all cursor-pointer',
-                      varianteComprobacion === opt.id
+                      (varianteComprobacion === opt.id || (opt.id === 'sab_sab' && varianteComprobacion === 'sab_vie'))
                         ? 'bg-card text-foreground font-semibold shadow-2xs'
                         : 'text-muted-foreground hover:text-foreground'
                     )}

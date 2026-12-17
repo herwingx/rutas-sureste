@@ -208,12 +208,12 @@ export const obtenerCicloOperativoNeto = (
         cur.setDate(startDom.getDate() + i);
         dias.push(buildDayObj(cur));
       }
-    } else if (variante === 'sab_vie') {
-      // Arranca en el Sábado correspondiente (si d es Sáb, empieza hoy; si es Dom-Vie, retrocede al Sáb anterior)
+    } else if (variante === 'sab_sab' || variante === 'sab_vie') {
+      // Arranca en el Sábado correspondiente y abarca 8 días (Sáb anterior → Sáb actual)
       const diffToSat = day === 6 ? 0 : -(day + 1);
       const startSat = new Date(d);
       startSat.setDate(d.getDate() + diffToSat);
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 8; i++) {
         const cur = new Date(startSat);
         cur.setDate(startSat.getDate() + i);
         dias.push(buildDayObj(cur));

@@ -159,6 +159,8 @@ export function BitacoraGeneratorModal({
 
   // Modo de exportación: 'ambas' (hojas COMPROBACION y ANTICIPO juntas), 'comprobacion' o 'anticipo'
   const [modoHojas, setModoHojas] = useState('ambas');
+  // Tipo de archivo: Normal (COMPROBACION / ANTICIPO) o Complemento de Jueves (COMPROBACION COMPLEMENTO / ANTICIPO COMPLEMENTO)
+  const [esComplemento, setEsComplemento] = useState(false);
 
   // Cálculo automático de semana ISO y año (Comprobación = semana actual; Anticipo = semana siguiente)
   const fechaHoyComp = new Date().toLocaleDateString('en-CA');
@@ -560,6 +562,7 @@ export function BitacoraGeneratorModal({
 
     const dataUsar = overrideData || {
       modo: modoHojas,
+      esComplemento,
       ingeniero: formIng,
       semana: modoHojas === 'anticipo' ? semanaAnticipo : semana,
       semanaComprobacion: semana,
@@ -694,7 +697,7 @@ export function BitacoraGeneratorModal({
               </div>
             )}
 
-            {/* 1. SELECCIÓN DE HOJAS A GENERAR EN EL ARCHIVO */}
+            {/* 1. SELECCIÓN DE HOJAS Y TIPO DE BITÁCORA (NORMAL VS COMPLEMENTO) */}
             <Card className="p-3 bg-primary/5 border-primary/25 space-y-2.5 min-w-0">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
@@ -703,29 +706,63 @@ export function BitacoraGeneratorModal({
                     Hojas en el archivo Excel (.xlsx)
                   </Label>
                 </div>
-                <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 rounded-lg bg-background/70 p-0.5 border border-border/60 min-w-0">
-                  {[
-                    { id: 'comprobacion', label: 'Comprobación' },
-                    { id: 'anticipo', label: 'Anticipo' },
-                    { id: 'ambas', label: 'Ambas hojas' },
-                  ].map((m) => (
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <div className="inline-flex items-center gap-0.5 rounded-lg bg-background/70 p-0.5 border border-border/60">
                     <Button
-                      key={m.id}
                       type="button"
-                      variant={modoHojas === m.id ? 'default' : 'ghost'}
+                      variant={!esComplemento ? 'default' : 'ghost'}
                       size="xs"
-                      onClick={() => setModoHojas(m.id)}
-                      className="text-[11px] h-7 px-2.5 font-medium truncate"
+                      onClick={() => setEsComplemento(false)}
+                      className="text-[11px] h-7 px-2 font-medium"
                     >
-                      {m.label}
+                      Normal
                     </Button>
-                  ))}
+                    <Button
+                      type="button"
+                      variant={esComplemento ? 'default' : 'ghost'}
+                      size="xs"
+                      onClick={() => {
+                        setEsComplemento(true);
+                        setMostrarTodasRutas(true);
+                      }}
+                      className={cn(
+                        'text-[11px] h-7 px-2 font-medium',
+                        esComplemento && 'bg-amber-600 hover:bg-amber-700 text-white'
+                      )}
+                    >
+                      Complemento (Jue)
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 rounded-lg bg-background/70 p-0.5 border border-border/60 min-w-0">
+                    {[
+                      { id: 'comprobacion', label: 'Comprobación' },
+                      { id: 'anticipo', label: 'Anticipo' },
+                      { id: 'ambas', label: 'Ambas hojas' },
+                    ].map((m) => (
+                      <Button
+                        key={m.id}
+                        type="button"
+                        variant={modoHojas === m.id ? 'default' : 'ghost'}
+                        size="xs"
+                        onClick={() => setModoHojas(m.id)}
+                        className="text-[11px] h-7 px-2.5 font-medium truncate"
+                      >
+                        {m.label}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 <span>
-                  {modoHojas === 'ambas'
+                  {esComplemento
+                    ? modoHojas === 'ambas'
+                      ? 'Genera 2 pestañas ("COMPROBACION COMPLEMENTO" y "ANTICIPO COMPLEMENTO"). Selecciona libremente los días (ej. Sáb/Dom o Lun–Mié y Jue–Lun).'
+                      : modoHojas === 'comprobacion'
+                      ? 'Genera únicamente la pestaña "COMPROBACION COMPLEMENTO" con los días que selecciones.'
+                      : 'Genera únicamente la pestaña "ANTICIPO COMPLEMENTO" con los días restantes.'
+                    : modoHojas === 'ambas'
                     ? 'Incluye 2 pestañas ("COMPROBACION" y "ANTICIPO") con continuidad automática de odómetro.'
                     : modoHojas === 'comprobacion'
                     ? 'Genera únicamente la pestaña de comprobación de gastos con saldo a favor.'

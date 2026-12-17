@@ -631,9 +631,12 @@ function construirHojaBitacora(ws, {
     ws.getCell(row, 7).border = BORDER_THIN;
   });
 
+  const esHojaComprobacion = String(nombreHoja).toUpperCase().startsWith('COMPROBACION');
+  const esHojaAnticipo = String(nombreHoja).toUpperCase().startsWith('ANTICIPO');
+
   // Fila 76: SALDO A FAVOR (solo en comprobación)
   ws.getRow(76).height = 15;
-  if (nombreHoja === 'COMPROBACION') {
+  if (esHojaComprobacion) {
     ws.getCell('F76').value = 'SALDO A FAVOR';
     ws.getCell('F76').font = { name: FONT_NAME, size: 12, bold: true };
     ws.getCell('F76').alignment = { horizontal: 'right', vertical: 'middle' };
@@ -650,7 +653,7 @@ function construirHojaBitacora(ws, {
   }
 
   // Bloque Observaciones: fila 80 en COMPROBACION, fila 79 en ANTICIPO
-  const rowObsHeader = nombreHoja === 'ANTICIPO' ? 79 : 80;
+  const rowObsHeader = esHojaAnticipo ? 79 : 80;
   const rowObsAviso = rowObsHeader + 1;
   const rowObsInicio = rowObsAviso + 1;
   const rowObsFin = rowObsInicio + 5;
@@ -673,9 +676,9 @@ function construirHojaBitacora(ws, {
   const obsCell = ws.getCell(`B${rowObsInicio}`);
   obsCell.value = (
     observaciones ||
-    (nombreHoja === 'ANTICIPO'
-      ? `ANTICIPO PARA LA SEMANA ${semana} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'TUXTLA'}.`
-      : `COMPROBACION DE RUTA SEMANA ${semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'TUXTLA'}.`)
+    (esHojaAnticipo
+      ? `${nombreHoja} PARA LA SEMANA ${semana} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'TUXTLA'}.`
+      : `${nombreHoja} DE RUTA SEMANA ${semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'TUXTLA'}.`)
   ).toUpperCase();
   obsCell.font = { name: FONT_NAME, size: 12 };
   obsCell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
@@ -695,6 +698,7 @@ function construirHojaBitacora(ws, {
  */
 export async function descargarBitacoraNetoExcel({
   modo = 'ambas', // 'ambas' | 'comprobacion' | 'anticipo'
+  esComplemento = false,
   ingeniero = {},
   semana = 44,
   semanaComprobacion = null,
@@ -734,10 +738,13 @@ export async function descargarBitacoraNetoExcel({
   // ANTICIPO arranca exactamente donde terminó el odómetro final de COMPROBACION.
   let kmInicialAnticipo = Math.round(Number(kmInicial) || 0);
 
+  const hojaCompNombre = esComplemento ? 'COMPROBACION COMPLEMENTO' : 'COMPROBACION';
+  const hojaAntNombre = esComplemento ? 'ANTICIPO COMPLEMENTO' : 'ANTICIPO';
+
   if (modo === 'ambas' || modo === 'comprobacion') {
-    const wsComp = wb.addWorksheet('COMPROBACION');
+    const wsComp = wb.addWorksheet(hojaCompNombre);
     const resComp = construirHojaBitacora(wsComp, {
-      nombreHoja: 'COMPROBACION',
+      nombreHoja: hojaCompNombre,
       ingeniero,
       semana: semanaComprobacion || semana,
       kmInicial,
@@ -756,9 +763,9 @@ export async function descargarBitacoraNetoExcel({
   }
 
   if (modo === 'ambas' || modo === 'anticipo') {
-    const wsAnt = wb.addWorksheet('ANTICIPO');
+    const wsAnt = wb.addWorksheet(hojaAntNombre);
     construirHojaBitacora(wsAnt, {
-      nombreHoja: 'ANTICIPO',
+      nombreHoja: hojaAntNombre,
       ingeniero,
       semana: semanaAnticipo || semana,
       kmInicial: kmInicialAnticipo,
@@ -781,7 +788,11 @@ export async function descargarBitacoraNetoExcel({
     .trim()
     .replace(/\s+/g, ' ')
     .toUpperCase();
-  const filename = customFilename || `${nombreIng} semana ${semana}.xlsx`;
+  const filename =
+    customFilename ||
+    (esComplemento
+      ? `${nombreIng} COMPLEMENTO semana ${semana}.xlsx`
+      : `${nombreIng} semana ${semana}.xlsx`);
 
   if (typeof document !== 'undefined') {
     const url = URL.createObjectURL(blob);
