@@ -224,6 +224,7 @@ export function BitacoraGeneratorModal({
   }, [semana, semanaAnticipo, perfilActual.region]);
 
   const [incluirRutaActual, setIncluirRutaActual] = useState(true);
+  const [mostrarTodasRutas, setMostrarTodasRutas] = useState(false);
   const [idsComprobacionSel, setIdsComprobacionSel] = useState([]);
   const [idsAnticipoSel, setIdsAnticipoSel] = useState([]);
   const [subTabDias, setSubTabDias] = useState('comprobacion'); // 'comprobacion' | 'anticipo'
@@ -282,10 +283,11 @@ export function BitacoraGeneratorModal({
         })
         .catch(() => {});
 
-      // 1. Auto-seleccionar rutas para Comprobación (Semana actual concluida: Lunes a Sábado)
-      const fechasCompValidas = new Set(
-        cicloNetoModal.diasSemanaNatural.slice(0, 6).map((d) => d.fecha)
-      );
+      // 1. Auto-seleccionar rutas para Comprobación (Semana completa Lunes a Domingo + Lunes próx si aplica)
+      const fechasCompValidas = new Set([
+        ...cicloNetoModal.diasSemanaNatural.map((d) => d.fecha),
+        ...(cicloNetoModal.fechaProximoLunes ? [cicloNetoModal.fechaProximoLunes] : []),
+      ]);
       const rutasComp = (historial || []).filter((h) => {
         if (!h.fecha) return false;
         const mismoIng = !h.ingeniero || !formIng.nombre || h.ingeniero === formIng.nombre;
@@ -323,23 +325,18 @@ export function BitacoraGeneratorModal({
       rutaActual?.paradas?.length > 0 &&
       rutaActual?.tipo !== 'anticipo'
     ) {
-      const fechasCompValidas = new Set(
-        cicloNetoModal.diasSemanaNatural.slice(0, 6).map((d) => d.fecha)
+      const tramosAct = construirTramosDeRuta(
+        { ...rutaActual, baseNombre, tramos: tramosActuales },
+        porNombre,
+        baseNombre
       );
-      if (fechasCompValidas.has(rutaActual.fecha)) {
-        const tramosAct = construirTramosDeRuta(
-          { ...rutaActual, baseNombre, tramos: tramosActuales },
-          porNombre,
-          baseNombre
-        );
-        lista.push({
-          id: 'actual_comp',
-          fecha: rutaActual.fecha,
-          nombre: rutaActual.nombre || 'Ruta activa',
-          paradas: rutaActual.paradas,
-          tramos: tramosAct,
-        });
-      }
+      lista.push({
+        id: 'actual_comp',
+        fecha: rutaActual.fecha,
+        nombre: rutaActual.nombre || 'Ruta activa',
+        paradas: rutaActual.paradas,
+        tramos: tramosAct,
+      });
     }
 
     for (const id of idsComprobacionSel) {
@@ -377,24 +374,18 @@ export function BitacoraGeneratorModal({
       rutaActual?.paradas?.length > 0 &&
       rutaActual?.tipo === 'anticipo'
     ) {
-      const fechasAntValidas = new Set([
-        ...cicloNetoAnticipo.dias.map((d) => d.fecha),
-        ...cicloNetoModal.dias.map((d) => d.fecha),
-      ]);
-      if (fechasAntValidas.has(rutaActual.fecha)) {
-        const tramosAct = construirTramosDeRuta(
-          { ...rutaActual, baseNombre, tramos: tramosActuales },
-          porNombre,
-          baseNombre
-        );
-        lista.push({
-          id: 'actual_ant',
-          fecha: rutaActual.fecha,
-          nombre: rutaActual.nombre || 'Ruta activa (Anticipo)',
-          paradas: rutaActual.paradas,
-          tramos: tramosAct,
-        });
-      }
+      const tramosAct = construirTramosDeRuta(
+        { ...rutaActual, baseNombre, tramos: tramosActuales },
+        porNombre,
+        baseNombre
+      );
+      lista.push({
+        id: 'actual_ant',
+        fecha: rutaActual.fecha,
+        nombre: rutaActual.nombre || 'Ruta activa (Anticipo)',
+        paradas: rutaActual.paradas,
+        tramos: tramosAct,
+      });
     }
 
     for (const id of idsAnticipoSel) {
@@ -937,12 +928,12 @@ export function BitacoraGeneratorModal({
               )}
             </Card>
 
-            {/* 3. SEMANA AUTOMÁTICA Y ODÓMETRO */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 min-w-0">
+            {/* 3. SEMANA LIBRE, ODÓMETRO, DISPERSIÓN Y COMPLEMENTO */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 min-w-0">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
                   <Label className="text-xs truncate">Semana</Label>
-                  <span className="text-[10px] text-primary font-medium shrink-0">Auto ISO</span>
+                  <span className="text-[10px] text-primary font-medium shrink-0">Libre</span>
                 </div>
                 <Input
                   size="sm"
@@ -955,7 +946,7 @@ export function BitacoraGeneratorModal({
                 />
               </div>
               <div className="space-y-1 min-w-0">
-                <Label className="text-xs truncate block">Kilómetro Inicial</Label>
+                <Label className="text-xs truncate block">Km Inicial</Label>
                 <Input
                   size="sm"
                   type="number"
@@ -966,9 +957,9 @@ export function BitacoraGeneratorModal({
               </div>
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
-                  <Label className="text-xs truncate">Km Final (Auto)</Label>
+                  <Label className="text-xs truncate">Km Final</Label>
                   <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0 tabular-nums">
-                    +{resumenTotales.km} km
+                    +{resumenTotales.km}
                   </span>
                 </div>
                 <Input
@@ -990,15 +981,39 @@ export function BitacoraGeneratorModal({
                   className="font-mono tabular-nums"
                 />
               </div>
+              <div className="space-y-1 min-w-0 col-span-2 sm:col-span-1">
+                <Label className="text-xs truncate block">Complemento ($)</Label>
+                <Input
+                  size="sm"
+                  type="number"
+                  step="0.01"
+                  value={complementos || ''}
+                  onChange={(e) => setComplementos(parseFloat(e.target.value) || 0)}
+                  placeholder="0.00"
+                  className="font-mono tabular-nums"
+                />
+              </div>
             </div>
 
             {/* 4. DÍAS INCLUIDOS (SEPARADOS POR COMPROBACIÓN Y ANTICIPO) */}
             <div className="space-y-2 min-w-0">
-              <div className="flex items-center justify-between min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <Label className="text-xs flex items-center gap-1.5 font-semibold">
                   <CalendarCheck weight="duotone" className="h-4 w-4 text-primary shrink-0" />
-                  <span>Días incluidos para la bitácora</span>
+                  <span>Días incluidos para la bitácora (Lun a Dom)</span>
                 </Label>
+                <button
+                  type="button"
+                  onClick={() => setMostrarTodasRutas((v) => !v)}
+                  className={cn(
+                    'text-[11px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer shrink-0',
+                    mostrarTodasRutas
+                      ? 'border-primary/40 bg-primary/10 text-primary font-semibold'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {mostrarTodasRutas ? '✓ Mostrando todas las fechas' : 'Mostrar todas las fechas'}
+                </button>
               </div>
 
               {/* Selector de pestaña de días si el modo es 'ambas' */}
@@ -1038,7 +1053,7 @@ export function BitacoraGeneratorModal({
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground min-w-0">
                     <span className="text-[11px] truncate">
-                      Comprobación de la semana {semana} (Lunes a Sábado)
+                      Comprobación semana {semana} (Lunes a Domingo + Lun próx)
                     </span>
                     <Button
                       type="button"
@@ -1079,9 +1094,11 @@ export function BitacoraGeneratorModal({
 
                     {historial
                       .filter((h) => {
-                        const fechasCompValidas = new Set(
-                          cicloNetoModal.diasSemanaNatural.slice(0, 6).map((d) => d.fecha)
-                        );
+                        if (mostrarTodasRutas) return true;
+                        const fechasCompValidas = new Set([
+                          ...cicloNetoModal.diasSemanaNatural.map((d) => d.fecha),
+                          ...(cicloNetoModal.fechaProximoLunes ? [cicloNetoModal.fechaProximoLunes] : []),
+                        ]);
                         return fechasCompValidas.has(h.fecha) && (h.tipo === 'comprobacion' || !h.tipo);
                       })
                       .map((h) => {
@@ -1228,9 +1245,11 @@ export function BitacoraGeneratorModal({
 
                     {historial
                       .filter((h) => {
+                        if (mostrarTodasRutas) return true;
                         const fechasAntValidas = new Set([
                           ...cicloNetoAnticipo.dias.map((d) => d.fecha),
                           ...cicloNetoModal.dias.map((d) => d.fecha),
+                          ...cicloNetoAnticipo.diasSemanaNatural.map((d) => d.fecha),
                         ]);
                         return fechasAntValidas.has(h.fecha) && h.tipo === 'anticipo';
                       })
