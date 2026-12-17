@@ -36,6 +36,7 @@ import {
   MapPin,
   Check,
   CaretRight,
+  Trash,
 } from '@phosphor-icons/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -112,6 +113,7 @@ function calcProgresoData(checks = {}) {
 export function AperturasModule({
   ingenieroActivo,
   perfilActivo,
+  isAdmin = false,
   onStoreCatalogUpdated,
   toast,
 }) {
@@ -121,6 +123,9 @@ export function AperturasModule({
   const [activeSection, setActiveSection] = useState('phase:rack');
   const [soloPendientes, setSoloPendientes] = useState(false);
   const [busquedaHub, setBusquedaHub] = useState('');
+  const [filtroEstadoHub, setFiltroEstadoHub] = useState('activas'); // 'activas' | 'completadas' | 'todas'
+  const [aperturaAEliminar, setAperturaAEliminar] = useState(null);
+  const [eliminando, setEliminando] = useState(false);
 
   // Modal de Nueva Apertura
   const [newModalOpen, setNewModalOpen] = useState(false);
@@ -322,8 +327,8 @@ export function AperturasModule({
 
   const progreso = useMemo(() => calcProgresoData(state.checks), [state.checks]);
 
-  // Lista enriquecida para el Hub
-  const aperturasHub = useMemo(() => {
+  // Lista enriquecida para el Hub (antes de filtro de pestaña para KPIs exactos)
+  const todasAperturasHub = useMemo(() => {
     const q = busquedaHub.trim().toLowerCase();
     return (recientes || [])
       .map((r) => {
@@ -351,12 +356,40 @@ export function AperturasModule({
       });
   }, [recientes, busquedaHub]);
 
+  const aperturasHub = useMemo(() => {
+    if (filtroEstadoHub === 'activas') {
+      return todasAperturasHub.filter((a) => a.prog.pct < 100);
+    }
+    if (filtroEstadoHub === 'completadas') {
+      return todasAperturasHub.filter((a) => a.prog.pct === 100);
+    }
+    return todasAperturasHub;
+  }, [todasAperturasHub, filtroEstadoHub]);
+
   const hubKpis = useMemo(() => {
-    const total = aperturasHub.length;
-    const completadas = aperturasHub.filter((a) => a.prog.pct === 100).length;
-    const enCurso = aperturasHub.filter((a) => a.prog.pct > 0 && a.prog.pct < 100).length;
+    const total = todasAperturasHub.length;
+    const completadas = todasAperturasHub.filter((a) => a.prog.pct === 100).length;
+    const enCurso = todasAperturasHub.filter((a) => a.prog.pct < 100).length;
     return { total, completadas, enCurso };
-  }, [aperturasHub]);
+  }, [todasAperturasHub]);
+
+  const confirmarEliminarApertura = async () => {
+    if (!aperturaAEliminar) return;
+    setEliminando(true);
+    try {
+      const { error } = await supabase.schema('public').rpc('neto_delete_checklist', {
+        p_code: aperturaAEliminar.code,
+      });
+      if (error) throw error;
+      setRecientes((prev) => prev.filter((r) => r.code !== aperturaAEliminar.code));
+      toast?.(`Apertura "${aperturaAEliminar.tienda}" eliminada`);
+      setAperturaAEliminar(null);
+    } catch (err) {
+      toast?.('Error eliminando apertura: ' + err.message, 'err');
+    } finally {
+      setEliminando(false);
+    }
+  };
 
   // Capturar GPS del dispositivo
   const capturarGPS = () => {
@@ -491,30 +524,57 @@ export function AperturasModule({
           {/* 3 KPIs + Buscador */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center min-w-0">
             <div className="md:col-span-7 grid grid-cols-3 gap-2.5 min-w-0">
-              <Card className="p-3 border-border/80 bg-card/90">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold block">
-                  Registradas
-                </span>
-                <span className="text-xl font-bold font-mono tabular-nums text-foreground">
-                  {hubKpis.total}
-                </span>
-              </Card>
-              <Card className="p-3 border-primary/25 bg-primary/5">
+              <button
+                type="button"
+                onClick={() => setFiltroEstadoHub('activas')}
+                className={cn(
+                  'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                  filtroEstadoHub === 'activas'
+                    ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
+                    : 'border-border/80 bg-card/90 hover:border-primary/40'
+                )}
+              >
                 <span className="text-[10px] uppercase tracking-wider text-primary font-semibold block">
-                  En progreso
+                  Activas
                 </span>
                 <span className="text-xl font-bold font-mono tabular-nums text-primary">
                   {hubKpis.enCurso}
                 </span>
-              </Card>
-              <Card className="p-3 border-emerald-500/25 bg-emerald-500/5">
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltroEstadoHub('completadas')}
+                className={cn(
+                  'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                  filtroEstadoHub === 'completadas'
+                    ? 'border-emerald-500 bg-emerald-500/12 ring-1 ring-emerald-500/30'
+                    : 'border-border/80 bg-card/90 hover:border-emerald-500/40'
+                )}
+              >
                 <span className="text-[10px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-semibold block">
-                  Completadas
+                  Archivadas (100%)
                 </span>
                 <span className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                   {hubKpis.completadas}
                 </span>
-              </Card>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltroEstadoHub('todas')}
+                className={cn(
+                  'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                  filtroEstadoHub === 'todas'
+                    ? 'border-foreground/40 bg-accent ring-1 ring-border'
+                    : 'border-border/80 bg-card/90 hover:border-foreground/30'
+                )}
+              >
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold block">
+                  Todas
+                </span>
+                <span className="text-xl font-bold font-mono tabular-nums text-foreground">
+                  {hubKpis.total}
+                </span>
+              </button>
             </div>
 
             <div className="md:col-span-5 relative min-w-0">
@@ -585,19 +645,35 @@ export function AperturasModule({
                             </Badge>
                           </div>
                         </div>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px] shrink-0 font-semibold',
-                            completo
-                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                              : iniciado
-                              ? 'border-primary/40 bg-primary/10 text-primary'
-                              : 'border-border bg-muted/50 text-muted-foreground'
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[10px] shrink-0 font-semibold',
+                              completo
+                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                : iniciado
+                                ? 'border-primary/40 bg-primary/10 text-primary'
+                                : 'border-border bg-muted/50 text-muted-foreground'
+                            )}
+                          >
+                            {completo ? 'Lista' : iniciado ? 'En curso' : 'Sin iniciar'}
+                          </Badge>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAperturaAEliminar(item);
+                              }}
+                              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors cursor-pointer"
+                              aria-label={`Eliminar apertura ${item.tienda}`}
+                              title="Eliminar apertura (Solo Admin)"
+                            >
+                              <Trash className="h-3.5 w-3.5" />
+                            </button>
                           )}
-                        >
-                          {completo ? 'Lista' : iniciado ? 'En curso' : 'Sin iniciar'}
-                        </Badge>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -1215,6 +1291,41 @@ export function AperturasModule({
           </div>
         </div>
       )}
+
+      {/* ================= MODAL: CONFIRMAR ELIMINACIÓN (SOLO ADMIN) ================= */}
+      <Dialog
+        open={Boolean(aperturaAEliminar)}
+        onOpenChange={(open) => !open && setAperturaAEliminar(null)}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>¿Eliminar esta apertura?</DialogTitle>
+            <DialogDescription>
+              Se eliminará el checklist de{' '}
+              <strong className="text-foreground">{aperturaAEliminar?.tienda}</strong> de la base de
+              datos. Las tiendas ya publicadas en el Catálogo Maestro no se borran.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setAperturaAEliminar(null)}
+              disabled={eliminando}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={confirmarEliminarApertura}
+              disabled={eliminando}
+            >
+              {eliminando ? 'Eliminando…' : 'Eliminar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ================= MODAL: CREAR NUEVA APERTURA ================= */}
       <Dialog open={newModalOpen} onOpenChange={setNewModalOpen}>

@@ -1393,6 +1393,7 @@ export default function App() {
                   <AperturasModule
                     ingenieroActivo={ingenieroActivo}
                     perfilActivo={perfilActivo}
+                    isAdmin={isAdmin}
                     onStoreCatalogUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
                     toast={toast}
                   />
