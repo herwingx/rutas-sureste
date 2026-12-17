@@ -63,7 +63,7 @@ import {
 } from '@/components/ui/typography';
 import { supabase } from '@/lib/supabase';
 import { descargarBitacoraNetoExcel } from '@/lib/bitacora-excel';
-import { pesos, cn } from '@/lib/utils';
+import { pesos, cn, api } from '@/lib/utils';
 
 export function AdminTeamTab({
   ingenieros,
@@ -96,7 +96,8 @@ export function AdminTeamTab({
     try {
       const data = await api('GET', '/api/usage');
       if (data) setApiUsage(data);
-    } catch {
+    } catch (err) {
+      toast?.('No se pudo leer el consumo de APIs: ' + err.message, 'err');
     } finally {
       setCargandoUsage(false);
     }
@@ -105,6 +106,10 @@ export function AdminTeamTab({
   useEffect(() => {
     cargarApiUsage();
   }, []);
+
+  useEffect(() => {
+    if (subTab === 'apis') cargarApiUsage();
+  }, [subTab]);
 
   useEffect(() => {
     supabase

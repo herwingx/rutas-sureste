@@ -71,14 +71,19 @@ export async function getApiUsage() {
   };
 }
 
-export async function incrementApiUsage(sku, delta = 1) {
-  if (!VALID_SKUS.has(sku)) return null;
-  const inc = Math.max(1, Math.min(100, Number(delta) || 1));
+export async function incrementApiUsageBatch(deltas = {}) {
+  const entries = Object.entries(deltas)
+    .filter(([sku, d]) => VALID_SKUS.has(sku) && Number(d) > 0)
+    .map(([sku, d]) => [sku, Math.max(1, Math.min(500, Math.round(Number(d))))]);
+  if (!entries.length) return memCache;
+
   const clave = currentMonthKey();
   const ym = new Date().toISOString().slice(0, 7);
   if (memCache.month !== ym) memCache = emptyUsage();
 
-  memCache[sku] = (Number(memCache[sku]) || 0) + inc;
+  for (const [sku, inc] of entries) {
+    memCache[sku] = (Number(memCache[sku]) || 0) + inc;
+  }
   memCache.updated_at = new Date().toISOString();
 
   if (supabaseServer) {
@@ -89,12 +94,10 @@ export async function incrementApiUsage(sku, delta = 1) {
         .eq('clave', clave)
         .maybeSingle();
       const base = data?.valor && typeof data.valor === 'object' ? { ...emptyUsage(), ...data.valor } : emptyUsage();
-      const next = {
-        ...base,
-        month: ym,
-        [sku]: (Number(base[sku]) || 0) + inc,
-        updated_at: new Date().toISOString(),
-      };
+      const next = { ...base, month: ym, updated_at: new Date().toISOString() };
+      for (const [sku, inc] of entries) {
+        next[sku] = (Number(next[sku]) || 0) + inc;
+      }
       memCache = next;
       await supabaseServer.from('configuracion').upsert({
         clave,
@@ -105,4 +108,9 @@ export async function incrementApiUsage(sku, delta = 1) {
   }
 
   return memCache;
+}
+
+export async function incrementApiUsage(sku, delta = 1) {
+  if (!VALID_SKUS.has(sku)) return null;
+  return incrementApiUsageBatch({ [sku]: delta });
 }
