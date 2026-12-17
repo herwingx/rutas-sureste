@@ -38,6 +38,7 @@ import {
   CheckCircle,
   ArrowRight,
   Lightning,
+  NavigationArrow,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -415,6 +416,32 @@ export function RouteBuilderTab({
 
   const offsetBase = ruta.baseInicio && baseTienda ? 1 : 0;
 
+  // Enlace nativo gratuito ($0 API) para abrir toda la ruta en la app de Google Maps
+  const googleMapsNavUrl = useMemo(() => {
+    const pts = [];
+    if (ruta.baseInicio && baseTienda?.lat != null) {
+      pts.push(`${baseTienda.lat},${baseTienda.lng}`);
+    }
+    ruta.paradas.forEach((p) => {
+      if (p.lat != null && p.lng != null) pts.push(`${p.lat},${p.lng}`);
+    });
+    if (ruta.baseFin && baseTienda?.lat != null && ruta.paradas.length > 0) {
+      pts.push(`${baseTienda.lat},${baseTienda.lng}`);
+    }
+    if (pts.length < 2) return null;
+    const origin = pts[0];
+    const destination = pts[pts.length - 1];
+    const waypoints = pts.slice(1, -1).slice(0, 9); // Límite de URL nativa de Maps
+    const params = new URLSearchParams({
+      api: '1',
+      origin,
+      destination,
+      travelmode: 'driving',
+    });
+    if (waypoints.length) params.set('waypoints', waypoints.join('|'));
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
+  }, [ruta.baseInicio, ruta.baseFin, ruta.paradas, baseTienda]);
+
   return (
     <div className="flex h-full min-h-0 flex-col justify-between gap-2.5 min-w-0">
       {/* ================= 1. ZONA SUPERIOR FIJA: SEMANA + BUSCADOR + HERRAMIENTAS ================= */}
@@ -777,6 +804,20 @@ export function RouteBuilderTab({
 
           {/* Herramientas rápidas de ruta */}
           <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+            {googleMapsNavUrl && (
+              <ActionTooltip label="Abrir navegación GPS completa en Google Maps ($0 costo)">
+                <Button
+                  asChild
+                  variant="outline"
+                  size="icon-xs"
+                  className="bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 h-7 w-7 pointer-coarse:h-8 pointer-coarse:w-8"
+                >
+                  <a href={googleMapsNavUrl} target="_blank" rel="noopener noreferrer" aria-label="Navegar en Google Maps">
+                    <NavigationArrow weight="fill" />
+                  </a>
+                </Button>
+              </ActionTooltip>
+            )}
             <ActionTooltip label="Optimizar orden (menor kilometraje)" shortcut="Alt+O">
               <Button
                 variant="outline"

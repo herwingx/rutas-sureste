@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import * as cfg from './config.js';
 import * as db from './db.js';
 import * as dist from './distancias.js';
+import * as usage from './usage.js';
 import { extraerCoordenadas } from './coords.js';
 
 /**
@@ -107,6 +108,19 @@ const rutas = {
     supabase: db.supabaseActivo(),
     motor: dist.estadoMotor(),
   }),
+
+  /** Devuelve el monitoreo mensual de llamadas a Google Maps APIs y caché */
+  'GET /api/usage': async () => {
+    return usage.getApiUsage();
+  },
+
+  /** Registra una llamada cliente (Dynamic Maps / Places Details / Places Autocomplete) */
+  'POST /api/usage': async (body) => {
+    if (body?.sku) {
+      await usage.incrementApiUsage(String(body.sku), Number(body.delta) || 1);
+    }
+    return { ok: true };
+  },
 
   /** Devuelve el catálogo completo de tiendas (Supabase central como fuente primaria) */
   'GET /api/tiendas': async () => {

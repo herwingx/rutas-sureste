@@ -257,7 +257,7 @@ export function CoordinateAuditTab({
           {isAdmin && (
             <Button size="sm" onClick={() => onOpenNewStoreModal?.()} className="h-8 text-xs">
               <PlusCircle weight="duotone" />
-              <span>Nueva<span className="hidden sm:inline"> tienda</span></span>
+              <span>Nuevo<span className="hidden sm:inline"> Hub / Tienda</span></span>
             </Button>
           )}
           {isAdmin && stats.pendientes > 0 && (

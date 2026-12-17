@@ -36,6 +36,7 @@ import {
   Plus,
   PencilSimple,
   SpinnerGap,
+  MagnifyingGlass,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -47,7 +48,7 @@ import {
   TypographyMuted,
   TypographyMono,
 } from '@/components/ui/typography';
-import { cn, decodePolyline, haversineM, rumboCardinal, pesos, duracion } from '@/lib/utils';
+import { cn, decodePolyline, haversineM, rumboCardinal, pesos, duracion, api } from '@/lib/utils';
 
 /**
  * Subcomponente que dibuja las polilíneas de la ruta activa o el vector de corrección GPS
@@ -246,10 +247,129 @@ export function MapCanvas({
   const [selectedPoi, setSelectedPoi] = useState(null);
   const poiReqRef = useRef(0);
 
+  // Buscador rápido de negocios/hoteles/gasolineras en Google Maps (Places API New)
+  const [poiSearchOpen, setPoiSearchOpen] = useState(false);
+  const [poiQuery, setPoiQuery] = useState('');
+  const [poiSuggestions, setPoiSuggestions] = useState([]);
+  const [poiSearching, setPoiSearching] = useState(false);
+  const [poiSearchError, setPoiSearchError] = useState(false);
+  const sessionTokenRef = useRef(null);
+  const mapTrackedRef = useRef(false);
+
+  // Registrar 1 carga de Dynamic Maps por sesión de mapa para telemetría Admin
+  useEffect(() => {
+    if (mapsKey && !authError && !mapTrackedRef.current) {
+      mapTrackedRef.current = true;
+      api('POST', '/api/usage', { sku: 'dynamic_maps', delta: 1 }).catch(() => {});
+    }
+  }, [mapsKey, authError]);
+
   // Limpiar selección de negocio al cambiar de pestaña
   useEffect(() => {
-    if (tab !== 'ruta') setSelectedPoi(null);
+    if (tab !== 'ruta') {
+      setSelectedPoi(null);
+      setPoiSearchOpen(false);
+      setPoiSuggestions([]);
+    }
   }, [tab]);
+
+  // Autocompletado de lugares (Places API New) con debounce 350ms y sessionToken
+  useEffect(() => {
+    if (tab !== 'ruta' || !poiSearchOpen || poiSearchError) return;
+    const q = poiQuery.trim();
+    if (q.length < 3) {
+      setPoiSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (!window.google?.maps?.importLibrary) return;
+      setPoiSearching(true);
+      try {
+        const { AutocompleteSuggestion, AutocompleteSessionToken } =
+          await window.google.maps.importLibrary('places');
+        if (!sessionTokenRef.current) {
+          sessionTokenRef.current = new AutocompleteSessionToken();
+        }
+        const center = cameraCenterRef.current || { lat: 16.7528, lng: -93.1147 };
+        const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: q,
+          sessionToken: sessionTokenRef.current,
+          includedRegionCodes: ['mx'],
+          locationBias: {
+            center,
+            radius: 50000,
+          },
+        });
+        if (!cancelled) {
+          setPoiSuggestions(
+            (suggestions || [])
+              .map((s) => s.placePrediction)
+              .filter(Boolean)
+              .slice(0, 5)
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setPoiSearchError(true);
+          setPoiSuggestions([]);
+        }
+      } finally {
+        if (!cancelled) setPoiSearching(false);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [poiQuery, poiSearchOpen, tab, poiSearchError]);
+
+  const handleSelectPrediction = async (prediction) => {
+    if (!prediction) return;
+    setPoiSuggestions([]);
+    setPoiQuery('');
+    setPoiSearchOpen(false);
+    const reqId = ++poiReqRef.current;
+    setSelectedPoi({
+      loading: true,
+      placeId: prediction.placeId,
+      name: prediction.mainText?.text || 'Consultando lugar…',
+      address: prediction.secondaryText?.text || '',
+      lat: null,
+      lng: null,
+      googleMapsUri: '',
+    });
+    try {
+      const place = prediction.toPlace();
+      await place.fetchFields({
+        fields: ['displayName', 'formattedAddress', 'location', 'googleMapsURI'],
+      });
+      sessionTokenRef.current = null;
+      api('POST', '/api/usage', { sku: 'places_autocomplete', delta: 1 }).catch(() => {});
+      if (poiReqRef.current !== reqId) return;
+      const loc = place.location;
+      const lat = typeof loc?.lat === 'function' ? loc.lat() : loc?.lat ?? null;
+      const lng = typeof loc?.lng === 'function' ? loc.lng() : loc?.lng ?? null;
+      if (lat != null && lng != null) {
+        cameraCenterRef.current = { lat, lng };
+      }
+      setSelectedPoi({
+        loading: false,
+        placeId: prediction.placeId,
+        name: place.displayName || prediction.mainText?.text || 'LUGAR GOOGLE MAPS',
+        address: place.formattedAddress || prediction.secondaryText?.text || '',
+        lat,
+        lng,
+        googleMapsUri:
+          place.googleMapsURI ||
+          (lat != null && lng != null
+            ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+            : ''),
+      });
+    } catch {
+      if (poiReqRef.current === reqId) setSelectedPoi(null);
+    }
+  };
 
   // Tema del mapa: sincronizado por defecto con el dark mode de la app, con toggle manual
   const [isDarkMap, setIsDarkMap] = useState(() => Boolean(dark));
@@ -324,26 +444,101 @@ export function MapCanvas({
 
   return (
     <div className="relative h-full w-full bg-muted/40 overflow-hidden select-none">
-      {/* ================= RESUMEN DE RUTA ACTIVA (SOLO SI HAY PARADAS) ================= */}
-      {tab === 'ruta' && ruta.paradas.length > 0 && (
-        <div className="pointer-events-none absolute left-3 top-3 z-20 max-w-[65%]">
-          <Card className="pointer-events-auto flex flex-wrap items-center gap-2.5 border-border/80 bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-md">
-            <TypographySmall className="font-semibold tabular-nums">
-              {totales.km} km
-            </TypographySmall>
-            <Separator orientation="vertical" className="h-3.5" />
-            <TypographyMuted className="tabular-nums text-xs">
-              {totales.seg ? duracion(totales.seg) : '0 min'}
-            </TypographyMuted>
-            <Separator orientation="vertical" className="h-3.5" />
-            <TypographyMuted className="tabular-nums text-xs">
-              {pesos(totales.costo)}
-            </TypographyMuted>
-            <Separator orientation="vertical" className="h-3.5" />
-            <span className="text-xs font-medium text-muted-foreground tabular-nums">
-              {ruta.paradas.length} {ruta.paradas.length === 1 ? 'parada' : 'paradas'}
-            </span>
-          </Card>
+      {/* ================= RESUMEN DE RUTA + BUSCADOR DE LUGARES GOOGLE MAPS ================= */}
+      {tab === 'ruta' && (
+        <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2 max-w-[68%] sm:max-w-[340px]">
+          {ruta.paradas.length > 0 && (
+            <Card className="pointer-events-auto flex flex-wrap items-center gap-2 border-border/80 bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-md">
+              <TypographySmall className="font-semibold tabular-nums">
+                {totales.km} km
+              </TypographySmall>
+              <Separator orientation="vertical" className="h-3.5" />
+              <TypographyMuted className="tabular-nums text-xs">
+                {totales.seg ? duracion(totales.seg) : '0 min'}
+              </TypographyMuted>
+              <Separator orientation="vertical" className="h-3.5" />
+              <TypographyMuted className="tabular-nums text-xs">
+                {pesos(totales.costo)}
+              </TypographyMuted>
+              <Separator orientation="vertical" className="h-3.5" />
+              <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                {ruta.paradas.length} {ruta.paradas.length === 1 ? 'parada' : 'paradas'}
+              </span>
+            </Card>
+          )}
+
+          {/* Buscador rápido de hoteles, gasolineras y negocios en Google Maps */}
+          {!poiSearchError && (
+            <div className="pointer-events-auto relative w-full">
+              {!poiSearchOpen ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setPoiSearchOpen(true)}
+                  className="bg-card/95 backdrop-blur-md border-border/80 shadow-md h-8 px-2.5 gap-1.5 text-xs font-medium"
+                >
+                  <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary" />
+                  <span>Buscar hotel / negocio</span>
+                </Button>
+              ) : (
+                <Card className="w-64 sm:w-72 border-primary/40 bg-card/95 p-1.5 shadow-xl backdrop-blur-md">
+                  <div className="flex items-center gap-1.5 px-1">
+                    {poiSearching ? (
+                      <SpinnerGap className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
+                    ) : (
+                      <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary shrink-0" />
+                    )}
+                    <input
+                      type="text"
+                      value={poiQuery}
+                      onChange={(e) => setPoiQuery(e.target.value)}
+                      placeholder="Hotel, gasolinera, restaurante…"
+                      autoFocus
+                      className="h-7 w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPoiSearchOpen(false);
+                        setPoiQuery('');
+                        setPoiSuggestions([]);
+                      }}
+                      className="flex h-6 w-6 items-center justify-center rounded hover:bg-accent text-muted-foreground cursor-pointer"
+                      aria-label="Cerrar buscador de lugares"
+                    >
+                      <X weight="bold" className="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  {poiSuggestions.length > 0 && (
+                    <div className="mt-1.5 divide-y divide-border/60 border-t border-border/60 max-h-52 overflow-y-auto">
+                      {poiSuggestions.map((pred) => (
+                        <button
+                          key={pred.placeId}
+                          type="button"
+                          onClick={() => handleSelectPrediction(pred)}
+                          className="flex w-full items-start gap-2 px-2 py-2 text-left hover:bg-accent/70 transition-colors cursor-pointer"
+                        >
+                          <Storefront weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-semibold text-foreground">
+                              {pred.mainText?.text}
+                            </div>
+                            {pred.secondaryText?.text && (
+                              <div className="truncate text-[10px] text-muted-foreground">
+                                {pred.secondaryText.text}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -680,6 +875,7 @@ export function MapCanvas({
                       await place.fetchFields({
                         fields: ['displayName', 'formattedAddress', 'location', 'googleMapsURI'],
                       });
+                      api('POST', '/api/usage', { sku: 'places_details', delta: 1 }).catch(() => {});
                       if (poiReqRef.current !== reqId) return;
                       const loc = place.location;
                       const lat = typeof loc?.lat === 'function' ? loc.lat() : loc?.lat ?? fallbackLat;

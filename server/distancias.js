@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { API_KEY, CACHE_DIR, supabaseServer } from './config.js';
 import { haversineKm } from './coords.js';
+import { incrementApiUsage } from './usage.js';
 
 const CACHE_FILE = path.join(CACHE_DIR, 'distancias.json');
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 días (máximo permitido por ToS de Google Maps)
@@ -126,6 +127,7 @@ async function tramoRoutes(a, b) {
   if (!r) throw new Error('Routes API: sin ruta entre esos puntos');
   motor.routes = true;
   motor.ultimoError = null;
+  incrementApiUsage('routes_compute', 1).catch(() => {});
   return {
     metros: r.distanceMeters || 0,
     segundos: parseInt(r.duration || '0', 10),
@@ -151,6 +153,7 @@ export async function tramo(a, b) {
   const key = claveTramo(a, b);
   const hit = cache[key];
   if (hit && Date.now() - hit.ts < CACHE_TTL_MS) {
+    incrementApiUsage('cache_hits', 1).catch(() => {});
     return { ...hit, km: Math.ceil(hit.metros / 1000), cache: true };
   }
 
@@ -158,6 +161,7 @@ export async function tramo(a, b) {
   const centralHit = await consultarCacheCentral(key);
   if (centralHit) {
     cache[key] = { ...centralHit, ts: Date.now() };
+    incrementApiUsage('cache_hits', 1).catch(() => {});
     return { ...centralHit, km: Math.ceil(centralHit.metros / 1000), cache: true };
   }
 

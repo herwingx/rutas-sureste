@@ -30,6 +30,10 @@ import {
   Info,
   IdentificationCard,
   User,
+  Gauge,
+  ArrowsClockwise,
+  Database,
+  ArrowSquareOut,
 } from '@phosphor-icons/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -82,6 +86,25 @@ export function AdminTeamTab({
   // Control de nuevos registros
   const [permitirRegistros, setPermitirRegistros] = useState(true);
   const [guardandoConfig, setGuardandoConfig] = useState(false);
+
+  // Telemetría mensual de APIs de Google Maps y caché
+  const [apiUsage, setApiUsage] = useState(null);
+  const [cargandoUsage, setCargandoUsage] = useState(false);
+
+  const cargarApiUsage = async () => {
+    setCargandoUsage(true);
+    try {
+      const data = await api('GET', '/api/usage');
+      if (data) setApiUsage(data);
+    } catch {
+    } finally {
+      setCargandoUsage(false);
+    }
+  };
+
+  useEffect(() => {
+    cargarApiUsage();
+  }, []);
 
   useEffect(() => {
     supabase
@@ -428,7 +451,7 @@ export function AdminTeamTab({
       </Card>
 
       {/* ================= NAVEGACIÓN INTERNA ================= */}
-      <div className="grid grid-cols-3 p-1 rounded-xl bg-card border border-border shadow-2xs">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-card border border-border shadow-2xs">
         <button
           type="button"
           onClick={() => setSubTab('equipo')}
@@ -467,6 +490,22 @@ export function AdminTeamTab({
         >
           <Storefront weight="duotone" className="h-4 w-4 shrink-0" />
           <span className="truncate">GPS ({stats.porcentajeVerif}%)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSubTab('apis');
+            cargarApiUsage();
+          }}
+          className={cn(
+            'flex items-center justify-center gap-1.5 py-2 px-1 text-xs rounded-lg transition-all cursor-pointer min-w-0 font-medium',
+            subTab === 'apis'
+              ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
+              : 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <Gauge weight="duotone" className="h-4 w-4 shrink-0" />
+          <span className="truncate">Consumo APIs</span>
         </button>
       </div>
 
@@ -837,6 +876,133 @@ export function AdminTeamTab({
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {/* ================= VISTA 4: MONITOR DE CONSUMO DE APIS (GOOGLE MAPS + CACHÉ) ================= */}
+      {subTab === 'apis' && (
+        <div className="space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <TypographySmall className="font-semibold text-sm block">
+                Monitor de Cuotas Gratuitas · {apiUsage?.month || new Date().toISOString().slice(0, 7)}
+              </TypographySmall>
+              <TypographyMuted className="text-[11px]">
+                Conteo mensual acumulado de llamadas a Google Maps Platform y ahorro por caché central.
+              </TypographyMuted>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button variant="outline" size="xs" onClick={cargarApiUsage} disabled={cargandoUsage}>
+                <ArrowsClockwise className={cn('h-3.5 w-3.5', cargandoUsage && 'animate-spin')} />
+                <span>Actualizar</span>
+              </Button>
+              <Button asChild variant="outline" size="xs">
+                <a
+                  href="https://console.cloud.google.com/google/maps-apis/metrics"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ArrowSquareOut weight="bold" className="h-3.5 w-3.5" />
+                  <span>Google Cloud</span>
+                </a>
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <Card className="p-3.5 border-emerald-500/30 bg-emerald-500/5 space-y-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Costo Estimado del Mes
+              </span>
+              <div className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                $0.00 MXN
+              </div>
+              <TypographyMuted className="text-[11px]">
+                Dentro de las cuotas mensuales gratuitas
+              </TypographyMuted>
+            </Card>
+
+            <Card className="p-3.5 border-border/80 bg-card/90 space-y-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Llamadas Ahorradas por Caché
+              </span>
+              <div className="text-xl font-bold font-mono tabular-nums text-primary">
+                {(apiUsage?.cache_hits || 0).toLocaleString('es-MX')}
+              </div>
+              <TypographyMuted className="text-[11px]">
+                Tramos resueltos a $0 desde caché
+              </TypographyMuted>
+            </Card>
+
+            <Card className="p-3.5 border-border/80 bg-card/90 space-y-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                <Database className="h-3 w-3" />
+                Tramos en Caché Central
+              </span>
+              <div className="text-xl font-bold font-mono tabular-nums text-foreground">
+                {(apiUsage?.cache_distancias_count || 0).toLocaleString('es-MX')}
+              </div>
+              <TypographyMuted className="text-[11px]">
+                Compartidos en Supabase por todo el equipo
+              </TypographyMuted>
+            </Card>
+          </div>
+
+          <Card className="p-4 border-border/80 bg-card/95 space-y-3.5">
+            {[
+              {
+                key: 'dynamic_maps',
+                label: 'Dynamic Maps (Cargas de Mapa)',
+                tier: 'Essentials',
+                cap: apiUsage?.caps?.dynamic_maps || 10000,
+              },
+              {
+                key: 'routes_compute',
+                label: 'Routes API (Cálculo de tramos nuevos)',
+                tier: 'Essentials',
+                cap: apiUsage?.caps?.routes_compute || 10000,
+              },
+              {
+                key: 'places_autocomplete',
+                label: 'Places Autocomplete (Buscador hoteles/negocios)',
+                tier: 'Essentials',
+                cap: apiUsage?.caps?.places_autocomplete || 10000,
+              },
+              {
+                key: 'places_details',
+                label: 'Places Details (Clic en negocios POI en mapa)',
+                tier: 'Pro',
+                cap: apiUsage?.caps?.places_details || 5000,
+              },
+            ].map((item) => {
+              const used = Number(apiUsage?.[item.key] || 0);
+              const pct = Math.min(100, Math.round((used / item.cap) * 1000) / 10);
+              const barColor =
+                pct >= 85 ? 'bg-rose-500' : pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500';
+              return (
+                <div key={item.key} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold text-foreground truncate">{item.label}</span>
+                      <Badge variant="secondary" className="text-[9px] px-1.5 py-0 shrink-0">
+                        {item.tier}
+                      </Badge>
+                    </div>
+                    <span className="font-mono text-xs font-bold tabular-nums shrink-0">
+                      {used.toLocaleString('es-MX')} / {item.cap.toLocaleString('es-MX')}{' '}
+                      <span className="text-muted-foreground font-normal">({pct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                    <div
+                      className={cn('h-full rounded-full transition-all duration-300', barColor)}
+                      style={{ width: `${Math.max(used > 0 ? 2 : 0, pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
         </div>
       )}
 
