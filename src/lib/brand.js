@@ -6,8 +6,9 @@
 
 /** Identidad principal mostrada en cabecera y metadatos */
 export const BRAND = {
-  nombre: 'Rutas Sureste',
-  descripcion: 'Planeación de rutas y catálogo de tiendas',
+  nombre: 'Neto Ops · Sureste',
+  subtitulo: 'Suite Operativa y Administrativa',
+  descripcion: 'Ruteo, aperturas, bitácoras de combustible y control operativo Sureste',
 };
 
 /** Estados de cobertura operativa en el Sureste de México */

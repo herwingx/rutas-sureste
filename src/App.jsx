@@ -29,7 +29,6 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -44,6 +43,8 @@ import { RouteBuilderTab } from '@/features/rutas/RouteBuilderTab';
 import { CoordinateAuditTab } from '@/features/catalogo/CoordinateAuditTab';
 import { HistoryAnalyticsTab } from '@/features/rutas/HistoryAnalyticsTab';
 import { AdminTeamTab } from '@/features/equipo/AdminTeamTab';
+import { ExecutiveDashboardTab } from '@/features/reportes/ExecutiveDashboardTab';
+import { AperturasModule } from '@/features/aperturas/AperturasModule';
 import { BitacoraGeneratorModal } from '@/features/rutas/BitacoraGeneratorModal';
 import { EngineerProfileModal, esFichaCompleta } from '@/features/equipo/EngineerProfileModal';
 import { AuthScreen } from '@/features/auth/AuthScreen';
@@ -51,7 +52,8 @@ import { NewStoreModal } from '@/features/catalogo/NewStoreModal';
 import { MapCanvas } from '@/features/rutas/MapCanvas';
 import { AccountMenu } from '@/app/AccountMenu';
 import { BottomNav } from '@/app/BottomNav';
-import { navVisible } from '@/app/nav';
+import { AppRail } from '@/app/AppRail';
+import { navVisible, tabUsesMap, NAV_ITEMS } from '@/app/nav';
 import { supabase } from '@/lib/supabase';
 import { BRAND, INGENIEROS } from '@/lib/brand';
 import {
@@ -117,6 +119,22 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [tab, setTab] = useState('ruta');
   const [mobileTab, setMobileTab] = useState('panel'); // 'panel' | 'mapa'
+  const [railCollapsed, setRailCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('ruteo.railCollapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleRail = useCallback(() => {
+    setRailCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('ruteo.railCollapsed', next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  }, []);
   const [bitacoraOpen, setBitacoraOpen] = useState(false);
   const [modoModalBitacora, setModoModalBitacora] = useState('ambas');
   // Al entrar a la aplicación siempre inicia por defecto en Comprobación (semana actual)
@@ -1178,256 +1196,329 @@ export default function App() {
     );
   }
 
+  const usesMap = tabUsesMap(tab);
+  const activeNavItem = NAV_ITEMS.find((i) => i.id === tab) || NAV_ITEMS[0];
+
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground lg:grid lg:grid-cols-[440px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-        {/* ================= PANEL (cabecera + vistas) ================= */}
-        <aside
-          className={cn(
-            'min-h-0 min-w-0 flex-1 flex-col border-border bg-background lg:flex lg:border-r',
-            mobileTab === 'mapa' ? 'hidden' : 'flex'
-          )}
-        >
-          <header className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3.5 pt-safe shadow-2xs">
-            <div className="flex min-w-0 items-center gap-3">
-              <BrandLogo className="h-9 w-9" />
+      <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+        {/* ================= RAIL LATERAL ERP (SOLO ESCRITORIO lg+) ================= */}
+        <AppRail
+          items={navVisible({ isAdmin, mobile: false })}
+          active={tab}
+          collapsed={railCollapsed}
+          onToggleCollapse={toggleRail}
+          onSelect={(id) => {
+            setTab(id);
+            setMobileTab('panel');
+          }}
+          baseNombre={ajustes.base}
+          isAdmin={isAdmin}
+        />
+
+        {/* ================= CONTENEDOR PRINCIPAL (TOPBAR + WORKSPACE + BOTTOM NAV) ================= */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Cabecera unificada de la Suite */}
+          <header className="flex h-15 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 backdrop-blur-md px-3.5 sm:px-5 pt-safe shadow-2xs z-10">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="lg:hidden">
+                <BrandLogo className="h-8 w-8" />
+              </div>
               <div className="min-w-0">
-                <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
-                  {BRAND.nombre}
-                </h1>
-                <p className="truncate text-[11px] leading-tight text-muted-foreground mt-0.5">
-                  {ajustes.base || 'Sin base asignada'}
+                <div className="flex items-center gap-2 min-w-0">
+                  <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
+                    <span className="lg:hidden">{BRAND.nombre}</span>
+                    <span className="hidden lg:inline">{activeNavItem.label}</span>
+                  </h1>
+                  <span className="hidden sm:inline-block text-[11px] text-muted-foreground/70">·</span>
+                  <p className="hidden sm:block truncate text-[11px] leading-tight text-muted-foreground">
+                    {ajustes.base || 'Sin base asignada'}
+                  </p>
+                </div>
+                <p className="truncate text-[10px] leading-tight text-muted-foreground sm:hidden mt-0.5">
+                  {ajustes.base || BRAND.subtitulo}
                 </p>
               </div>
             </div>
-            <AccountMenu
-              email={userSession.email}
-              nombre={perfilActivo?.nombre || ingenieroActivo}
-              isAdmin={isAdmin}
-              perfilCompleto={perfilCompleto}
-              dark={dark}
-              onToggleTheme={() => setDark((d) => !d)}
-              onOpenProfile={() => {
-                setIsOnboardingMode(false);
-                setProfileModalOpen(true);
-              }}
-              onOpenSettings={() => setSettingsOpen(true)}
-              onOpenShortcuts={() => setShortcutsOpen(true)}
-              onSignOut={async () => {
-                await supabase.auth.signOut();
-                setUserSession(null);
-                toast('Sesión cerrada');
-              }}
-            />
+
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Accesos rápidos móviles a vistas secundarias (Historial / Admin) */}
+              <div className="flex items-center gap-1 lg:hidden">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={tab === 'historial' && mobileTab === 'panel' ? 'default' : 'ghost'}
+                  onClick={() => {
+                    setTab('historial');
+                    setMobileTab('panel');
+                  }}
+                  className="text-[11px] h-7 px-2"
+                >
+                  Historial
+                </Button>
+                {isAdmin && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant={tab === 'admin' && mobileTab === 'panel' ? 'default' : 'ghost'}
+                    onClick={() => {
+                      setTab('admin');
+                      setMobileTab('panel');
+                    }}
+                    className="text-[11px] h-7 px-2"
+                  >
+                    Admin
+                  </Button>
+                )}
+              </div>
+
+              <AccountMenu
+                email={userSession.email}
+                nombre={perfilActivo?.nombre || ingenieroActivo}
+                isAdmin={isAdmin}
+                perfilCompleto={perfilCompleto}
+                dark={dark}
+                onToggleTheme={() => setDark((d) => !d)}
+                onOpenProfile={() => {
+                  setIsOnboardingMode(false);
+                  setProfileModalOpen(true);
+                }}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onOpenShortcuts={() => setShortcutsOpen(true)}
+                onSignOut={async () => {
+                  await supabase.auth.signOut();
+                  setUserSession(null);
+                  toast('Sesión cerrada');
+                }}
+              />
+            </div>
           </header>
 
-          <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-            {/* Navegación superior: solo escritorio (en móvil se usa la barra inferior) */}
-            <div className="hidden shrink-0 px-4 pt-3.5 pb-1 lg:block">
-              <TabsList className={cn('grid w-full', isAdmin ? 'grid-cols-4' : 'grid-cols-3')}>
-                {navVisible({ isAdmin, mobile: false }).map(({ id, label, icon: Icon }) => (
-                  <TabsTrigger
-                    key={id}
-                    value={id}
-                    className="gap-1.5 text-xs"
-                  >
-                    <Icon weight={tab === id ? 'fill' : 'duotone'} className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{label}</span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3.5 py-3">
-              <TabsContent
-                value="ruta"
-                className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
-              >
-                <RouteBuilderTab
-                  searchInputRef={searchInputRef}
-                  tiendas={tiendas}
-                  porNombre={porNombre}
-                  baseTienda={baseTienda}
-                  ruta={ruta}
-                  tramos={tramos}
-                  calculando={calculando}
-                  totales={totales}
-                  filasExcel={filasExcel}
-                  onMutateRuta={mutarRuta}
-                  onUndo={deshacer}
-                  canUndo={undoStack.length > 0}
-                  onAddStore={agregarTienda}
-                  onAddBatchStores={agregarLoteTiendas}
-                  onAddDetour={agregarDesvio}
-                  onOptimize={optimizarRuta}
-                  onCopyExcel={copiarExcel}
-                  onCopyWhatsApp={copiarWhatsApp}
-                  onSaveDay={guardarDia}
-                  onNewRoute={nuevaRuta}
-                  onJumpToAudit={(nombre) => {
-                    setTab('corregir');
-                    seleccionarTiendaAudit(nombre);
-                  }}
-                  onShowMap={() => setMobileTab('mapa')}
-                  onOpenBitacora={abrirBitacoraConModo}
-                  historial={historial}
-                  ingenieroActivo={ingenieroActivo}
-                  modoOperativo={modoOperativo}
-                  onSetModoOperativo={cambiarModoOperativo}
-                  onSaveAndNext={guardarYPasarSiguienteDia}
-                  onSelectDay={seleccionarDiaSemana}
-                  onCopyAnticipo={copiarAnticipoAComprobacion}
-                />
-              </TabsContent>
-
-              <TabsContent
-                value="corregir"
-                className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
-              >
-                <CoordinateAuditTab
-                  tiendas={tiendas}
-                  porNombre={porNombre}
-                  ingenieros={ingenieros}
-                  sel={sel}
-                  autoSaveOnPaste={autoSaveOnPaste}
-                  onToggleAutoSaveOnPaste={setAutoSaveOnPaste}
-                  onSelectStore={seleccionarTiendaAudit}
-                  onOpenNewStoreModal={() => setNewStoreModalOpen(true)}
-                  onStartNewStore={() => setNewStoreModalOpen(true)}
-                  onUpdateSelectedName={(val) =>
-                    setSel((prev) => (prev ? { ...prev, nombreEdit: val } : prev))
-                  }
-                  onUpdateSelectedState={(estado) =>
-                    setSel((prev) => (prev ? { ...prev, estado } : prev))
-                  }
-                  onUnlockSelected={(desbloqueada) =>
-                    setSel((prev) => (prev ? { ...prev, desbloqueada } : prev))
-                  }
-                  onMoveSelected={(lat, lng) =>
-                    setSel((prev) => (prev ? { ...prev, lat, lng } : prev))
-                  }
-                  onApplyTextCoords={aplicarTextoCoordsAudit}
-                  onSaveSelected={guardarSeleccionAudit}
-                  onNextPending={siguientePendiente}
-                  onPatchStore={patchTiendaSimple}
-                  onDeleteSelected={eliminarSeleccionAudit}
-                  onExportJson={exportarJson}
-                  onShowMap={() => setMobileTab('mapa')}
-                  isAdmin={isAdmin}
-                  userSession={userSession}
-                  onStoreUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
-                  toast={toast}
-                />
-              </TabsContent>
-
-              <TabsContent
-                value="historial"
-                className="m-0 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain data-[state=inactive]:hidden"
-              >
-                <HistoryAnalyticsTab
-                  historial={historial}
-                  onOpenBitacora={abrirBitacoraConModo}
-                  onLoadHistory={(h, comoNueva) => {
-                    mutarRuta({
-                      id: comoNueva ? null : h.id,
-                      fecha: comoNueva ? hoy() : h.fecha,
-                      nombre: h.nombre || '',
-                      paradas: (h.paradas || []).map((p) => {
-                        if (p.temporal) return p;
-                        const t = porNombre.get(p.nombre);
-                        return t ? { nombre: t.nombre, lat: t.lat, lng: t.lng } : p;
-                      }),
-                      baseInicio: h.baseInicio ?? true,
-                      baseFin: h.baseFin ?? true,
-                    });
-                    setTab('ruta');
-                    toast(comoNueva ? 'Ruta cargada con fecha de hoy' : 'Editando ruta guardada');
-                  }}
-                  onDeleteHistory={(h) => {
-                    setConfirmDialog({
-                      open: true,
-                      title: `¿Borrar la ruta del ${fechaLarga(h.fecha)}?`,
-                      description: 'Esta acción eliminará el registro seleccionado del historial de rutas.',
-                      confirmLabel: 'Eliminar del historial',
-                      destructive: true,
-                      onConfirm: async () => {
-                        await api('DELETE', '/api/historial', { id: h.id });
-                        setHistorial((prev) => prev.filter((x) => x.id !== h.id));
-                        toast('Ruta eliminada');
-                      },
-                    });
-                  }}
-                />
-              </TabsContent>
-
-              {isAdmin && (
-                <TabsContent
-                  value="admin"
-                  className="m-0 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain data-[state=inactive]:hidden"
-                >
-                  <AdminTeamTab
-                    ingenieros={ingenieros}
-                    onUpdateIngeniero={(actualizado) => {
-                      setIngenieros((prev) =>
-                        prev.map((i) => (i.nombre === actualizado.nombre ? actualizado : i))
-                      );
-                    }}
-                    tiendas={tiendas}
-                    toast={toast}
-                    onOpenBitacoraModal={() => setBitacoraOpen(true)}
-                    porNombre={porNombre}
-                    ajustes={ajustes}
-                  />
-                </TabsContent>
+          {/* ================= WORKSPACE ADAPTATIVO (SPLIT MAPA vs FULL-WIDTH ERP) ================= */}
+          <div
+            className={cn(
+              'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
+              usesMap ? 'lg:grid lg:grid-cols-[430px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]' : 'lg:flex lg:flex-row'
+            )}
+          >
+            {/* Panel del módulo activo */}
+            <section
+              className={cn(
+                'min-h-0 min-w-0 flex-1 flex-col bg-background',
+                usesMap && 'lg:border-r lg:border-border',
+                mobileTab === 'mapa' ? 'hidden lg:flex' : 'flex'
               )}
-            </div>
-          </Tabs>
-        </aside>
+            >
+              {tab === 'ruta' && (
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3.5 py-3">
+                  <RouteBuilderTab
+                    searchInputRef={searchInputRef}
+                    tiendas={tiendas}
+                    porNombre={porNombre}
+                    baseTienda={baseTienda}
+                    ruta={ruta}
+                    tramos={tramos}
+                    calculando={calculando}
+                    totales={totales}
+                    filasExcel={filasExcel}
+                    onMutateRuta={mutarRuta}
+                    onUndo={deshacer}
+                    canUndo={undoStack.length > 0}
+                    onAddStore={agregarTienda}
+                    onAddBatchStores={agregarLoteTiendas}
+                    onAddDetour={agregarDesvio}
+                    onOptimize={optimizarRuta}
+                    onCopyExcel={copiarExcel}
+                    onCopyWhatsApp={copiarWhatsApp}
+                    onSaveDay={guardarDia}
+                    onNewRoute={nuevaRuta}
+                    onJumpToAudit={(nombre) => {
+                      setTab('corregir');
+                      seleccionarTiendaAudit(nombre);
+                    }}
+                    onShowMap={() => setMobileTab('mapa')}
+                    onOpenBitacora={abrirBitacoraConModo}
+                    historial={historial}
+                    ingenieroActivo={ingenieroActivo}
+                    modoOperativo={modoOperativo}
+                    onSetModoOperativo={cambiarModoOperativo}
+                    onSaveAndNext={guardarYPasarSiguienteDia}
+                    onSelectDay={seleccionarDiaSemana}
+                    onCopyAnticipo={copiarAnticipoAComprobacion}
+                  />
+                </div>
+              )}
 
-        {/* ================= MAPA ================= */}
-        <main
-          className={cn(
-            'relative min-h-0 min-w-0 flex-1 lg:block',
-            mobileTab === 'panel' ? 'hidden' : 'block'
-          )}
-        >
-          <MapCanvas
-            mapsKey={mapsKey}
-            tiendas={tiendas}
-            baseNombre={ajustes.base}
-            ruta={ruta}
-            puntos={puntosRuta}
-            tramos={tramos}
-            totales={totales}
-            tab={tab}
-            sel={sel}
-            dark={dark}
-            onToggleStop={toggleParadaMapa}
-            onAddDetour={agregarDesvio}
-            onAddPoiStop={agregarParadaPoi}
-            onSelectStore={seleccionarTiendaAudit}
-            onUnlockSelected={(desbloqueada) =>
-              setSel((prev) => (prev ? { ...prev, desbloqueada } : prev))
-            }
-            onMoveSelected={(lat, lng) =>
-              setSel((prev) => (prev ? { ...prev, lat, lng } : prev))
-            }
-            onSaveSelected={guardarSeleccionAudit}
+              {tab === 'corregir' && (
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3.5 py-3">
+                  <CoordinateAuditTab
+                    tiendas={tiendas}
+                    porNombre={porNombre}
+                    ingenieros={ingenieros}
+                    sel={sel}
+                    autoSaveOnPaste={autoSaveOnPaste}
+                    onToggleAutoSaveOnPaste={setAutoSaveOnPaste}
+                    onSelectStore={seleccionarTiendaAudit}
+                    onOpenNewStoreModal={() => setNewStoreModalOpen(true)}
+                    onStartNewStore={() => setNewStoreModalOpen(true)}
+                    onUpdateSelectedName={(val) =>
+                      setSel((prev) => (prev ? { ...prev, nombreEdit: val } : prev))
+                    }
+                    onUpdateSelectedState={(estado) =>
+                      setSel((prev) => (prev ? { ...prev, estado } : prev))
+                    }
+                    onUnlockSelected={(desbloqueada) =>
+                      setSel((prev) => (prev ? { ...prev, desbloqueada } : prev))
+                    }
+                    onMoveSelected={(lat, lng) =>
+                      setSel((prev) => (prev ? { ...prev, lat, lng } : prev))
+                    }
+                    onApplyTextCoords={aplicarTextoCoordsAudit}
+                    onSaveSelected={guardarSeleccionAudit}
+                    onNextPending={siguientePendiente}
+                    onPatchStore={patchTiendaSimple}
+                    onDeleteSelected={eliminarSeleccionAudit}
+                    onExportJson={exportarJson}
+                    onShowMap={() => setMobileTab('mapa')}
+                    isAdmin={isAdmin}
+                    userSession={userSession}
+                    onStoreUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
+                    toast={toast}
+                  />
+                </div>
+              )}
+
+              {tab === 'aperturas' && (
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <AperturasModule
+                    ingenieroActivo={ingenieroActivo}
+                    perfilActivo={perfilActivo}
+                    onStoreCatalogUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
+                    toast={toast}
+                  />
+                </div>
+              )}
+
+              {tab === 'reportes' && (
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <ExecutiveDashboardTab
+                    historial={historial}
+                    ingenieros={ingenieros}
+                    onOpenBitacora={abrirBitacoraConModo}
+                    toast={toast}
+                  />
+                </div>
+              )}
+
+              {tab === 'historial' && (
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
+                    <HistoryAnalyticsTab
+                      historial={historial}
+                      onOpenBitacora={abrirBitacoraConModo}
+                      onLoadHistory={(h, comoNueva) => {
+                        mutarRuta({
+                          id: comoNueva ? null : h.id,
+                          fecha: comoNueva ? hoy() : h.fecha,
+                          nombre: h.nombre || '',
+                          paradas: (h.paradas || []).map((p) => {
+                            if (p.temporal) return p;
+                            const t = porNombre.get(p.nombre);
+                            return t ? { nombre: t.nombre, lat: t.lat, lng: t.lng } : p;
+                          }),
+                          baseInicio: h.baseInicio ?? true,
+                          baseFin: h.baseFin ?? true,
+                        });
+                        setTab('ruta');
+                        toast(comoNueva ? 'Ruta cargada con fecha de hoy' : 'Editando ruta guardada');
+                      }}
+                      onDeleteHistory={(h) => {
+                        setConfirmDialog({
+                          open: true,
+                          title: `¿Borrar la ruta del ${fechaLarga(h.fecha)}?`,
+                          description: 'Esta acción eliminará el registro seleccionado del historial de rutas.',
+                          confirmLabel: 'Eliminar del historial',
+                          destructive: true,
+                          onConfirm: async () => {
+                            await api('DELETE', '/api/historial', { id: h.id });
+                            setHistorial((prev) => prev.filter((x) => x.id !== h.id));
+                            toast('Ruta eliminada');
+                          },
+                        });
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {isAdmin && tab === 'admin' && (
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
+                    <AdminTeamTab
+                      ingenieros={ingenieros}
+                      onUpdateIngeniero={(actualizado) => {
+                        setIngenieros((prev) =>
+                          prev.map((i) => (i.nombre === actualizado.nombre ? actualizado : i))
+                        );
+                      }}
+                      tiendas={tiendas}
+                      toast={toast}
+                      onOpenBitacoraModal={() => setBitacoraOpen(true)}
+                      porNombre={porNombre}
+                      ajustes={ajustes}
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* ================= MAPA (Mantenido en caché DOM para 0 recargas de Google Maps) ================= */}
+            <main
+              className={cn(
+                'relative min-h-0 min-w-0 flex-1',
+                usesMap ? 'lg:block' : 'lg:hidden',
+                mobileTab === 'mapa' ? 'block' : 'hidden'
+              )}
+            >
+              <MapCanvas
+                mapsKey={mapsKey}
+                tiendas={tiendas}
+                baseNombre={ajustes.base}
+                ruta={ruta}
+                puntos={puntosRuta}
+                tramos={tramos}
+                totales={totales}
+                tab={tab}
+                sel={sel}
+                dark={dark}
+                onToggleStop={toggleParadaMapa}
+                onAddDetour={agregarDesvio}
+                onAddPoiStop={agregarParadaPoi}
+                onSelectStore={seleccionarTiendaAudit}
+                onUnlockSelected={(desbloqueada) =>
+                  setSel((prev) => (prev ? { ...prev, desbloqueada } : prev))
+                }
+                onMoveSelected={(lat, lng) =>
+                  setSel((prev) => (prev ? { ...prev, lat, lng } : prev))
+                }
+                onSaveSelected={guardarSeleccionAudit}
+              />
+            </main>
+          </div>
+
+          <BottomNav
+            items={navVisible({ isAdmin, mobile: true })}
+            active={mobileTab === 'mapa' ? 'mapa' : tab}
+            onSelect={(id) => {
+              if (id === 'mapa') {
+                setMobileTab('mapa');
+              } else {
+                setTab(id);
+                setMobileTab('panel');
+              }
+            }}
           />
-        </main>
-
-        <BottomNav
-          items={navVisible({ isAdmin, mobile: true })}
-          active={mobileTab === 'mapa' ? 'mapa' : tab}
-          onSelect={(id) => {
-            if (id === 'mapa') {
-              setMobileTab('mapa');
-            } else {
-              setTab(id);
-              setMobileTab('panel');
-            }
-          }}
-        />
+        </div>
 
         {/* ================= MODAL DE BITÁCORA OFICIAL NETO (.XLSX) ================= */}
         <BitacoraGeneratorModal
