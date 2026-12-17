@@ -184,8 +184,9 @@ function construirHojaBitacora(ws, {
   ws.getCell('C5').border = BORDER_BOTTOM_ONLY;
   ws.getCell('D5').border = BORDER_BOTTOM_ONLY;
 
-  setAsteriskLabel(ws.getCell('F5'), 'Semana:');
-  ws.getCell('F5').alignment = { horizontal: 'right', vertical: 'middle' };
+  ws.mergeCells('E5:F5');
+  setAsteriskLabel(ws.getCell('E5'), 'Semana:');
+  ws.getCell('E5').alignment = { horizontal: 'right', vertical: 'middle' };
   ws.getCell('G5').value = Number(semana) || 1;
   ws.getCell('G5').font = { name: FONT_NAME, size: 9, bold: true };
   ws.getCell('G5').alignment = { horizontal: 'right', vertical: 'middle' };
@@ -200,9 +201,10 @@ function construirHojaBitacora(ws, {
   ws.getCell('C6').border = BORDER_BOTTOM_ONLY;
   ws.getCell('D6').border = BORDER_BOTTOM_ONLY;
 
-  ws.getCell('F6').value = 'Rendimiento:';
-  ws.getCell('F6').font = { name: FONT_NAME, size: 9, bold: true };
-  ws.getCell('F6').alignment = { horizontal: 'right', vertical: 'middle' };
+  ws.mergeCells('E6:F6');
+  ws.getCell('E6').value = 'Rendimiento:';
+  ws.getCell('E6').font = { name: FONT_NAME, size: 9, bold: true };
+  ws.getCell('E6').alignment = { horizontal: 'right', vertical: 'middle' };
   ws.getCell('G6').value = Number(rendimiento) || 12.5;
   ws.getCell('G6').numFmt = '0.0';
   ws.getCell('G6').font = { name: FONT_NAME, size: 9 };
@@ -228,9 +230,10 @@ function construirHojaBitacora(ws, {
   ws.getCell('G7').border = BORDER_BOTTOM_ONLY;
 
   // Fila 8: Costo por litro
-  ws.getCell('F8').value = 'Costo por litro:';
-  ws.getCell('F8').font = { name: FONT_NAME, size: 9, bold: true };
-  ws.getCell('F8').alignment = { horizontal: 'right', vertical: 'middle' };
+  ws.mergeCells('E8:F8');
+  ws.getCell('E8').value = 'Costo por litro:';
+  ws.getCell('E8').font = { name: FONT_NAME, size: 9, bold: true };
+  ws.getCell('E8').alignment = { horizontal: 'right', vertical: 'middle' };
   ws.getCell('G8').value = Number(costoLitro) || 23.99;
   ws.getCell('G8').numFmt = '0.00';
   ws.getCell('G8').font = { name: FONT_NAME, size: 9 };
@@ -279,28 +282,34 @@ function construirHojaBitacora(ws, {
   ws.getCell('C11').border = BORDER_BOTTOM_ONLY;
   ws.getCell('D11').border = BORDER_BOTTOM_ONLY;
 
-  // Filas 12 y 13: Odómetros
+  // Filas 12 y 13: Odómetros (celdas combinadas fieles a la plantilla oficial Tiendas Neto)
+  ws.mergeCells('B12:B13');
   setAsteriskLabel(ws.getCell('B12'), 'Kilometro inicial:');
-  setAsteriskLabel(ws.getCell('D12'), 'Kilometro Final');
-  setAsteriskLabel(ws.getCell('F12'), 'Total KM Recorridos');
+  ws.getCell('B12').alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
 
-  const kmIniNum = Number(kmInicial) || 0;
+  ws.mergeCells('D12:D13');
+  setAsteriskLabel(ws.getCell('D12'), 'Kilometro Final');
+  ws.getCell('D12').alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
+
+  ws.mergeCells('F12:F13');
+  setAsteriskLabel(ws.getCell('F12'), 'Total KM Recorridos');
+  ws.getCell('F12').alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
+
+  const kmIniNum = Math.round(Number(kmInicial) || 0);
   ws.getCell('C13').value = kmIniNum;
   ws.getCell('C13').numFmt = '#,##0';
   ws.getCell('C13').font = { name: FONT_NAME, size: 9, bold: true };
-  ws.getCell('C13').alignment = { horizontal: 'right', vertical: 'middle' };
+  ws.getCell('C13').alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getCell('C13').border = BORDER_BOTTOM_ONLY;
 
-  ws.getCell('E13').value = { formula: 'C13+E73', result: kmIniNum };
   ws.getCell('E13').numFmt = '#,##0';
   ws.getCell('E13').font = { name: FONT_NAME, size: 9, bold: true };
-  ws.getCell('E13').alignment = { horizontal: 'right', vertical: 'middle' };
+  ws.getCell('E13').alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getCell('E13').border = BORDER_BOTTOM_ONLY;
 
-  ws.getCell('G13').value = { formula: 'E13-C13', result: 0 };
   ws.getCell('G13').numFmt = '#,##0';
   ws.getCell('G13').font = { name: FONT_NAME, size: 10, bold: true };
-  ws.getCell('G13').alignment = { horizontal: 'right', vertical: 'middle' };
+  ws.getCell('G13').alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getCell('G13').border = BORDER_BOTTOM_ONLY;
 
   // Tabla derecha superior: DOMICILIO y SUCURSALES NUEVAS (I3:J16)
@@ -707,6 +716,7 @@ export async function descargarBitacoraNetoExcel({
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Rutas Sureste - Tiendas Neto';
   wb.created = new Date();
+  wb.calcProperties = { fullCalcOnLoad: true };
 
   const logoBuffer = await cargarImagenBuffer('/logo-neto.png');
   let logoImageId = null;
@@ -720,10 +730,13 @@ export async function descargarBitacoraNetoExcel({
   const listaDiasAnticipo = diasAnticipo.length ? diasAnticipo : dias;
   const listaDiasComprobacion = diasComprobacion.length ? diasComprobacion : dias;
 
-  // Si el modo es 'ambas', se crean ambas hojas en el mismo archivo
+  // Si el modo es 'ambas', se crean ambas hojas en el mismo archivo y el km inicial de
+  // ANTICIPO arranca exactamente donde terminó el odómetro final de COMPROBACION.
+  let kmInicialAnticipo = Math.round(Number(kmInicial) || 0);
+
   if (modo === 'ambas' || modo === 'comprobacion') {
     const wsComp = wb.addWorksheet('COMPROBACION');
-    construirHojaBitacora(wsComp, {
+    const resComp = construirHojaBitacora(wsComp, {
       nombreHoja: 'COMPROBACION',
       ingeniero,
       semana: semanaComprobacion || semana,
@@ -737,6 +750,9 @@ export async function descargarBitacoraNetoExcel({
       puntosNuevos,
       logoImageId,
     });
+    if (modo === 'ambas') {
+      kmInicialAnticipo = (Math.round(Number(kmInicial) || 0)) + (resComp?.totalKmAcumulado || 0);
+    }
   }
 
   if (modo === 'ambas' || modo === 'anticipo') {
@@ -745,11 +761,11 @@ export async function descargarBitacoraNetoExcel({
       nombreHoja: 'ANTICIPO',
       ingeniero,
       semana: semanaAnticipo || semana,
-      kmInicial,
+      kmInicial: kmInicialAnticipo,
       rendimiento,
       costoLitro,
-      dispersion,
-      complementos,
+      dispersion: modo === 'ambas' ? 0 : dispersion,
+      complementos: modo === 'ambas' ? 0 : complementos,
       observaciones: observacionesAnticipo || observaciones,
       dias: listaDiasAnticipo,
       puntosNuevos,

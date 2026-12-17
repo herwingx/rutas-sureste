@@ -32,6 +32,10 @@ import {
   LockKeyOpen,
   Moon,
   Sun,
+  Storefront,
+  Plus,
+  PencilSimple,
+  SpinnerGap,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -227,6 +231,7 @@ export function MapCanvas({
   dark,
   onToggleStop,
   onAddDetour,
+  onAddPoiStop,
   onSelectStore,
   onUnlockSelected,
   onMoveSelected,
@@ -237,6 +242,13 @@ export function MapCanvas({
   const [mapType, setMapType] = useState('roadmap');
   const [showLabels, setShowLabels] = useState(false);
   const [fitTrigger, setFitTrigger] = useState(0);
+  const [selectedPoi, setSelectedPoi] = useState(null);
+  const poiReqRef = useRef(0);
+
+  // Limpiar selección de negocio al cambiar de pestaña
+  useEffect(() => {
+    if (tab !== 'ruta') setSelectedPoi(null);
+  }, [tab]);
 
   // Tema del mapa: sincronizado por defecto con el dark mode de la app, con toggle manual
   const [isDarkMap, setIsDarkMap] = useState(() => Boolean(dark));
@@ -475,6 +487,102 @@ export function MapCanvas({
         </Card>
       )}
 
+      {/* ================= TARJETA DE LUGAR DE GOOGLE MAPS (POI) ================= */}
+      {tab === 'ruta' && selectedPoi && (
+        <Card className="pointer-events-auto absolute bottom-4 left-1/2 z-30 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 border-primary/35 bg-card/95 p-3 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2">
+          <div className="flex items-start justify-between gap-2.5 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                {selectedPoi.loading ? (
+                  <SpinnerGap weight="bold" className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Storefront weight="duotone" className="h-4 w-4" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <TypographySmall className="font-semibold text-xs truncate">
+                    {selectedPoi.name}
+                  </TypographySmall>
+                  <Badge
+                    variant="outline"
+                    className="text-[9px] px-1.5 py-0 h-4 shrink-0 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                  >
+                    Google Maps
+                  </Badge>
+                </div>
+                {selectedPoi.address ? (
+                  <TypographyMuted className="text-[11px] truncate block mt-0.5">
+                    {selectedPoi.address}
+                  </TypographyMuted>
+                ) : selectedPoi.lat != null ? (
+                  <TypographyMono className="text-[10px] text-muted-foreground block mt-0.5">
+                    {selectedPoi.lat.toFixed(6)}, {selectedPoi.lng.toFixed(6)}
+                  </TypographyMono>
+                ) : null}
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="shrink-0"
+              onClick={() => setSelectedPoi(null)}
+              aria-label="Cerrar lugar seleccionado"
+            >
+              <X weight="bold" className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          {!selectedPoi.loading && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5">
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  const p = selectedPoi;
+                  setSelectedPoi(null);
+                  onAddDetour?.({
+                    lat: p.lat,
+                    lng: p.lng,
+                    nombre: p.name,
+                    link: p.googleMapsUri,
+                  });
+                }}
+              >
+                <PencilSimple weight="bold" className="h-3.5 w-3.5" />
+                <span>Editar nombre</span>
+              </Button>
+              <Button
+                size="xs"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => {
+                  const p = selectedPoi;
+                  setSelectedPoi(null);
+                  if (onAddPoiStop) {
+                    onAddPoiStop({
+                      nombre: p.name,
+                      lat: p.lat,
+                      lng: p.lng,
+                      link: p.googleMapsUri,
+                    });
+                  } else {
+                    onAddDetour?.({
+                      lat: p.lat,
+                      lng: p.lng,
+                      nombre: p.name,
+                      link: p.googleMapsUri,
+                    });
+                  }
+                }}
+              >
+                <Plus weight="bold" className="h-3.5 w-3.5" />
+                <span>Agregar a la ruta</span>
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
+
       {/* ================= LIENZO DE GOOGLE MAPS ================= */}
       {!mapsKey ? (
         <div className="flex h-full w-full items-center justify-center">
@@ -529,7 +637,7 @@ export function MapCanvas({
               mapTypeControl={false}
               fullscreenControl={false}
               streetViewControl={true}
-              clickableIcons={false}
+              clickableIcons={tab === 'ruta'}
               internalUsageAttributionIds={['gmp_git_agentskills_v1']}
               onCameraChanged={(e) => {
                 if (e.detail?.center) {
@@ -541,9 +649,62 @@ export function MapCanvas({
                   hasUserMovedCameraRef.current = true;
                 }
               }}
-              onClick={(e) => {
+              onClick={async (e) => {
                 if (tab === 'corregir' && sel && !selBloqueada && e.detail?.latLng) {
                   onMoveSelected(e.detail.latLng.lat, e.detail.latLng.lng);
+                  return;
+                }
+                if (tab === 'ruta') {
+                  const placeId = e.detail?.placeId;
+                  const latLng = e.detail?.latLng;
+                  if (placeId) {
+                    // Evita el popup blanco nativo de Google para mostrar nuestra tarjeta rápida
+                    e.stop?.();
+                    const reqId = ++poiReqRef.current;
+                    const fallbackLat = latLng?.lat ?? null;
+                    const fallbackLng = latLng?.lng ?? null;
+                    setSelectedPoi({
+                      loading: true,
+                      placeId,
+                      name: 'Detectando negocio en Google Maps…',
+                      address: '',
+                      lat: fallbackLat,
+                      lng: fallbackLng,
+                      googleMapsUri: '',
+                    });
+                    try {
+                      const { Place } = await window.google.maps.importLibrary('places');
+                      const place = new Place({ id: placeId });
+                      await place.fetchFields({
+                        fields: ['displayName', 'formattedAddress', 'location', 'googleMapsURI'],
+                      });
+                      if (poiReqRef.current !== reqId) return;
+                      const loc = place.location;
+                      const lat = typeof loc?.lat === 'function' ? loc.lat() : loc?.lat ?? fallbackLat;
+                      const lng = typeof loc?.lng === 'function' ? loc.lng() : loc?.lng ?? fallbackLng;
+                      setSelectedPoi({
+                        loading: false,
+                        placeId,
+                        name: place.displayName || 'LUGAR GOOGLE MAPS',
+                        address: place.formattedAddress || '',
+                        lat,
+                        lng,
+                        googleMapsUri:
+                          place.googleMapsURI ||
+                          (lat != null && lng != null
+                            ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}&query_place_id=${placeId}`
+                            : ''),
+                      });
+                    } catch {
+                      if (poiReqRef.current !== reqId) return;
+                      setSelectedPoi(null);
+                      if (fallbackLat != null && fallbackLng != null) {
+                        onAddDetour?.({ lat: fallbackLat, lng: fallbackLng });
+                      }
+                    }
+                  } else if (selectedPoi) {
+                    setSelectedPoi(null);
+                  }
                 }
               }}
               onContextmenu={(e) => {
@@ -761,6 +922,19 @@ export function MapCanvas({
                     <span className="rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
                       {sel.nombreEdit || 'Nueva tienda'}
                     </span>
+                  </div>
+                </AdvancedMarker>
+              )}
+
+              {tab === 'ruta' && selectedPoi?.lat != null && selectedPoi?.lng != null && (
+                <AdvancedMarker
+                  position={{ lat: selectedPoi.lat, lng: selectedPoi.lng }}
+                  zIndex={950}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-white shadow-lg ring-4 ring-emerald-500/35">
+                      <Storefront weight="fill" className="h-3.5 w-3.5" />
+                    </div>
                   </div>
                 </AdvancedMarker>
               )}

@@ -28,6 +28,10 @@ import {
   ClockCounterClockwise,
   DownloadSimple,
   Stack,
+  WarningCircle,
+  CheckCircle,
+  Info,
+  Sparkle,
 } from '@phosphor-icons/react';
 import {
   Dialog,
@@ -484,13 +488,16 @@ export function BitacoraGeneratorModal({
   const guardarPerfil = async () => {
     setGuardandoPerfil(true);
     try {
-      const listaActualizada = await api('PATCH', '/api/ingenieros', {
+      const payload = {
         ...formIng,
+        rendimiento: Number(formIng.rendimiento) || 12.5,
+        costo_litro: Number(formIng.costo_litro) || 23.99,
         km_inicial_ultimo: Number(kmInicial) || 0,
-      });
-      onSaveIngeniero(listaActualizada, formIng);
+      };
+      const listaActualizada = await api('PATCH', '/api/ingenieros', payload);
+      onSaveIngeniero(listaActualizada, payload);
       setEditandoPerfil(false);
-      toast('Perfil del ingeniero guardado correctamente');
+      toast('Ficha vehicular, combustible y kilometraje guardados');
     } catch (e) {
       toast(e.message, 'err');
     } finally {
@@ -597,6 +604,19 @@ export function BitacoraGeneratorModal({
     try {
       if (!overrideData) {
         guardarEnSupabase().catch(() => {});
+        // Persistir último km inicial + rendimiento/costo editados en el perfil
+        const kmFinalGuardar =
+          modoHojas === 'ambas'
+            ? (Number(kmInicial) || 0) + resumenComprobacion.km
+            : Number(kmInicial) || 0;
+        api('PATCH', '/api/ingenieros', {
+          ...formIng,
+          rendimiento: Number(formIng.rendimiento) || 12.5,
+          costo_litro: Number(formIng.costo_litro) || 23.99,
+          km_inicial_ultimo: kmFinalGuardar,
+        })
+          .then((lista) => onSaveIngeniero?.(lista, { ...formIng, km_inicial_ultimo: kmFinalGuardar }))
+          .catch(() => {});
       }
 
       const archivo = await descargarBitacoraNetoExcel(dataUsar);
@@ -622,52 +642,53 @@ export function BitacoraGeneratorModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center justify-between gap-2 pr-6">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/logo-app.png"
-                alt="Tiendas Neto"
-                className="h-9 w-9 rounded-xl object-contain bg-white p-0.5 border border-border/40 shadow-xs"
-              />
-              <div>
-                <DialogTitle className="flex items-center gap-2">
-                  <span>Bitácora Oficial de Combustible Tiendas Neto</span>
-                  <Badge variant="secondary" className="text-[10px]">
-                    Semana {semana} ({anio})
-                  </Badge>
-                </DialogTitle>
-                <DialogDescription>
-                  Genera el formato corporativo con pestañas de Comprobación y Anticipo, fórmulas y respaldo centralizado.
-                </DialogDescription>
-              </div>
+      <DialogContent className="w-[calc(100vw-1.25rem)] max-w-3xl max-h-[92dvh] overflow-y-auto overflow-x-hidden p-4 sm:p-6 min-w-0">
+        <DialogHeader className="min-w-0">
+          <div className="flex items-start gap-3 pr-8 min-w-0">
+            <img
+              src="/logo-app.png"
+              alt="Tiendas Neto"
+              className="h-9 w-9 shrink-0 rounded-xl object-contain bg-white p-0.5 border border-border/50 shadow-xs"
+            />
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="flex flex-wrap items-center gap-2 text-sm sm:text-base">
+                <span className="truncate">Bitácora Oficial de Combustible</span>
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] font-mono tabular-nums px-2 py-0.5 shrink-0"
+                >
+                  Sem {semana} · {anio}
+                </Badge>
+              </DialogTitle>
+              <DialogDescription className="mt-0.5 text-xs leading-relaxed">
+                Formato corporativo Tiendas Neto con fórmulas de odómetro, Comprobación y Anticipo.
+              </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <Tabs value={modalTab} onValueChange={setModalTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="generador" className="gap-1.5">
-              <Stack weight="duotone" className="h-4 w-4" />
-              <span>Generar Bitácora Semana {semana}</span>
+        <Tabs value={modalTab} onValueChange={setModalTab} className="w-full min-w-0">
+          <TabsList className="grid w-full grid-cols-2 min-w-0">
+            <TabsTrigger value="generador" className="gap-1.5 text-xs min-w-0 truncate">
+              <Stack weight="duotone" className="h-4 w-4 shrink-0" />
+              <span className="truncate">Generar Semana {semana}</span>
             </TabsTrigger>
-            <TabsTrigger value="guardadas" className="gap-1.5">
-              <ClockCounterClockwise weight="duotone" className="h-4 w-4" />
-              <span>Semanas Guardadas ({bitacorasGuardadas.length})</span>
+            <TabsTrigger value="guardadas" className="gap-1.5 text-xs min-w-0 truncate">
+              <ClockCounterClockwise weight="duotone" className="h-4 w-4 shrink-0" />
+              <span className="truncate">Guardadas ({bitacorasGuardadas.length})</span>
             </TabsTrigger>
           </TabsList>
 
           {/* ================= PESTAÑA 1: GENERADOR ACTIVO ================= */}
-          <TabsContent value="generador" className="space-y-4 pt-2">
+          <TabsContent value="generador" className="space-y-3.5 pt-2.5 min-w-0">
             {!perfilCompleto && (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-start justify-between gap-3 animate-in fade-in">
-                <div className="flex items-start gap-2.5">
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex flex-wrap items-start justify-between gap-3 animate-in fade-in min-w-0">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
                   <WarningCircle weight="fill" className="h-5 w-5 shrink-0 text-amber-500 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <span className="font-semibold text-sm block">Ficha vehicular pendiente de configuración</span>
+                  <div className="space-y-0.5 min-w-0">
+                    <span className="font-semibold text-sm block">Ficha vehicular pendiente</span>
                     <p className="text-muted-foreground text-xs leading-normal">
-                      Para emitir tu bitácora oficial (.xlsx) de anticipo y comprobación, debes configurar tus datos de vehículo (No. de Empleado, Placas, Modelo y Tarjeta de Gasolina).
+                      Configura tu No. de Empleado, Placas, Modelo y Tarjeta de Gasolina para emitir la bitácora oficial.
                     </p>
                   </div>
                 </div>
@@ -681,57 +702,61 @@ export function BitacoraGeneratorModal({
                 </Button>
               </div>
             )}
+
             {/* 1. SELECCIÓN DE HOJAS A GENERAR EN EL ARCHIVO */}
-            <Card className="p-3 bg-primary/5 border-primary/25 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FileXls weight="duotone" className="h-4 w-4 text-primary" />
+            <Card className="p-3 bg-primary/5 border-primary/25 space-y-2.5 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileXls weight="duotone" className="h-4 w-4 text-primary shrink-0" />
                   <Label className="text-xs font-semibold">
-                    Hojas a incluir en el mismo archivo Excel (.xlsx):
+                    Hojas en el archivo Excel (.xlsx)
                   </Label>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 rounded-lg bg-background/70 p-0.5 border border-border/60 min-w-0">
                   {[
-                    { id: 'comprobacion', label: '1. Comprobación' },
-                    { id: 'anticipo', label: '2. Anticipo' },
-                    { id: 'ambas', label: 'Ambas (COMPROBACIÓN + ANTICIPO)' },
+                    { id: 'comprobacion', label: 'Comprobación' },
+                    { id: 'anticipo', label: 'Anticipo' },
+                    { id: 'ambas', label: 'Ambas hojas' },
                   ].map((m) => (
                     <Button
                       key={m.id}
                       type="button"
-                      variant={modoHojas === m.id ? 'default' : 'outline'}
+                      variant={modoHojas === m.id ? 'default' : 'ghost'}
                       size="xs"
                       onClick={() => setModoHojas(m.id)}
-                      className="text-[11px] h-6 px-2 font-medium"
+                      className="text-[11px] h-7 px-2.5 font-medium truncate"
                     >
                       {m.label}
                     </Button>
                   ))}
                 </div>
               </div>
-              <TypographyMuted className="text-[11px] block">
-                {modoHojas === 'ambas'
-                  ? '✓ El archivo contendrá 2 pestañas separadas ("COMPROBACION" y "ANTICIPO") listas para RH y Finanzas.'
-                  : modoHojas === 'comprobacion'
-                  ? 'Genera únicamente la pestaña de comprobación de gastos con saldo a favor.'
-                  : 'Genera únicamente la pestaña de proyección y solicitud de anticipo.'}
-              </TypographyMuted>
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <span>
+                  {modoHojas === 'ambas'
+                    ? 'Incluye 2 pestañas ("COMPROBACION" y "ANTICIPO") con continuidad automática de odómetro.'
+                    : modoHojas === 'comprobacion'
+                    ? 'Genera únicamente la pestaña de comprobación de gastos con saldo a favor.'
+                    : 'Genera únicamente la pestaña de proyección y solicitud de anticipo.'}
+                </span>
+              </div>
             </Card>
 
             {/* 2. SELECTOR DE INGENIERO Y DATOS DE CABECERA */}
-            <Card className="p-3 bg-muted/20 border-border/80 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-1 min-w-60">
+            <Card className="p-3 bg-muted/20 border-border/80 space-y-3 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                   <UserGear weight="duotone" className="h-4 w-4 text-primary shrink-0" />
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <Label className="text-[11px] text-muted-foreground">Ingeniero responsable</Label>
                     {!isAdmin ? (
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <div className="font-semibold text-xs px-2.5 py-1.5 rounded-md bg-card border border-border/60 flex-1 truncate">
+                      <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                        <div className="font-semibold text-xs px-2.5 py-1.5 rounded-md bg-card border border-border/60 flex-1 truncate min-w-0">
                           {ingenieroActivo}
                         </div>
                         <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/30 shrink-0">
-                          Tu Ficha Oficial
+                          Ficha Oficial
                         </Badge>
                       </div>
                     ) : (
@@ -739,7 +764,7 @@ export function BitacoraGeneratorModal({
                         value={ingenieroActivo}
                         onValueChange={(val) => onSelectIngeniero(val)}
                       >
-                        <SelectTrigger size="sm" className="mt-0.5 bg-card font-semibold">
+                        <SelectTrigger size="sm" className="mt-0.5 bg-card font-semibold w-full min-w-0">
                           <SelectValue placeholder="Selecciona un ingeniero" />
                         </SelectTrigger>
                         <SelectContent>
@@ -759,105 +784,153 @@ export function BitacoraGeneratorModal({
                   variant={editandoPerfil ? 'secondary' : 'outline'}
                   size="xs"
                   onClick={() => setEditandoPerfil((v) => !v)}
+                  className="shrink-0 self-start sm:self-end h-8"
                 >
-                  <CarProfile weight="duotone" />
-                  {editandoPerfil ? 'Ocultar ficha vehicular' : 'Editar auto / tarjeta / CECO'}
+                  <CarProfile weight="duotone" className="h-3.5 w-3.5" />
+                  <span>{editandoPerfil ? 'Ocultar editor' : 'Editar auto / combustible'}</span>
                 </Button>
               </div>
 
               {!editandoPerfil ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
-                  <div className="rounded-md bg-card px-2.5 py-1.5 border border-border/60">
-                    <span className="text-[10px] text-muted-foreground block">No. Empleado / CECO</span>
-                    <TypographyMono className="font-semibold text-xs">
-                      {formIng.no_empleado || 'Sin asignar'} · {formIng.ceco || '108266'}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-0.5 text-xs min-w-0">
+                  <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
+                    <span className="text-[10px] text-muted-foreground block truncate">No. Empleado · CECO</span>
+                    <TypographyMono className="font-semibold text-xs tabular-nums truncate block mt-0.5">
+                      {formIng.no_empleado || 'S/N'} · {formIng.ceco || '108266'}
                     </TypographyMono>
                   </div>
-                  <div className="rounded-md bg-card px-2.5 py-1.5 border border-border/60">
-                    <span className="text-[10px] text-muted-foreground block">Vehículo / Placas</span>
-                    <TypographyMono className="font-semibold text-xs">
+                  <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
+                    <span className="text-[10px] text-muted-foreground block truncate">Vehículo · Placas</span>
+                    <TypographyMono className="font-semibold text-xs truncate block mt-0.5">
                       {formIng.automovil || '—'} · {formIng.placas || '—'}
                     </TypographyMono>
                   </div>
-                  <div className="rounded-md bg-card px-2.5 py-1.5 border border-border/60">
-                    <span className="text-[10px] text-muted-foreground block">Tarjeta Gasolina</span>
-                    <TypographyMono className="font-semibold text-xs truncate block">
+                  <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
+                    <span className="text-[10px] text-muted-foreground block truncate">Tarjeta Gasolina</span>
+                    <TypographyMono className="font-semibold text-xs tabular-nums truncate block mt-0.5">
                       {formIng.tarjeta_gasolina || '—'}
                     </TypographyMono>
                   </div>
-                  <div className="rounded-md bg-card px-2.5 py-1.5 border border-border/60">
-                    <span className="text-[10px] text-muted-foreground block">Rendimiento / Litro</span>
-                    <TypographyMono className="font-semibold text-xs">
-                      {formIng.rendimiento} km/L · ${formIng.costo_litro}
+                  <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
+                    <span className="text-[10px] text-muted-foreground block truncate">Rendimiento · Precio/L</span>
+                    <TypographyMono className="font-semibold text-xs tabular-nums truncate block mt-0.5">
+                      {formIng.rendimiento || 12.5} km/L · ${formIng.costo_litro || 23.99}
                     </TypographyMono>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2.5 pt-2 border-t border-border/60">
+                <div className="space-y-2.5 pt-2.5 border-t border-border/60 min-w-0">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <Label className="text-[11px]">No. Empleado</Label>
                       <Input
                         size="sm"
-                        value={formIng.no_empleado}
+                        value={formIng.no_empleado || ''}
                         onChange={(e) => setFormIng((f) => ({ ...f, no_empleado: e.target.value }))}
                         className="bg-card font-mono"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <Label className="text-[11px]">No. Tarjeta Gasolina</Label>
                       <Input
                         size="sm"
-                        value={formIng.tarjeta_gasolina}
+                        value={formIng.tarjeta_gasolina || ''}
                         onChange={(e) =>
                           setFormIng((f) => ({ ...f, tarjeta_gasolina: e.target.value }))
                         }
                         className="bg-card font-mono"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <Label className="text-[11px]">CECO</Label>
                       <Input
                         size="sm"
-                        value={formIng.ceco}
+                        value={formIng.ceco || ''}
                         onChange={(e) => setFormIng((f) => ({ ...f, ceco: e.target.value }))}
                         className="bg-card font-mono"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <Label className="text-[11px]">Automóvil</Label>
                       <Input
                         size="sm"
-                        value={formIng.automovil}
+                        value={formIng.automovil || ''}
                         onChange={(e) => setFormIng((f) => ({ ...f, automovil: e.target.value }))}
                         className="bg-card"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <Label className="text-[11px]">Placas</Label>
                       <Input
                         size="sm"
-                        value={formIng.placas}
+                        value={formIng.placas || ''}
                         onChange={(e) => setFormIng((f) => ({ ...f, placas: e.target.value }))}
                         className="bg-card font-mono"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <Label className="text-[11px]">No. Serie Vehicular (VIN)</Label>
                       <Input
                         size="sm"
-                        value={formIng.serie}
+                        value={formIng.serie || ''}
                         onChange={(e) => setFormIng((f) => ({ ...f, serie: e.target.value }))}
                         className="bg-card font-mono"
                       />
                     </div>
                   </div>
-                  <div className="flex justify-end">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="min-w-0">
+                      <Label className="text-[11px]">Rendimiento (km/L)</Label>
+                      <Input
+                        size="sm"
+                        type="number"
+                        step="0.1"
+                        value={formIng.rendimiento ?? ''}
+                        onChange={(e) =>
+                          setFormIng((f) => ({
+                            ...f,
+                            rendimiento: parseFloat(e.target.value) || 0,
+                          }))
+                        }
+                        className="bg-card font-mono tabular-nums"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <Label className="text-[11px]">Costo por Litro ($ MXN)</Label>
+                      <Input
+                        size="sm"
+                        type="number"
+                        step="0.01"
+                        value={formIng.costo_litro ?? ''}
+                        onChange={(e) =>
+                          setFormIng((f) => ({
+                            ...f,
+                            costo_litro: parseFloat(e.target.value) || 0,
+                          }))
+                        }
+                        className="bg-card font-mono tabular-nums"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <Label className="text-[11px]">Región</Label>
+                      <Input
+                        size="sm"
+                        value={formIng.region || ''}
+                        onChange={(e) => setFormIng((f) => ({ ...f, region: e.target.value }))}
+                        className="bg-card uppercase"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <CheckCircle weight="fill" className="h-3.5 w-3.5 shrink-0" />
+                      <span>Cualquier edición aquí se pinta en el Excel al instante.</span>
+                    </span>
                     <Button size="xs" onClick={guardarPerfil} disabled={guardandoPerfil}>
                       <FloppyDiskBack weight="duotone" />
-                      {guardandoPerfil ? 'Guardando…' : 'Guardar Ficha'}
+                      {guardandoPerfil ? 'Guardando…' : 'Guardar en Supabase'}
                     </Button>
                   </div>
                 </div>
@@ -865,11 +938,11 @@ export function BitacoraGeneratorModal({
             </Card>
 
             {/* 3. SEMANA AUTOMÁTICA Y ODÓMETRO */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs">Semana</Label>
-                  <span className="text-[10px] text-primary font-medium">Auto ISO</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 min-w-0">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center justify-between gap-1">
+                  <Label className="text-xs truncate">Semana</Label>
+                  <span className="text-[10px] text-primary font-medium shrink-0">Auto ISO</span>
                 </div>
                 <Input
                   size="sm"
@@ -878,30 +951,35 @@ export function BitacoraGeneratorModal({
                   max="53"
                   value={semana}
                   onChange={(e) => setSemana(Number(e.target.value) || 1)}
-                  className="font-mono font-semibold"
+                  className="font-mono font-semibold tabular-nums"
                 />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Kilómetro Inicial</Label>
+              <div className="space-y-1 min-w-0">
+                <Label className="text-xs truncate block">Kilómetro Inicial</Label>
                 <Input
                   size="sm"
                   type="number"
                   value={kmInicial}
                   onChange={(e) => setKmInicial(Number(e.target.value) || 0)}
-                  className="font-mono font-semibold"
+                  className="font-mono font-semibold tabular-nums"
                 />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Kilómetro Final (Auto)</Label>
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center justify-between gap-1">
+                  <Label className="text-xs truncate">Km Final (Auto)</Label>
+                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0 tabular-nums">
+                    +{resumenTotales.km} km
+                  </span>
+                </div>
                 <Input
                   size="sm"
                   value={resumenTotales.kmFinal.toLocaleString('es-MX')}
                   readOnly
-                  className="font-mono bg-muted/50"
+                  className="font-mono bg-muted/50 tabular-nums"
                 />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Dispersión ($)</Label>
+              <div className="space-y-1 min-w-0">
+                <Label className="text-xs truncate block">Dispersión ($)</Label>
                 <Input
                   size="sm"
                   type="number"
@@ -909,85 +987,83 @@ export function BitacoraGeneratorModal({
                   value={dispersion || ''}
                   onChange={(e) => setDispersion(parseFloat(e.target.value) || 0)}
                   placeholder="0.00"
-                  className="font-mono"
+                  className="font-mono tabular-nums"
                 />
               </div>
             </div>
 
             {/* 4. DÍAS INCLUIDOS (SEPARADOS POR COMPROBACIÓN Y ANTICIPO) */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2 min-w-0">
+              <div className="flex items-center justify-between min-w-0">
                 <Label className="text-xs flex items-center gap-1.5 font-semibold">
-                  <CalendarCheck weight="duotone" className="h-4 w-4 text-primary" />
+                  <CalendarCheck weight="duotone" className="h-4 w-4 text-primary shrink-0" />
                   <span>Días incluidos para la bitácora</span>
                 </Label>
               </div>
 
               {/* Selector de pestaña de días si el modo es 'ambas' */}
               {modoHojas === 'ambas' && (
-                <div className="grid grid-cols-2 p-0.5 rounded-lg bg-muted/60 border border-border/50 text-xs">
+                <div className="grid grid-cols-2 p-0.5 rounded-lg bg-muted/60 border border-border/50 text-xs min-w-0">
                   <button
                     type="button"
                     onClick={() => setSubTabDias('comprobacion')}
                     className={cn(
-                      'flex items-center justify-center gap-1.5 py-1 px-3 rounded-md transition-all cursor-pointer font-medium',
+                      'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md transition-all cursor-pointer font-medium min-w-0',
                       subTabDias === 'comprobacion'
                         ? 'bg-blue-600 text-white font-semibold shadow-xs'
                         : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    <GasPump weight="duotone" className="h-3.5 w-3.5" />
-                    <span>⛽ 1. Comprobación ({diasComprobacion.length} días)</span>
+                    <GasPump weight="duotone" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Comprobación ({diasComprobacion.length})</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSubTabDias('anticipo')}
                     className={cn(
-                      'flex items-center justify-center gap-1.5 py-1 px-3 rounded-md transition-all cursor-pointer font-medium',
+                      'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md transition-all cursor-pointer font-medium min-w-0',
                       subTabDias === 'anticipo'
                         ? 'bg-amber-600 text-white font-semibold shadow-xs'
                         : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    <Receipt weight="duotone" className="h-3.5 w-3.5" />
-                    <span>📋 2. Anticipo ({diasAnticipo.length} días)</span>
+                    <Receipt weight="duotone" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Anticipo ({diasAnticipo.length})</span>
                   </button>
                 </div>
               )}
 
               {/* LISTA COMPROBACIÓN */}
               {(modoHojas === 'comprobacion' || (modoHojas === 'ambas' && subTabDias === 'comprobacion')) && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="text-[11px]">
-                      ⛽ Comprobación de la semana {semana} (Lunes a Sábado concluida)
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground min-w-0">
+                    <span className="text-[11px] truncate">
+                      Comprobación de la semana {semana} (Lunes a Sábado)
                     </span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="xs"
-                      className="text-[10px] h-6 px-1.5 text-muted-foreground"
+                      className="text-[10px] h-6 px-1.5 text-muted-foreground shrink-0"
                       onClick={() => setIdsComprobacionSel([])}
                     >
                       Limpiar
                     </Button>
                   </div>
 
-                  <Card className="divide-y divide-border max-h-48 overflow-y-auto">
+                  <Card className="divide-y divide-border max-h-48 overflow-y-auto overflow-x-hidden min-w-0">
                     {rutaActual?.paradas?.length > 0 && rutaActual?.tipo !== 'anticipo' && (
-                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-primary/5">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-primary/5 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Switch
                             checked={incluirRutaActual}
                             onCheckedChange={setIncluirRutaActual}
+                            className="shrink-0"
                           />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <Badge variant="default" className="text-[10px] px-1.5 py-0">
-                                Ruta activa en pantalla
-                              </Badge>
-                              <Badge variant="outline" className="text-[9px] uppercase px-1 py-0 text-blue-600 border-blue-500/40">
-                                Comprobación
+                                Ruta activa
                               </Badge>
                               <TypographySmall className="font-semibold text-xs">
                                 {fechaMX(rutaActual.fecha)}
@@ -1019,18 +1095,19 @@ export function BitacoraGeneratorModal({
                             key={h.id}
                             onClick={() => !esMismaActual && toggleComprobacionId(h.id)}
                             className={cn(
-                              'flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition-colors hover:bg-accent/50',
+                              'flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition-colors hover:bg-accent/50 min-w-0',
                               checked && 'bg-blue-500/10'
                             )}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
                               <Switch
                                 checked={checked}
                                 disabled={esMismaActual}
                                 onCheckedChange={() => !esMismaActual && toggleComprobacionId(h.id)}
+                                className="shrink-0"
                               />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <TypographySmall className="font-medium">
                                     {fechaMX(h.fecha)}
                                   </TypographySmall>
@@ -1051,7 +1128,7 @@ export function BitacoraGeneratorModal({
                                 </TypographyMuted>
                               </div>
                             </div>
-                            <TypographyMono className="text-[11px] text-muted-foreground shrink-0 font-semibold">
+                            <TypographyMono className="text-[11px] text-muted-foreground shrink-0 font-semibold tabular-nums">
                               {h.totalKm} km
                             </TypographyMono>
                           </div>
@@ -1063,22 +1140,23 @@ export function BitacoraGeneratorModal({
 
               {/* LISTA ANTICIPO */}
               {(modoHojas === 'anticipo' || (modoHojas === 'ambas' && subTabDias === 'anticipo')) && (
-                <div className="space-y-2">
-                  <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-1.5">
+                <div className="space-y-2 min-w-0">
+                  <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1 bg-background/80 p-0.5 rounded-md border border-amber-500/30 text-xs">
+                      <div className="flex flex-wrap items-center gap-1 bg-background/80 p-0.5 rounded-md border border-amber-500/30 text-xs">
                         <button
                           type="button"
                           onClick={() => setVarianteAnticipo('ciclo_neto')}
                           className={cn(
-                            'px-2 py-0.5 rounded text-[10.5px] font-semibold transition-all cursor-pointer',
+                            'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-semibold transition-all cursor-pointer',
                             varianteAnticipo === 'ciclo_neto'
                               ? 'bg-amber-600 text-white shadow-xs'
                               : 'text-muted-foreground hover:text-foreground'
                           )}
                           title="Martes a Sábado + Lunes siguiente"
                         >
-                          ⭐ Ciclo Neto (Mar ➔ Lun próx)
+                          <Sparkle weight="fill" className="h-3 w-3 shrink-0" />
+                          <span>Ciclo Neto (Mar → Lun próx)</span>
                         </button>
                         <button
                           type="button"
@@ -1091,7 +1169,7 @@ export function BitacoraGeneratorModal({
                           )}
                           title="Lunes a Sábado de esta semana"
                         >
-                          Semana Natural (Lun ➔ Sáb)
+                          Semana Natural (Lun → Sáb)
                         </button>
                       </div>
 
@@ -1113,7 +1191,7 @@ export function BitacoraGeneratorModal({
                     </div>
 
                     <div className="text-[11px] text-amber-800 dark:text-amber-300 leading-tight flex items-center gap-1.5">
-                      <span>💡</span>
+                      <Info weight="duotone" className="h-3.5 w-3.5 shrink-0" />
                       <span>
                         {varianteAnticipo === 'ciclo_neto'
                           ? 'El depósito cae lunes tarde. Este anticipo contempla hasta el lunes siguiente para arrancar con saldo.'
@@ -1122,21 +1200,19 @@ export function BitacoraGeneratorModal({
                     </div>
                   </div>
 
-                  <Card className="divide-y divide-border max-h-48 overflow-y-auto">
+                  <Card className="divide-y divide-border max-h-48 overflow-y-auto overflow-x-hidden min-w-0">
                     {rutaActual?.paradas?.length > 0 && rutaActual?.tipo === 'anticipo' && (
-                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-amber-500/10">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-amber-500/10 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Switch
                             checked={incluirRutaActual}
                             onCheckedChange={setIncluirRutaActual}
+                            className="shrink-0"
                           />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <Badge variant="default" className="text-[10px] px-1.5 py-0 bg-amber-600 text-white">
-                                Ruta activa en pantalla
-                              </Badge>
-                              <Badge variant="outline" className="text-[9px] uppercase px-1 py-0 text-amber-600 border-amber-500/40">
-                                Anticipo
+                                Ruta activa
                               </Badge>
                               <TypographySmall className="font-semibold text-xs">
                                 {fechaMX(rutaActual.fecha)}
@@ -1172,18 +1248,19 @@ export function BitacoraGeneratorModal({
                             key={h.id}
                             onClick={() => !esMismaActual && toggleAnticipoId(h.id)}
                             className={cn(
-                              'flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition-colors hover:bg-accent/50',
+                              'flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition-colors hover:bg-accent/50 min-w-0',
                               checked && 'bg-amber-500/10'
                             )}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
+                            <div className="flex items-center gap-2 min-w-0 flex-1">
                               <Switch
                                 checked={checked}
                                 disabled={esMismaActual}
                                 onCheckedChange={() => !esMismaActual && toggleAnticipoId(h.id)}
+                                className="shrink-0"
                               />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                   <TypographySmall className="font-medium">
                                     {fechaMX(h.fecha)}
                                   </TypographySmall>
@@ -1195,7 +1272,7 @@ export function BitacoraGeneratorModal({
                                   </Badge>
                                   {esProx && (
                                     <Badge variant="secondary" className="text-[9px] px-1 py-0 bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
-                                      ⭐ Lun próx (Sem +1)
+                                      Lun próx (Sem +1)
                                     </Badge>
                                   )}
                                   {h.nombre && (
@@ -1209,7 +1286,7 @@ export function BitacoraGeneratorModal({
                                 </TypographyMuted>
                               </div>
                             </div>
-                            <TypographyMono className="text-[11px] text-muted-foreground shrink-0 font-semibold">
+                            <TypographyMono className="text-[11px] text-muted-foreground shrink-0 font-semibold tabular-nums">
                               {h.totalKm} km
                             </TypographyMono>
                           </div>
@@ -1221,53 +1298,58 @@ export function BitacoraGeneratorModal({
             </div>
 
             {/* 5. OBSERVACIONES POR HOJA */}
-            {(modoHojas === 'ambas' || modoHojas === 'anticipo') && (
-              <div className="space-y-1">
-                <Label className="text-xs">Observaciones Anticipo (Semana {semana})</Label>
-                <Textarea
-                  rows={2}
-                  value={obsAnticipo}
-                  onChange={(e) => setObsAnticipo(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-            )}
+            <div className="grid grid-cols-1 gap-2.5 min-w-0">
+              {(modoHojas === 'ambas' || modoHojas === 'anticipo') && (
+                <div className="space-y-1 min-w-0">
+                  <Label className="text-xs">Observaciones Anticipo (Semana {semanaAnticipo})</Label>
+                  <Textarea
+                    rows={2}
+                    value={obsAnticipo}
+                    onChange={(e) => setObsAnticipo(e.target.value)}
+                    className="text-xs resize-none w-full"
+                  />
+                </div>
+              )}
 
-            {(modoHojas === 'ambas' || modoHojas === 'comprobacion') && (
-              <div className="space-y-1">
-                <Label className="text-xs">Observaciones Comprobación (Semana {semana})</Label>
-                <Textarea
-                  rows={2}
-                  value={obsComprobacion}
-                  onChange={(e) => setObsComprobacion(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-            )}
+              {(modoHojas === 'ambas' || modoHojas === 'comprobacion') && (
+                <div className="space-y-1 min-w-0">
+                  <Label className="text-xs">Observaciones Comprobación (Semana {semana})</Label>
+                  <Textarea
+                    rows={2}
+                    value={obsComprobacion}
+                    onChange={(e) => setObsComprobacion(e.target.value)}
+                    className="text-xs resize-none w-full"
+                  />
+                </div>
+              )}
+            </div>
 
             {/* 6. RESUMEN Y BOTONES DE ACCIÓN */}
-            <Card className="p-3 bg-primary/5 border-primary/25 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Card className="p-3 bg-primary/5 border-primary/25 flex flex-wrap items-center justify-between gap-3 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <GasPump weight="duotone" className="h-5 w-5" />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   {modoHojas === 'ambas' ? (
-                    <div className="space-y-0.5">
-                      <TypographySmall className="font-semibold block text-xs">
-                        ⛽ Comprobación: {resumenComprobacion.km} km · {resumenComprobacion.litros.toFixed(1)} L · {pesos(resumenComprobacion.importe)} ({diasComprobacion.length} días)
+                    <div className="space-y-0.5 min-w-0">
+                      <TypographySmall className="font-semibold block text-xs tabular-nums">
+                        Comprobación: {resumenComprobacion.km} km · {resumenComprobacion.litros.toFixed(1)} L · {pesos(resumenComprobacion.importe)} ({diasComprobacion.length}d)
                       </TypographySmall>
-                      <TypographySmall className="font-semibold block text-xs text-amber-700 dark:text-amber-400">
-                        📋 Anticipo: {resumenAnticipo.km} km · {resumenAnticipo.litros.toFixed(1)} L · {pesos(resumenAnticipo.importe)} ({diasAnticipo.length} días · {varianteAnticipo === 'ciclo_neto' ? 'incluye Lun próx' : 'semana natural'})
+                      <TypographySmall className="font-semibold block text-xs text-amber-700 dark:text-amber-400 tabular-nums">
+                        Anticipo: {resumenAnticipo.km} km · {resumenAnticipo.litros.toFixed(1)} L · {pesos(resumenAnticipo.importe)} ({diasAnticipo.length}d)
                       </TypographySmall>
+                      <TypographyMuted className="text-[11px] tabular-nums block">
+                        Odómetro Comp: {Number(kmInicial).toLocaleString('es-MX')} → {resumenComprobacion.kmFinal.toLocaleString('es-MX')} km · Ant inicia en {resumenComprobacion.kmFinal.toLocaleString('es-MX')} km
+                      </TypographyMuted>
                     </div>
                   ) : (
-                    <div>
-                      <TypographySmall className="font-semibold block">
+                    <div className="min-w-0">
+                      <TypographySmall className="font-semibold block tabular-nums">
                         Total: {resumenTotales.km} km · {resumenTotales.litros.toFixed(1)} L · {pesos(resumenTotales.importe)}
                       </TypographySmall>
-                      <TypographyMuted className="text-xs">
-                        Odómetro: {Number(kmInicial).toLocaleString()} → {resumenTotales.kmFinal.toLocaleString()} km · {modoHojas === 'anticipo' ? diasAnticipo.length : diasComprobacion.length} días
+                      <TypographyMuted className="text-xs tabular-nums">
+                        Odómetro: {Number(kmInicial).toLocaleString('es-MX')} → {resumenTotales.kmFinal.toLocaleString('es-MX')} km · {modoHojas === 'anticipo' ? diasAnticipo.length : diasComprobacion.length} días
                       </TypographyMuted>
                     </div>
                   )}
@@ -1276,11 +1358,12 @@ export function BitacoraGeneratorModal({
               <Button
                 variant="outline"
                 size="sm"
+                className="shrink-0"
                 onClick={guardarEnSupabase}
                 disabled={guardandoSupabase || (diasComprobacion.length === 0 && diasAnticipo.length === 0)}
               >
                 <FloppyDiskBack weight="duotone" />
-                <span>{guardandoSupabase ? 'Archivando...' : 'Archivar en Servidor'}</span>
+                <span>{guardandoSupabase ? 'Archivando…' : 'Archivar'}</span>
               </Button>
             </Card>
           </TabsContent>

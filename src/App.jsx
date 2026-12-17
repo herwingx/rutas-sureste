@@ -544,12 +544,34 @@ export default function App() {
           typeof textoOCoords === 'string'
             ? coordsLocales(textoOCoords) || (await api('POST', '/api/coords', { texto: textoOCoords }))
             : textoOCoords;
-        setDetourDialog({ open: true, lat: c.lat, lng: c.lng, nombre: 'DESVÍO' });
+        setDetourDialog({
+          open: true,
+          lat: c.lat,
+          lng: c.lng,
+          nombre: (c.nombre || 'DESVÍO').trim().toUpperCase(),
+          link: c.link || '',
+        });
       } catch (e) {
         toast(e.message, 'err');
       }
     },
     [toast]
+  );
+
+  const agregarParadaPoi = useCallback(
+    ({ nombre, lat, lng, link }) => {
+      const cleanName = (nombre || '').trim().toUpperCase();
+      if (!cleanName || lat == null || lng == null) return;
+      mutarRuta((r) => ({
+        ...r,
+        paradas: [
+          ...r.paradas,
+          { nombre: cleanName, lat, lng, temporal: true, ...(link ? { link } : {}) },
+        ],
+      }));
+      toast(`Lugar agregado a la ruta: ${cleanName}`);
+    },
+    [mutarRuta, toast]
   );
 
   const confirmarDesvio = useCallback(() => {
@@ -559,10 +581,16 @@ export default function App() {
       ...r,
       paradas: [
         ...r.paradas,
-        { nombre, lat: detourDialog.lat, lng: detourDialog.lng, temporal: true },
+        {
+          nombre,
+          lat: detourDialog.lat,
+          lng: detourDialog.lng,
+          temporal: true,
+          ...(detourDialog.link ? { link: detourDialog.link } : {}),
+        },
       ],
     }));
-    setDetourDialog({ open: false, lat: null, lng: null, nombre: 'DESVÍO' });
+    setDetourDialog({ open: false, lat: null, lng: null, nombre: 'DESVÍO', link: '' });
     toast(`Desvío agregado: ${nombre}`);
   }, [detourDialog, mutarRuta, toast]);
 
@@ -1376,6 +1404,7 @@ export default function App() {
             dark={dark}
             onToggleStop={toggleParadaMapa}
             onAddDetour={agregarDesvio}
+            onAddPoiStop={agregarParadaPoi}
             onSelectStore={seleccionarTiendaAudit}
             onUnlockSelected={(desbloqueada) =>
               setSel((prev) => (prev ? { ...prev, desbloqueada } : prev))
