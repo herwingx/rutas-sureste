@@ -252,7 +252,7 @@ export function MapCanvas({
   const [poiQuery, setPoiQuery] = useState('');
   const [poiSuggestions, setPoiSuggestions] = useState([]);
   const [poiSearching, setPoiSearching] = useState(false);
-  const [poiSearchError, setPoiSearchError] = useState(false);
+  const googlePlacesBlockedRef = useRef(false);
   const sessionTokenRef = useRef(null);
   const mapTrackedRef = useRef(false);
 
@@ -273,9 +273,9 @@ export function MapCanvas({
     }
   }, [tab]);
 
-  // Autocompletado de lugares (Places API New) con debounce 350ms y sessionToken
+  // Autocompletado de lugares: Places API (New) con fallback automático gratuito (OSM Nominatim)
   useEffect(() => {
-    if (tab !== 'ruta' || !poiSearchOpen || poiSearchError) return;
+    if (tab !== 'ruta' || !poiSearchOpen) return;
     const q = poiQuery.trim();
     if (q.length < 3) {
       setPoiSuggestions([]);
@@ -283,37 +283,61 @@ export function MapCanvas({
     }
     let cancelled = false;
     const timer = setTimeout(async () => {
-      if (!window.google?.maps?.importLibrary) return;
       setPoiSearching(true);
+      const center = cameraCenterRef.current || { lat: 16.7528, lng: -93.1147 };
       try {
-        const { AutocompleteSuggestion, AutocompleteSessionToken } =
-          await window.google.maps.importLibrary('places');
-        if (!sessionTokenRef.current) {
-          sessionTokenRef.current = new AutocompleteSessionToken();
+        if (!googlePlacesBlockedRef.current && window.google?.maps?.importLibrary) {
+          try {
+            const { AutocompleteSuggestion, AutocompleteSessionToken } =
+              await window.google.maps.importLibrary('places');
+            if (!sessionTokenRef.current) {
+              sessionTokenRef.current = new AutocompleteSessionToken();
+            }
+            const d = 0.5;
+            const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+              input: q,
+              sessionToken: sessionTokenRef.current,
+              includedRegionCodes: ['mx'],
+              locationBias: {
+                west: center.lng - d,
+                east: center.lng + d,
+                south: center.lat - d,
+                north: center.lat + d,
+              },
+            });
+            if (!cancelled) {
+              setPoiSuggestions(
+                (suggestions || [])
+                  .map((s) => s.placePrediction)
+                  .filter(Boolean)
+                  .slice(0, 5)
+                  .map((pred) => ({
+                    placeId: pred.placeId,
+                    source: 'google',
+                    name: pred.mainText?.text || pred.text?.text || q,
+                    address: pred.secondaryText?.text || '',
+                    rawPrediction: pred,
+                  }))
+              );
+            }
+            return;
+          } catch {
+            // Places API (New) no habilitada en la llave -> latch para no reintentar y usar respaldo gratuito
+            googlePlacesBlockedRef.current = true;
+          }
         }
-        const center = cameraCenterRef.current || { lat: 16.7528, lng: -93.1147 };
-        const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: q,
-          sessionToken: sessionTokenRef.current,
-          includedRegionCodes: ['mx'],
-          locationBias: {
-            center,
-            radius: 50000,
-          },
+
+        // Respaldo gratuito 100% funcional vía OpenStreetMap Nominatim
+        const osmRows = await api('POST', '/api/places-search', {
+          q,
+          lat: center.lat,
+          lng: center.lng,
         });
         if (!cancelled) {
-          setPoiSuggestions(
-            (suggestions || [])
-              .map((s) => s.placePrediction)
-              .filter(Boolean)
-              .slice(0, 5)
-          );
+          setPoiSuggestions(Array.isArray(osmRows) ? osmRows.slice(0, 5) : []);
         }
       } catch {
-        if (!cancelled) {
-          setPoiSearchError(true);
-          setPoiSuggestions([]);
-        }
+        if (!cancelled) setPoiSuggestions([]);
       } finally {
         if (!cancelled) setPoiSearching(false);
       }
@@ -322,19 +346,37 @@ export function MapCanvas({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [poiQuery, poiSearchOpen, tab, poiSearchError]);
+  }, [poiQuery, poiSearchOpen, tab]);
 
-  const handleSelectPrediction = async (prediction) => {
-    if (!prediction) return;
+  const handleSelectPrediction = async (item) => {
+    if (!item) return;
     setPoiSuggestions([]);
     setPoiQuery('');
     setPoiSearchOpen(false);
+
+    // Si proviene del respaldo gratuito OSM ya trae coordenadas exactas
+    if (item.source === 'osm' && item.lat != null && item.lng != null) {
+      cameraCenterRef.current = { lat: item.lat, lng: item.lng };
+      setSelectedPoi({
+        loading: false,
+        placeId: item.placeId,
+        name: item.name,
+        address: item.address,
+        lat: item.lat,
+        lng: item.lng,
+        googleMapsUri: `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`,
+      });
+      return;
+    }
+
+    const prediction = item.rawPrediction;
+    if (!prediction) return;
     const reqId = ++poiReqRef.current;
     setSelectedPoi({
       loading: true,
-      placeId: prediction.placeId,
-      name: prediction.mainText?.text || 'Consultando lugar…',
-      address: prediction.secondaryText?.text || '',
+      placeId: item.placeId,
+      name: item.name || 'Consultando lugar…',
+      address: item.address || '',
       lat: null,
       lng: null,
       googleMapsUri: '',
@@ -355,9 +397,9 @@ export function MapCanvas({
       }
       setSelectedPoi({
         loading: false,
-        placeId: prediction.placeId,
-        name: place.displayName || prediction.mainText?.text || 'LUGAR GOOGLE MAPS',
-        address: place.formattedAddress || prediction.secondaryText?.text || '',
+        placeId: item.placeId,
+        name: place.displayName || item.name || 'LUGAR GOOGLE MAPS',
+        address: place.formattedAddress || item.address || '',
         lat,
         lng,
         googleMapsUri:
@@ -467,78 +509,82 @@ export function MapCanvas({
             </Card>
           )}
 
-          {/* Buscador rápido de hoteles, gasolineras y negocios en Google Maps */}
-          {!poiSearchError && (
-            <div className="pointer-events-auto relative w-full">
-              {!poiSearchOpen ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => setPoiSearchOpen(true)}
-                  className="bg-card/95 backdrop-blur-md border-border/80 shadow-md h-8 px-2.5 gap-1.5 text-xs font-medium"
-                >
-                  <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary" />
-                  <span>Buscar hotel / negocio</span>
-                </Button>
-              ) : (
-                <Card className="w-64 sm:w-72 border-primary/40 bg-card/95 p-1.5 shadow-xl backdrop-blur-md">
-                  <div className="flex items-center gap-1.5 px-1">
-                    {poiSearching ? (
-                      <SpinnerGap className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
-                    ) : (
-                      <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary shrink-0" />
-                    )}
-                    <input
-                      type="text"
-                      value={poiQuery}
-                      onChange={(e) => setPoiQuery(e.target.value)}
-                      placeholder="Hotel, gasolinera, restaurante…"
-                      autoFocus
-                      className="h-7 w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPoiSearchOpen(false);
-                        setPoiQuery('');
-                        setPoiSuggestions([]);
-                      }}
-                      className="flex h-6 w-6 items-center justify-center rounded hover:bg-accent text-muted-foreground cursor-pointer"
-                      aria-label="Cerrar buscador de lugares"
-                    >
-                      <X weight="bold" className="h-3 w-3" />
-                    </button>
-                  </div>
-
-                  {poiSuggestions.length > 0 && (
-                    <div className="mt-1.5 divide-y divide-border/60 border-t border-border/60 max-h-52 overflow-y-auto">
-                      {poiSuggestions.map((pred) => (
-                        <button
-                          key={pred.placeId}
-                          type="button"
-                          onClick={() => handleSelectPrediction(pred)}
-                          className="flex w-full items-start gap-2 px-2 py-2 text-left hover:bg-accent/70 transition-colors cursor-pointer"
-                        >
-                          <Storefront weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-xs font-semibold text-foreground">
-                              {pred.mainText?.text}
-                            </div>
-                            {pred.secondaryText?.text && (
-                              <div className="truncate text-[10px] text-muted-foreground">
-                                {pred.secondaryText.text}
-                              </div>
-                            )}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
+          {/* Buscador rápido de hoteles, gasolineras y negocios */}
+          <div className="pointer-events-auto relative w-full">
+            {!poiSearchOpen ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setPoiSearchOpen(true)}
+                className="bg-card/95 backdrop-blur-md border-border/80 shadow-md h-8 px-2.5 gap-1.5 text-xs font-medium"
+              >
+                <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary" />
+                <span>Buscar hotel / negocio</span>
+              </Button>
+            ) : (
+              <Card className="w-64 sm:w-72 border-primary/40 bg-card/95 p-1.5 shadow-xl backdrop-blur-md">
+                <div className="flex items-center gap-1.5 px-1">
+                  {poiSearching ? (
+                    <SpinnerGap className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
+                  ) : (
+                    <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary shrink-0" />
                   )}
-                </Card>
-              )}
-            </div>
-          )}
+                  <input
+                    type="text"
+                    value={poiQuery}
+                    onChange={(e) => setPoiQuery(e.target.value)}
+                    placeholder="Hotel, gasolinera, restaurante…"
+                    autoFocus
+                    className="h-7 w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPoiSearchOpen(false);
+                      setPoiQuery('');
+                      setPoiSuggestions([]);
+                    }}
+                    className="flex h-6 w-6 items-center justify-center rounded hover:bg-accent text-muted-foreground cursor-pointer"
+                    aria-label="Cerrar buscador de lugares"
+                  >
+                    <X weight="bold" className="h-3 w-3" />
+                  </button>
+                </div>
+
+                {poiSuggestions.length > 0 && (
+                  <div className="mt-1.5 divide-y divide-border/60 border-t border-border/60 max-h-52 overflow-y-auto">
+                    {poiSuggestions.map((item) => (
+                      <button
+                        key={item.placeId}
+                        type="button"
+                        onClick={() => handleSelectPrediction(item)}
+                        className="flex w-full items-start gap-2 px-2 py-2 text-left hover:bg-accent/70 transition-colors cursor-pointer"
+                      >
+                        <Storefront weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-semibold text-foreground">
+                            {item.name}
+                          </div>
+                          {item.address && (
+                            <div className="truncate text-[10px] text-muted-foreground">
+                              {item.address}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {!poiSearching && poiQuery.trim().length >= 3 && poiSuggestions.length === 0 && (
+                  <div className="mt-1.5 border-t border-border/60 px-2 py-2 text-[11px] text-muted-foreground">
+                    Sin resultados. Prueba agregando ciudad (ej. &quot;Hotel Palenque Chiapas&quot;).
+                  </div>
+                )}
+              </Card>
+            )}
+          </div>
         </div>
       )}
 

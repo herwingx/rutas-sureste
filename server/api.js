@@ -122,6 +122,44 @@ const rutas = {
     return { ok: true };
   },
 
+  /**
+   * Buscador gratuito de respaldo (OpenStreetMap Nominatim) para hoteles, restaurantes
+   * y negocios en México cuando Places API (New) no está habilitada en la llave de Google Cloud.
+   */
+  'POST /api/places-search': async (body) => {
+    const q = String(body?.q || '').trim();
+    if (q.length < 3) return [];
+    const lat = Number(body?.lat);
+    const lng = Number(body?.lng);
+    const params = new URLSearchParams({
+      format: 'json',
+      q,
+      countrycodes: 'mx',
+      limit: '6',
+      addressdetails: '1',
+    });
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      const d = 0.8; // ~85 km bias box around current map center
+      params.set('viewbox', `${lng - d},${lat + d},${lng + d},${lat - d}`);
+    }
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+      headers: {
+        'User-Agent': 'NetoOpsSureste/2.0 (rutas-sureste)',
+        'Accept-Language': 'es-MX,es;q=0.9',
+      },
+    });
+    if (!res.ok) return [];
+    const rows = await res.json().catch(() => []);
+    return (Array.isArray(rows) ? rows : []).map((r) => ({
+      placeId: `osm_${r.place_id}`,
+      source: 'osm',
+      name: (r.name || r.display_name?.split(',')[0] || q).trim(),
+      address: r.display_name || '',
+      lat: Number(r.lat),
+      lng: Number(r.lon),
+    }));
+  },
+
   /** Devuelve el catálogo completo de tiendas (Supabase central como fuente primaria) */
   'GET /api/tiendas': async () => {
     if (cfg.supabaseServer) {
