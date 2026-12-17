@@ -348,8 +348,8 @@ export function MapCanvas({
       api('POST', '/api/usage', { sku: 'places_autocomplete', delta: 1 }).catch(() => {});
       if (poiReqRef.current !== reqId) return;
       const loc = place.location;
-      const lat = typeof loc?.lat === 'function' ? loc.lat() : loc?.lat ?? null;
-      const lng = typeof loc?.lng === 'function' ? loc.lng() : loc?.lng ?? null;
+      const lat = typeof loc?.lat === 'function' ? loc.lat() : (loc?.lat ?? null);
+      const lng = typeof loc?.lng === 'function' ? loc.lng() : (loc?.lng ?? null);
       if (lat != null && lng != null) {
         cameraCenterRef.current = { lat, lng };
       }
@@ -446,7 +446,7 @@ export function MapCanvas({
     <div className="relative h-full w-full bg-muted/40 overflow-hidden select-none">
       {/* ================= RESUMEN DE RUTA + BUSCADOR DE LUGARES GOOGLE MAPS ================= */}
       {tab === 'ruta' && (
-        <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2 max-w-[68%] sm:max-w-[340px]">
+        <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2 max-w-[68%] sm:max-w-85">
           {ruta.paradas.length > 0 && (
             <Card className="pointer-events-auto flex flex-wrap items-center gap-2 border-border/80 bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-md">
               <TypographySmall className="font-semibold tabular-nums">
@@ -878,8 +878,8 @@ export function MapCanvas({
                       api('POST', '/api/usage', { sku: 'places_details', delta: 1 }).catch(() => {});
                       if (poiReqRef.current !== reqId) return;
                       const loc = place.location;
-                      const lat = typeof loc?.lat === 'function' ? loc.lat() : loc?.lat ?? fallbackLat;
-                      const lng = typeof loc?.lng === 'function' ? loc.lng() : loc?.lng ?? fallbackLng;
+                      const lat = typeof loc?.lat === 'function' ? loc.lat() : (loc?.lat ?? fallbackLat);
+                      const lng = typeof loc?.lng === 'function' ? loc.lng() : (loc?.lng ?? fallbackLng);
                       setSelectedPoi({
                         loading: false,
                         placeId,
@@ -1044,7 +1044,7 @@ export function MapCanvas({
                         {esCedis && (
                           <span
                             className={cn(
-                              'rounded px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
+                              'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
                               esSel || nums
                                 ? isDarkMap
                                   ? 'bg-orange-600 text-white'
@@ -1058,7 +1058,7 @@ export function MapCanvas({
                         {esCrossDock && !esCedis && (
                           <span
                             className={cn(
-                              'rounded px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
+                              'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
                               esSel || nums
                                 ? isDarkMap
                                   ? 'bg-purple-600 text-white'
@@ -1072,7 +1072,7 @@ export function MapCanvas({
                         {(esResguardo || esBase) && !esCedis && !esCrossDock && (
                           <span
                             className={cn(
-                              'rounded px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
+                              'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
                               esSel || nums
                                 ? isDarkMap
                                   ? 'bg-amber-600 text-white'

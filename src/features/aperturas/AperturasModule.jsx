@@ -62,7 +62,6 @@ import {
 import {
   TypographySmall,
   TypographyMuted,
-  TypographyMono,
 } from '@/components/ui/typography';
 import { supabase } from '@/lib/supabase';
 import { ESTADOS } from '@/lib/brand';
@@ -975,7 +974,7 @@ export function AperturasModule({
                                     type="button"
                                     onClick={() => cyclePeriph(st.id, p.key)}
                                     className={cn(
-                                      'inline-flex h-8 min-w-[66px] items-center justify-center rounded-md border px-2 text-[11px] font-semibold transition-all cursor-pointer active:scale-95',
+                                      'inline-flex h-8 min-w-16 items-center justify-center rounded-md border px-2 text-[11px] font-semibold transition-all cursor-pointer active:scale-95',
                                       STATE_STYLES[val] || STATE_STYLES.Ok
                                     )}
                                   >
@@ -1186,7 +1185,7 @@ export function AperturasModule({
                     />
                   </div>
 
-                  <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground bg-muted/40 rounded-lg p-3.5 border border-border/60">
+                  <pre className="whitespace-pre-wrap wrap-break-word font-mono text-xs leading-relaxed text-foreground bg-muted/40 rounded-lg p-3.5 border border-border/60">
                     {textoReporte}
                   </pre>
 
