@@ -151,11 +151,6 @@ export const obtenerCicloOperativoNeto = (
     };
   }
 
-  const day = d.getDay();
-  const diffToMonday = (day === 0 ? -6 : 1) - day;
-  const monday = new Date(d);
-  monday.setDate(d.getDate() + diffToMonday);
-
   const formatISO = (date) => {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -163,56 +158,84 @@ export const obtenerCicloOperativoNeto = (
     return `${y}-${m}-${dia}`;
   };
 
-  const nombres = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const nombresCortos = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const buildDayObj = (date, extras = {}) => {
+    const dow = date.getDay();
+    return {
+      fecha: formatISO(date),
+      diaNombre: nombresCortos[dow],
+      diaMes: String(date.getDate()).padStart(2, '0'),
+      mesNum: String(date.getMonth() + 1).padStart(2, '0'),
+      esFinDeSemana: dow === 0 || dow === 6,
+      esProximoLunes: false,
+      esLunesActual: dow === 1,
+      ...extras,
+    };
+  };
+
+  const day = d.getDay();
+  const diffToMonday = (day === 0 ? -6 : 1) - day;
+  const monday = new Date(d);
+  monday.setDate(d.getDate() + diffToMonday);
+
   const diasSemanaNatural = [];
   for (let i = 0; i < 7; i++) {
     const cur = new Date(monday);
     cur.setDate(monday.getDate() + i);
-    diasSemanaNatural.push({
-      fecha: formatISO(cur),
-      diaNombre: nombres[i],
-      diaMes: String(cur.getDate()).padStart(2, '0'),
-      mesNum: String(cur.getMonth() + 1).padStart(2, '0'),
-      esFinDeSemana: i >= 5,
-      esProximoLunes: false,
-      esLunesActual: i === 0,
-    });
+    diasSemanaNatural.push(buildDayObj(cur));
   }
 
   // Lunes de la siguiente semana (+7 días desde el lunes base)
   const nextMon = new Date(monday);
   nextMon.setDate(monday.getDate() + 7);
-  const proximoLunes = {
-    fecha: formatISO(nextMon),
+  const proximoLunes = buildDayObj(nextMon, {
     diaNombre: 'Lun (+1)',
-    diaMes: String(nextMon.getDate()).padStart(2, '0'),
-    mesNum: String(nextMon.getMonth() + 1).padStart(2, '0'),
-    esFinDeSemana: false,
     esProximoLunes: true,
     esLunesActual: false,
     etiqueta: 'Lunes próx.',
-  };
+  });
 
   const lunesActual = diasSemanaNatural[0];
 
   let dias = [];
   if (modo === 'comprobacion') {
-    // Comprobación abarca la semana concluida: Lunes a Sábado
-    dias = diasSemanaNatural.slice(0, 6);
+    if (variante === 'dom_sab') {
+      // Arranca en el Domingo correspondiente (si d es Dom, empieza hoy; si es Lun-Sáb, retrocede al Dom anterior)
+      const startDom = new Date(d);
+      startDom.setDate(d.getDate() - day);
+      for (let i = 0; i < 7; i++) {
+        const cur = new Date(startDom);
+        cur.setDate(startDom.getDate() + i);
+        dias.push(buildDayObj(cur));
+      }
+    } else if (variante === 'sab_vie') {
+      // Arranca en el Sábado correspondiente (si d es Sáb, empieza hoy; si es Dom-Vie, retrocede al Sáb anterior)
+      const diffToSat = day === 6 ? 0 : -(day + 1);
+      const startSat = new Date(d);
+      startSat.setDate(d.getDate() + diffToSat);
+      for (let i = 0; i < 7; i++) {
+        const cur = new Date(startSat);
+        cur.setDate(startSat.getDate() + i);
+        dias.push(buildDayObj(cur));
+      }
+    } else {
+      // Por defecto: semana completa Lunes a Domingo (7 días, nunca corta Domingo)
+      dias = diasSemanaNatural;
+    }
   } else {
     // Anticipo
     if (variante === 'semana_natural') {
-      dias = diasSemanaNatural.slice(0, 6);
+      dias = diasSemanaNatural;
     } else if (variante === 'completa') {
-      dias = [...diasSemanaNatural.slice(0, 6), proximoLunes];
+      dias = [...diasSemanaNatural, proximoLunes];
     } else {
       // ciclo_neto (estándar Tiendas Neto):
-      // Martes a Sábado + Lunes de la siguiente semana (+ opcional Lunes actual por olvido)
-      const marASab = diasSemanaNatural.slice(1, 6);
+      // Martes a Domingo + Lunes de la siguiente semana (+ opcional Lunes actual por olvido)
+      const marADom = diasSemanaNatural.slice(1, 7);
       if (incluirLunesOlvido) {
-        dias = [lunesActual, ...marASab, proximoLunes];
+        dias = [lunesActual, ...marADom, proximoLunes];
       } else {
-        dias = [...marASab, proximoLunes];
+        dias = [...marADom, proximoLunes];
       }
     }
   }

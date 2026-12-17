@@ -114,6 +114,14 @@ export function RouteBuilderTab({
   const [dragIdx, setDragIdx] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
 
+  const [varianteComprobacion, setVarianteComprobacion] = useState(() => {
+    try {
+      return localStorage.getItem('neto_variante_comprobacion') || 'lun_dom';
+    } catch {
+      return 'lun_dom';
+    }
+  });
+
   const [varianteAnticipo, setVarianteAnticipo] = useState(() => {
     try {
       return localStorage.getItem('neto_variante_anticipo') || 'ciclo_neto';
@@ -134,13 +142,16 @@ export function RouteBuilderTab({
     () => ruta.fecha || new Date().toISOString().slice(0, 10)
   );
 
+  const varianteActiva =
+    modoOperativo === 'comprobacion' ? varianteComprobacion : varianteAnticipo;
+
   const cicloInfo = useMemo(() => {
     return obtenerCicloOperativoNeto(fechaSemanaBase, {
       modo: modoOperativo,
-      variante: varianteAnticipo,
+      variante: varianteActiva,
       incluirLunesOlvido,
     });
-  }, [fechaSemanaBase, modoOperativo, varianteAnticipo, incluirLunesOlvido]);
+  }, [fechaSemanaBase, modoOperativo, varianteActiva, incluirLunesOlvido]);
 
   useEffect(() => {
     if (!ruta.fecha) return;
@@ -150,11 +161,19 @@ export function RouteBuilderTab({
     }
   }, [ruta.fecha, cicloInfo.dias]);
 
-  const semanaInfo = useMemo(
-    () => calcularSemanaISO(cicloInfo.fechaLunesActual || fechaSemanaBase),
-    [cicloInfo.fechaLunesActual, fechaSemanaBase]
-  );
+  const semanaInfo = useMemo(() => {
+    // Para Dom–Sáb o Sáb–Vie, usar el lunes contenido en el rango para la semana ISO
+    const diaLunesEnCiclo = cicloInfo.dias.find((d) => d.esLunesActual)?.fecha;
+    return calcularSemanaISO(diaLunesEnCiclo || cicloInfo.fechaLunesActual || fechaSemanaBase);
+  }, [cicloInfo.dias, cicloInfo.fechaLunesActual, fechaSemanaBase]);
   const diasSemana = cicloInfo.dias;
+
+  const handleCambiarVarianteComprobacion = (nueva) => {
+    setVarianteComprobacion(nueva);
+    try {
+      localStorage.setItem('neto_variante_comprobacion', nueva);
+    } catch {}
+  };
 
   const handleCambiarVarianteAnticipo = (nueva) => {
     setVarianteAnticipo(nueva);
@@ -251,7 +270,6 @@ export function RouteBuilderTab({
 
     const d = new Date(ruta.fecha + 'T12:00:00');
     d.setDate(d.getDate() + 1);
-    if (d.getDay() === 0) d.setDate(d.getDate() + 1);
     const nombres = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -483,8 +501,12 @@ export function RouteBuilderTab({
               value={ruta.fecha}
               className="h-9 pointer-coarse:h-9"
               onChange={(fecha) => {
-                if (modoOperativo === 'anticipo' && varianteAnticipo === 'ciclo_neto') {
-                  const d = new Date(fecha + 'T12:00:00');
+                const d = new Date(fecha + 'T12:00:00');
+                if (modoOperativo === 'comprobacion') {
+                  if (d.getDay() === 0 && varianteComprobacion === 'lun_dom') {
+                    handleCambiarVarianteComprobacion('dom_sab');
+                  }
+                } else if (modoOperativo === 'anticipo' && varianteAnticipo === 'ciclo_neto') {
                   if (d.getDay() === 1 && !incluirLunesOlvido) {
                     setIncluirLunesOlvido(true);
                     try {
@@ -524,7 +546,7 @@ export function RouteBuilderTab({
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  Lun–Sáb
+                  Lun–Dom
                 </button>
               </div>
 
@@ -545,11 +567,45 @@ export function RouteBuilderTab({
             </div>
           )}
 
+          {/* Selector de inicio de semana para Comprobación (Lun–Dom, Dom–Sáb, Sáb–Vie) */}
+          {modoOperativo === 'comprobacion' && (
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="inline-flex items-center rounded-md bg-muted/70 p-0.5 border border-border/60">
+                {[
+                  { id: 'lun_dom', label: 'Lun–Dom' },
+                  { id: 'dom_sab', label: 'Dom–Sáb' },
+                  { id: 'sab_vie', label: 'Sáb–Vie' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleCambiarVarianteComprobacion(opt.id)}
+                    className={cn(
+                      'px-2 py-0.5 rounded text-[10px] font-medium transition-all cursor-pointer',
+                      varianteComprobacion === opt.id
+                        ? 'bg-card text-foreground font-semibold shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[10px] text-muted-foreground font-mono">
+                Sem. {semanaInfo.semana}
+              </span>
+            </div>
+          )}
+
           {/* Tira interactiva de días */}
           <div
             className={cn(
               'grid gap-1',
-              diasSemana.length === 7 ? 'grid-cols-7' : 'grid-cols-6'
+              diasSemana.length >= 8
+                ? 'grid-cols-8'
+                : diasSemana.length === 7
+                ? 'grid-cols-7'
+                : 'grid-cols-6'
             )}
           >
             {diasSemana.map((d) => {
