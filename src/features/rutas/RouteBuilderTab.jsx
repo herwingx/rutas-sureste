@@ -48,6 +48,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Kbd } from '@/components/ui/kbd';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
   DialogContent,
@@ -71,6 +72,7 @@ import {
   clasificarZona,
   pesos,
   duracion,
+  hoy,
   obtenerCicloOperativoNeto,
   calcularSemanaISO,
 } from '@/lib/utils';
@@ -139,7 +141,7 @@ export function RouteBuilderTab({
   });
 
   const [fechaSemanaBase, setFechaSemanaBase] = useState(
-    () => ruta.fecha || new Date().toISOString().slice(0, 10)
+    () => ruta.fecha || hoy()
   );
 
   const varianteActiva =
@@ -155,11 +157,13 @@ export function RouteBuilderTab({
 
   useEffect(() => {
     if (!ruta.fecha) return;
+    // Si estamos en Lun (+1) de Anticipo, no mover fechaSemanaBase (evita saltar +1 semana)
+    if (modoOperativo === 'anticipo' && ruta.fecha === cicloInfo.fechaProximoLunes) return;
     const dentroDeCiclo = cicloInfo.dias.some((d) => d.fecha === ruta.fecha);
     if (!dentroDeCiclo) {
       setFechaSemanaBase(ruta.fecha);
     }
-  }, [ruta.fecha, cicloInfo.dias]);
+  }, [ruta.fecha, modoOperativo, cicloInfo.dias, cicloInfo.fechaProximoLunes]);
 
   const semanaInfo = useMemo(() => {
     // Para Dom–Sáb o Sáb–Vie, usar el lunes contenido en el rango para la semana ISO
@@ -1061,7 +1065,7 @@ export function RouteBuilderTab({
                         +{tramo.km} km ({duracion(tramo.segundos)})
                       </TypographyMono>
                     ) : calculando && idxTramo >= 0 ? (
-                      <span className="text-[11px] animate-pulse shrink-0">calculando…</span>
+                      <Skeleton className="h-3 w-20 rounded inline-block align-middle shrink-0" />
                     ) : null}
                   </div>
                 </div>
@@ -1136,40 +1140,64 @@ export function RouteBuilderTab({
       </div>
 
       {/* ================= 3. DOCK INFERIOR FIJO: MÉTRICAS + GUARDADO + BITÁCORA ================= */}
-      <Card className="shrink-0 p-2.5 space-y-2 min-w-0">
+      <Card className="relative overflow-hidden shrink-0 p-2.5 space-y-2 min-w-0">
+        {calculando && (
+          <div
+            aria-label="Calculando ruta"
+            className="absolute inset-x-0 top-0 h-0.5 bg-primary/20 overflow-hidden"
+          >
+            <div className="h-full w-1/2 bg-primary animate-pulse rounded-full mx-auto" />
+          </div>
+        )}
         {/* Cinta unificada de 4 métricas */}
         <div className="grid grid-cols-4 divide-x divide-border rounded-lg border border-border/70 bg-muted/40 py-1.5 text-center">
           <div className="px-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Distancia
             </span>
-            <span className={cn('text-xs font-bold tabular-nums', calculando && 'opacity-50')}>
-              {totales.km} km
-            </span>
+            {calculando && totales.km === 0 ? (
+              <Skeleton className="h-4 w-12 mx-auto mt-0.5 rounded" />
+            ) : (
+              <span className={cn('text-xs font-bold tabular-nums transition-opacity', calculando && 'opacity-50')}>
+                {totales.km} km
+              </span>
+            )}
           </div>
           <div className="px-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Gasolina
             </span>
-            <span className={cn('text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400', calculando && 'opacity-50')}>
-              {pesos(totales.costo).replace('.00', '')}
-            </span>
+            {calculando && totales.costo === 0 ? (
+              <Skeleton className="h-4 w-12 mx-auto mt-0.5 rounded" />
+            ) : (
+              <span className={cn('text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400 transition-opacity', calculando && 'opacity-50')}>
+                {pesos(totales.costo).replace('.00', '')}
+              </span>
+            )}
           </div>
           <div className="px-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Tiempo
             </span>
-            <span className={cn('text-xs font-bold tabular-nums', calculando && 'opacity-50')}>
-              {totales.seg ? duracion(totales.seg) : '0m'}
-            </span>
+            {calculando && totales.seg === 0 ? (
+              <Skeleton className="h-4 w-10 mx-auto mt-0.5 rounded" />
+            ) : (
+              <span className={cn('text-xs font-bold tabular-nums transition-opacity', calculando && 'opacity-50')}>
+                {totales.seg ? duracion(totales.seg) : '0m'}
+              </span>
+            )}
           </div>
           <div className="px-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Litros
             </span>
-            <span className="text-xs font-bold tabular-nums">
-              {totales.litros.toFixed(1)} L
-            </span>
+            {calculando && totales.litros === 0 ? (
+              <Skeleton className="h-4 w-10 mx-auto mt-0.5 rounded" />
+            ) : (
+              <span className={cn('text-xs font-bold tabular-nums transition-opacity', calculando && 'opacity-50')}>
+                {totales.litros.toFixed(1)} L
+              </span>
+            )}
           </div>
         </div>
 

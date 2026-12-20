@@ -151,9 +151,12 @@ export function createFreshAperturaState(ingenieroNombre = '', region = 'CHIAPAS
   periph['GT|💳 Pinpad PAX'] = 'NA';
   periph['C02|🔌 No-break'] = 'NA';
 
+  const ahoraLocal = new Date();
+  const fechaLocal = `${ahoraLocal.getFullYear()}-${String(ahoraLocal.getMonth() + 1).padStart(2, '0')}-${String(ahoraLocal.getDate()).padStart(2, '0')}`;
+
   return {
     f: {
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: fechaLocal,
       eco: '',
       ceco: '',
       tienda: '',

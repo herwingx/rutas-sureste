@@ -66,7 +66,7 @@ import {
 } from '@/components/ui/typography';
 import { supabase } from '@/lib/supabase';
 import { ESTADOS } from '@/lib/brand';
-import { cn, api, fechaMX } from '@/lib/utils';
+import { cn, api, fechaMX, hoy } from '@/lib/utils';
 import {
   APERTURA_PHASES,
   APERTURA_STATIONS,
@@ -135,7 +135,7 @@ export function AperturasModule({
     ceco: '',
     estado: 'Chiapas',
     region: perfilActivo?.region || 'CHIAPAS',
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: hoy(),
   });
 
   const [sessionCode, setSessionCode] = useState(() => {
@@ -283,7 +283,7 @@ export function AperturasModule({
       ceco: nuevaForm.ceco.trim(),
       estado: nuevaForm.estado || 'Chiapas',
       region: (nuevaForm.region || 'CHIAPAS').trim().toUpperCase(),
-      fecha: nuevaForm.fecha || new Date().toISOString().slice(0, 10),
+      fecha: nuevaForm.fecha || hoy(),
     };
 
     setSessionCode(nuevoCodigo);
@@ -296,7 +296,7 @@ export function AperturasModule({
       ceco: '',
       estado: 'Chiapas',
       region: perfilActivo?.region || 'CHIAPAS',
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: hoy(),
     });
     setActiveSection('phase:rack');
     setViewMode('detail');

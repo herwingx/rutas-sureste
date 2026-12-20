@@ -308,18 +308,22 @@ export const obtenerFechaInicialModo = (
 ) => {
   const fechaHoy = hoy();
   const baseComp = fechaBaseComprobacion || fechaHoy;
-  const cicloActual = obtenerCicloOperativoNeto(baseComp, { modo: 'comprobacion' });
+  const varianteComp =
+    modo === 'comprobacion' && ['lun_dom', 'dom_sab', 'sab_sab', 'sab_vie'].includes(variante)
+      ? variante
+      : 'lun_dom';
+  const cicloActual = obtenerCicloOperativoNeto(baseComp, {
+    modo: 'comprobacion',
+    variante: varianteComp,
+  });
 
   if (modo === 'comprobacion') {
-    const dHoy = new Date(fechaHoy + 'T12:00:00');
-    const esDomingo = dHoy.getDay() === 0;
-    const fechaInicial =
-      !esDomingo && cicloActual.dias.some((d) => d.fecha === fechaHoy)
-        ? fechaHoy
-        : cicloActual.fechaLunesActual || fechaHoy;
+    const fechaInicial = cicloActual.dias.some((d) => d.fecha === baseComp)
+      ? baseComp
+      : cicloActual.dias[0]?.fecha || fechaHoy;
     return {
       fechaInicial,
-      fechaSemanaBase: cicloActual.fechaLunesActual || fechaHoy,
+      fechaSemanaBase: cicloActual.fechaLunesActual || fechaInicial,
       ciclo: cicloActual,
     };
   }

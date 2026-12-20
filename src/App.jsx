@@ -124,15 +124,23 @@ function ModuleSkeleton() {
   return (
     <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-8 w-28" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-6 w-44 rounded-lg" />
+          <Skeleton className="h-3.5 w-64 rounded-md" />
+        </div>
+        <Skeleton className="h-9 w-28 rounded-lg" />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
-        <Skeleton className="h-24 rounded-xl" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <Skeleton className="h-22 rounded-xl" />
+        <Skeleton className="h-22 rounded-xl" />
+        <Skeleton className="h-22 rounded-xl" />
+        <Skeleton className="h-22 rounded-xl" />
       </div>
-      <Skeleton className="h-56 rounded-xl" />
+      <div className="space-y-2.5">
+        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-16 rounded-xl" />
+      </div>
     </div>
   );
 }
@@ -893,16 +901,34 @@ export default function App() {
       if (nuevoModo === modoOperativo) return;
       setModoOperativo(nuevoModo);
 
-      let variante = 'ciclo_neto';
+      let variante = nuevoModo === 'comprobacion' ? 'lun_dom' : 'ciclo_neto';
       let incluirLunesOlvido = false;
       try {
-        variante = localStorage.getItem('neto_variante_anticipo') || 'ciclo_neto';
-        incluirLunesOlvido = localStorage.getItem('neto_incluir_lunes_olvido') === 'true';
+        if (nuevoModo === 'comprobacion') {
+          variante = localStorage.getItem('neto_variante_comprobacion') || 'lun_dom';
+        } else {
+          variante = localStorage.getItem('neto_variante_anticipo') || 'ciclo_neto';
+          incluirLunesOlvido = localStorage.getItem('neto_incluir_lunes_olvido') === 'true';
+        }
       } catch {}
+
+      // Preservar contexto de semana: si cambias de Comprobación -> Anticipo usa la semana actual en pantalla;
+      // si vuelves de Anticipo -> Comprobación retrocede 7 días para caer en su comprobación correspondiente.
+      let fechaBase = ruta.fecha || hoy();
+      if (nuevoModo === 'comprobacion' && modoOperativo === 'anticipo' && ruta.fecha) {
+        const d = new Date(ruta.fecha + 'T12:00:00');
+        if (!Number.isNaN(d.getTime())) {
+          d.setDate(d.getDate() - 7);
+          fechaBase = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+            d.getDate()
+          ).padStart(2, '0')}`;
+        }
+      }
 
       const { fechaInicial, ciclo } = obtenerFechaInicialModo(nuevoModo, {
         variante,
         incluirLunesOlvido,
+        fechaBaseComprobacion: fechaBase,
       });
 
       // Si hay algún día ya guardado en esa semana para ese modo, priorizar el día inicial o el primero con datos
@@ -915,11 +941,11 @@ export default function App() {
       seleccionarDiaSemana(fechaInicial, guardadaInicial || null, nuevoModo, true);
       toast(
         nuevoModo === 'comprobacion'
-          ? `Comprobación · Semana actual (${fechaMX(ciclo.dias[0]?.fecha || fechaInicial)})`
-          : `Anticipo · Semana siguiente (${fechaMX(fechaInicial)})`
+          ? `Comprobación · ${fechaMX(ciclo.dias[0]?.fecha || fechaInicial)}`
+          : `Anticipo · ${fechaMX(fechaInicial)}`
       );
     },
-    [modoOperativo, historial, ingenieroActivo, seleccionarDiaSemana, toast]
+    [modoOperativo, ruta.fecha, historial, ingenieroActivo, seleccionarDiaSemana, toast]
   );
 
   const guardarYPasarSiguienteDia = useCallback(
@@ -927,7 +953,6 @@ export default function App() {
       await guardarDia(modo);
       const d = new Date(ruta.fecha + 'T12:00:00');
       d.setDate(d.getDate() + 1);
-      if (d.getDay() === 0) d.setDate(d.getDate() + 1); // domingo -> lunes
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const diaNum = String(d.getDate()).padStart(2, '0');
@@ -1236,26 +1261,51 @@ export default function App() {
     siguientePendiente,
   ]);
 
-  // 1. Pantalla de carga nativa con shadcn Skeleton mientras verifica sesión
+  // 1. Pantalla de carga nativa App-Shell con shadcn Skeleton (0 CLS al hidratar)
   if (authLoading) {
     return (
-      <div className="h-dvh w-full flex flex-col bg-background text-foreground pt-safe pb-safe">
-        <div className="flex h-14 items-center justify-between border-b border-border bg-card/80 px-4">
+      <div className="h-dvh w-full flex flex-col bg-background text-foreground pt-safe overflow-hidden">
+        <div className="flex h-15 shrink-0 items-center justify-between border-b border-border bg-card/90 px-4">
           <div className="flex items-center gap-2.5">
             <BrandLogo className="h-8 w-8" />
             <div className="space-y-1">
-              <Skeleton className="h-3.5 w-28" />
-              <Skeleton className="h-2.5 w-20" />
+              <Skeleton className="h-3.5 w-28 rounded" />
+              <Skeleton className="h-2.5 w-20 rounded" />
             </div>
           </div>
           <Skeleton className="h-8 w-20 rounded-full" />
         </div>
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6">
-          <BrandLogo className="h-14 w-14 shadow-lg" />
-          <div className="space-y-2 text-center">
-            <p className="text-sm font-semibold tracking-tight">{BRAND.nombre}</p>
-            <p className="text-xs text-muted-foreground">Sincronizando tu sesión…</p>
+        <div className="flex-1 flex flex-col gap-3 p-3.5 max-w-md w-full mx-auto lg:mx-0">
+          <Card className="p-3 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 flex-1 rounded-lg" />
+              <Skeleton className="h-9 w-24 rounded-lg" />
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {Array.from({ length: 7 }).map((_, idx) => (
+                <Skeleton key={idx} className="h-12 rounded-lg" />
+              ))}
+            </div>
+          </Card>
+          <Skeleton className="h-10 w-full rounded-xl" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
           </div>
+          <Card className="p-2.5 space-y-2">
+            <Skeleton className="h-11 w-full rounded-lg" />
+            <div className="grid grid-cols-2 gap-2">
+              <Skeleton className="h-9 rounded-lg" />
+              <Skeleton className="h-9 rounded-lg" />
+            </div>
+            <Skeleton className="h-9 w-full rounded-lg" />
+          </Card>
+        </div>
+        <div className="h-14 shrink-0 border-t border-border bg-card/90 pb-safe lg:hidden grid grid-cols-5 items-center px-3 gap-2">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-8 rounded-lg" />
+          ))}
         </div>
       </div>
     );
