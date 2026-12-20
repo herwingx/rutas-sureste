@@ -50,18 +50,5 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return;
-          if (id.includes('exceljs')) return 'vendor-excel';
-          if (id.includes('@vis.gl/react-google-maps')) return 'vendor-maps';
-          if (id.includes('@supabase/supabase-js')) return 'vendor-supabase';
-          if (id.includes('@radix-ui')) return 'vendor-radix';
-          if (id.includes('@phosphor-icons')) return 'vendor-icons';
-          if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
-        },
-      },
-    },
   },
 });
