@@ -1345,7 +1345,7 @@ export default function App() {
                     {ajustes.base || 'Sin base asignada'}
                   </p>
                 </div>
-                <p className="truncate text-[10px] leading-tight text-muted-foreground sm:hidden mt-0.5">
+                <p className="truncate text-[11px] leading-tight text-muted-foreground sm:hidden mt-0.5">
                   {ajustes.base || BRAND.subtitulo}
                 </p>
               </div>
@@ -1844,7 +1844,7 @@ export default function App() {
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-muted-foreground leading-tight">
-                  Con Tabuladores copias desde la barra de ruta y pegas directamente con <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">Ctrl+V</kbd> en Excel o Google Sheets.
+                  Con Tabuladores copias desde la barra de ruta y pegas directamente con <kbd className="rounded border bg-muted px-1 font-mono text-[11px]">Ctrl+V</kbd> en Excel o Google Sheets.
                 </p>
               </div>
 

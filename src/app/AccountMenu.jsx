@@ -97,7 +97,7 @@ export function AccountMenu({
           <div className="flex items-center gap-1.5">
             <p className="min-w-0 truncate text-sm font-semibold">{visible}</p>
             {isAdmin && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                 <CrownSimple weight="fill" className="h-3 w-3" aria-hidden="true" />
                 Admin
               </span>

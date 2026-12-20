@@ -217,7 +217,7 @@ export function AuthScreen({ onAuthSuccess, toast }) {
             />
             <div className="flex flex-col">
               <span className="text-sm font-bold tracking-tight leading-none text-foreground">
-                Rutas Sureste
+                Neto Ops · Sureste
               </span>
               <span className="text-[11px] text-muted-foreground font-medium mt-0.5">
                 Tiendas Neto · Soporte Técnico
@@ -244,38 +244,38 @@ export function AuthScreen({ onAuthSuccess, toast }) {
               </p>
             </div>
 
-            {/* Segmented Control */}
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-muted/60 border border-border/40">
-              <button
+            {/* Segmented Control (shadcn Button) */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted/60 border border-border/40">
+              <Button
                 type="button"
+                size="sm"
+                variant={modo === 'login' ? 'secondary' : 'ghost'}
                 onClick={() => {
                   setModo('login');
                   setErrorMsg('');
                 }}
                 className={cn(
-                  'py-1.5 text-xs font-semibold rounded-lg transition-all',
-                  modo === 'login'
-                    ? 'bg-background text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
+                  'h-8 pointer-coarse:min-h-10 font-semibold',
+                  modo === 'login' && 'bg-background text-foreground shadow-xs hover:bg-background'
                 )}
               >
                 Iniciar Sesión
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                size="sm"
+                variant={modo === 'registro' ? 'secondary' : 'ghost'}
                 onClick={() => {
                   setModo('registro');
                   setErrorMsg('');
                 }}
                 className={cn(
-                  'py-1.5 text-xs font-semibold rounded-lg transition-all',
-                  modo === 'registro'
-                    ? 'bg-background text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
+                  'h-8 pointer-coarse:min-h-10 font-semibold',
+                  modo === 'registro' && 'bg-background text-foreground shadow-xs hover:bg-background'
                 )}
               >
                 Registrarte
-              </button>
+              </Button>
             </div>
 
             {/* Error Message */}

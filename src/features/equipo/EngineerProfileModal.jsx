@@ -252,7 +252,7 @@ export function EngineerProfileModal({
                 <IdentificationBadge weight="duotone" className="h-4 w-4 text-primary" />
                 Datos de Soporte Técnico
               </span>
-              <Badge variant="outline" className="text-[10px] font-mono">
+              <Badge variant="outline" className="text-[11px] font-mono">
                 {perfil?.nombre || 'Ingeniero'}
               </Badge>
             </div>
@@ -299,7 +299,7 @@ export function EngineerProfileModal({
               <div className="space-y-1 sm:col-span-3">
                 <Label className="text-[11px] font-medium flex items-center justify-between">
                   <span>Punto Base / Resguardo Operativo (Salida y Retorno) *</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">
+                  <span className="text-[11px] text-muted-foreground font-normal">
                     Centra el mapa y calcula distancias
                   </span>
                 </Label>
@@ -388,7 +388,7 @@ export function EngineerProfileModal({
                   placeholder="17374"
                   className="text-xs font-mono h-9 bg-card"
                 />
-                <span className="text-[10px] text-muted-foreground block">
+                <span className="text-[11px] text-muted-foreground block">
                   Actualizable cada semana
                 </span>
               </div>
@@ -403,7 +403,7 @@ export function EngineerProfileModal({
                   placeholder="12.5"
                   className="text-xs font-mono h-9 bg-card"
                 />
-                <span className="text-[10px] text-muted-foreground block">
+                <span className="text-[11px] text-muted-foreground block">
                   Estándar: 12.5 km/L
                 </span>
               </div>
@@ -418,7 +418,7 @@ export function EngineerProfileModal({
                   placeholder="23.99"
                   className="text-xs font-mono h-9 bg-card"
                 />
-                <span className="text-[10px] text-muted-foreground block">
+                <span className="text-[11px] text-muted-foreground block">
                   Precio oficial promedio
                 </span>
               </div>

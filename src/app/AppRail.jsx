@@ -89,7 +89,7 @@ export function AppRail({
               <div className="truncate text-xs font-bold tracking-tight text-foreground leading-tight">
                 {BRAND.nombre}
               </div>
-              <div className="truncate text-[10px] text-muted-foreground mt-0.5">
+              <div className="truncate text-[11px] text-muted-foreground mt-0.5">
                 {baseNombre || BRAND.subtitulo}
               </div>
             </div>
@@ -113,7 +113,7 @@ export function AppRail({
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-4">
         <div className="space-y-1">
           {!collapsed && (
-            <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+            <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
               Operación
             </div>
           )}
@@ -123,7 +123,7 @@ export function AppRail({
         {adminItems.length > 0 && (
           <div className="space-y-1">
             {!collapsed && (
-              <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+              <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
                 Administración
               </div>
             )}
@@ -135,7 +135,7 @@ export function AppRail({
         {isAdmin && (
           <div className="space-y-1 pt-2 border-t border-border/60">
             {!collapsed && (
-              <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+              <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
                 Próximamente ERP
               </div>
             )}
@@ -154,7 +154,7 @@ export function AppRail({
                       <span className="truncate flex-1">{label}</span>
                       <Badge
                         variant="outline"
-                        className="text-[9px] px-1 py-0 h-4 border-border/60 text-muted-foreground/70 gap-0.5"
+                        className="text-[11px] px-1 py-0 h-4 border-border/60 text-muted-foreground/70 gap-0.5"
                       >
                         <LockSimple className="h-2.5 w-2.5" />
                         Pronto

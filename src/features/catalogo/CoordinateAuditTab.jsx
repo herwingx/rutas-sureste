@@ -287,17 +287,17 @@ export function CoordinateAuditTab({
                     {sel.nombre}
                   </h3>
                   {tiendaActualCat?.nombre?.includes('CEDIS') && (
-                    <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[10px] px-1.5 py-0 font-bold">
+                    <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[11px] px-1.5 py-0 font-bold">
                       CEDIS
                     </Badge>
                   )}
                   {(tiendaActualCat?.nombre?.includes('CROSS') || tiendaActualCat?.nombre?.includes('DOCK')) && (
-                    <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30 text-[10px] px-1.5 py-0 font-bold">
+                    <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30 text-[11px] px-1.5 py-0 font-bold">
                       CROSS DOCK
                     </Badge>
                   )}
                   {tiendaActualCat?.nombre?.includes('RESGUARDO') && (
-                    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[10px] px-1.5 py-0 font-bold">
+                    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[11px] px-1.5 py-0 font-bold">
                       BASE
                     </Badge>
                   )}
@@ -306,29 +306,29 @@ export function CoordinateAuditTab({
                 {/* Badges de Operación: Región geográfica + Ingeniero dinámico + ECO/CECO */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   {tiendaActualCat?.eco && tiendaActualCat.eco !== '0' && (
-                    <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0.5">
+                    <Badge variant="outline" className="font-mono text-[11px] px-1.5 py-0.5">
                       ECO {tiendaActualCat.eco}
                     </Badge>
                   )}
                   {tiendaActualCat?.ceco && tiendaActualCat.ceco !== '0' && (
-                    <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0.5">
+                    <Badge variant="outline" className="font-mono text-[11px] px-1.5 py-0.5">
                       CECO {tiendaActualCat.ceco}
                     </Badge>
                   )}
                   {regionTienda && (
-                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0.5 font-semibold text-primary">
+                    <Badge variant="secondary" className="text-[11px] px-1.5 py-0.5 font-semibold text-primary">
                       {regionTienda}
                     </Badge>
                   )}
                   {tiendaActualCat?.zona && tiendaActualCat.zona !== regionTienda && (
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 text-muted-foreground">
+                    <Badge variant="outline" className="text-[11px] px-1.5 py-0.5 text-muted-foreground">
                       {tiendaActualCat.zona}
                     </Badge>
                   )}
                   {ingAsignado && (
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1"
+                      className="text-[11px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1"
                       title={`Ingeniero asignado a la región ${regionTienda}`}
                     >
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -386,7 +386,7 @@ export function CoordinateAuditTab({
                       Desbloquear (Admin)
                     </Button>
                   ) : (
-                    <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/30">
+                    <Badge variant="outline" className="text-[11px] text-emerald-600 border-emerald-500/30">
                       {tiendaActualCat?.verificada ? 'Coordenada Oficial' : 'Solo lectura (Admin)'}
                     </Badge>
                   )}
@@ -457,13 +457,13 @@ export function CoordinateAuditTab({
                       al <strong>{rumbo}</strong>
                     </span>
                     {tiendaActualCat?.coordsAnteriores && (
-                      <span className="text-[10px] text-muted-foreground shrink-0">
+                      <span className="text-[11px] text-muted-foreground shrink-0">
                         editada previamente
                       </span>
                     )}
                   </div>
                 ) : tiendaActualCat?.coordsAnteriores ? (
-                  <p className="text-[10px] text-muted-foreground px-1">
+                  <p className="text-[11px] text-muted-foreground px-1">
                     Coordenada corregida previamente
                   </p>
                 ) : null}
@@ -724,21 +724,21 @@ export function CoordinateAuditTab({
                 <div className="flex items-center gap-1.5 shrink-0">
                   {t.nombre.includes('CEDIS') && (
                     <Badge
-                      className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[9px] px-1.5 py-0 h-4 font-bold"
+                      className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[11px] px-1.5 py-0 h-4 font-bold"
                     >
                       CEDIS
                     </Badge>
                   )}
                   {(t.nombre.includes('CROSS') || t.nombre.includes('DOCK')) && (
                     <Badge
-                      className="bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30 text-[9px] px-1.5 py-0 h-4 font-bold"
+                      className="bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30 text-[11px] px-1.5 py-0 h-4 font-bold"
                     >
                       CROSS DOCK
                     </Badge>
                   )}
                   {t.nombre.includes('RESGUARDO') && (
                     <Badge
-                      className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] px-1.5 py-0 h-4 font-bold"
+                      className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[11px] px-1.5 py-0 h-4 font-bold"
                     >
                       BASE
                     </Badge>
@@ -746,7 +746,7 @@ export function CoordinateAuditTab({
                   {t.eco && t.eco !== '0' && (
                     <Badge
                       variant="outline"
-                      className="font-mono text-[10px] px-1 py-0 text-muted-foreground"
+                      className="font-mono text-[11px] px-1 py-0 text-muted-foreground"
                     >
                       {t.eco}
                     </Badge>

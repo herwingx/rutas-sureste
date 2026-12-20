@@ -534,7 +534,7 @@ export function AperturasModule({
                     : 'border-border/80 bg-card/90 hover:border-primary/40'
                 )}
               >
-                <span className="text-[10px] uppercase tracking-wider text-primary font-semibold block">
+                <span className="text-[11px] uppercase tracking-wider text-primary font-semibold block">
                   Activas
                 </span>
                 <span className="text-xl font-bold font-mono tabular-nums text-primary">
@@ -551,7 +551,7 @@ export function AperturasModule({
                     : 'border-border/80 bg-card/90 hover:border-emerald-500/40'
                 )}
               >
-                <span className="text-[10px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-semibold block">
+                <span className="text-[11px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-semibold block">
                   Archivadas (100%)
                 </span>
                 <span className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
@@ -568,7 +568,7 @@ export function AperturasModule({
                     : 'border-border/80 bg-card/90 hover:border-foreground/30'
                 )}
               >
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold block">
+                <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold block">
                   Todas
                 </span>
                 <span className="text-xl font-bold font-mono tabular-nums text-foreground">
@@ -636,11 +636,11 @@ export function AperturasModule({
                           </h3>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             {item.eco && (
-                              <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
+                              <Badge variant="outline" className="font-mono text-[11px] px-1.5 py-0">
                                 ECO {item.eco}
                               </Badge>
                             )}
-                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                            <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
                               {item.region}
                             </Badge>
                           </div>
@@ -649,7 +649,7 @@ export function AperturasModule({
                           <Badge
                             variant="outline"
                             className={cn(
-                              'text-[10px] shrink-0 font-semibold',
+                              'text-[11px] shrink-0 font-semibold',
                               completo
                                 ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                 : iniciado
@@ -742,14 +742,14 @@ export function AperturasModule({
                     {(state.f.tienda || 'NUEVA APERTURA').toUpperCase()}
                   </h2>
                   {state.f.eco && (
-                    <Badge variant="outline" className="font-mono text-[10px]">
+                    <Badge variant="outline" className="font-mono text-[11px]">
                       ECO {state.f.eco}
                     </Badge>
                   )}
                   <Badge
                     variant="outline"
                     className={cn(
-                      'text-[10px] gap-1 shrink-0',
+                      'text-[11px] gap-1 shrink-0',
                       syncStatus === 'synced'
                         ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                         : syncStatus === 'saving'
@@ -813,7 +813,7 @@ export function AperturasModule({
                   className="shrink-0 text-xs h-7 px-2.5 gap-1"
                 >
                   <span>{ph.short}</span>
-                  <span className="font-mono text-[10px] opacity-80 tabular-nums">
+                  <span className="font-mono text-[11px] opacity-80 tabular-nums">
                     {st.done}/{st.total}
                   </span>
                 </Button>
@@ -858,7 +858,7 @@ export function AperturasModule({
                 </div>
 
                 <div className="pt-2 space-y-1">
-                  <div className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="px-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Fases de Instalación
                   </div>
                   {APERTURA_PHASES.map((ph, idx) => {
@@ -880,7 +880,7 @@ export function AperturasModule({
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className={cn(
-                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold font-mono',
+                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold font-mono',
                               completo
                                 ? 'bg-emerald-500 text-white'
                                 : isAct
@@ -892,7 +892,7 @@ export function AperturasModule({
                           </span>
                           <span className="truncate">{ph.short}</span>
                         </div>
-                        <span className="font-mono text-[10px] tabular-nums shrink-0 opacity-80">
+                        <span className="font-mono text-[11px] tabular-nums shrink-0 opacity-80">
                           {st.done}/{st.total}
                         </span>
                       </button>
@@ -901,7 +901,7 @@ export function AperturasModule({
                 </div>
 
                 <div className="pt-2 border-t border-border/60 space-y-1">
-                  <div className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <div className="px-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Expediente y Entrega
                   </div>
                   {[
@@ -993,7 +993,7 @@ export function AperturasModule({
                               {it.label}
                             </span>
                             {it.isScript && (
-                              <Badge variant="outline" className="text-[10px] gap-1 shrink-0 font-mono">
+                              <Badge variant="outline" className="text-[11px] gap-1 shrink-0 font-mono">
                                 <Terminal className="h-3 w-3" />
                                 Script
                               </Badge>
@@ -1001,7 +1001,7 @@ export function AperturasModule({
                             {it.isSpecial && (
                               <Badge
                                 variant="outline"
-                                className="text-[10px] shrink-0 border-primary/40 text-primary bg-primary/10"
+                                className="text-[11px] shrink-0 border-primary/40 text-primary bg-primary/10"
                               >
                                 Clave
                               </Badge>

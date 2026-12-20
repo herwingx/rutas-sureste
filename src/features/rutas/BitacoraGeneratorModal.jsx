@@ -649,7 +649,7 @@ export function BitacoraGeneratorModal({
                 <span className="truncate">Bitácora Oficial de Combustible</span>
                 <Badge
                   variant="secondary"
-                  className="text-[10px] font-mono tabular-nums px-2 py-0.5 shrink-0"
+                  className="text-[11px] font-mono tabular-nums px-2 py-0.5 shrink-0"
                 >
                   Sem {semana} · {anio}
                 </Badge>
@@ -783,7 +783,7 @@ export function BitacoraGeneratorModal({
                         <div className="font-semibold text-xs px-2.5 py-1.5 rounded-md bg-card border border-border/60 flex-1 truncate min-w-0">
                           {ingenieroActivo}
                         </div>
-                        <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/30 shrink-0">
+                        <Badge variant="outline" className="text-[11px] text-emerald-600 border-emerald-500/30 shrink-0">
                           Ficha Oficial
                         </Badge>
                       </div>
@@ -822,25 +822,25 @@ export function BitacoraGeneratorModal({
               {!editandoPerfil ? (
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-0.5 text-xs min-w-0">
                   <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
-                    <span className="text-[10px] text-muted-foreground block truncate">No. Empleado · CECO</span>
+                    <span className="text-[11px] text-muted-foreground block truncate">No. Empleado · CECO</span>
                     <TypographyMono className="font-semibold text-xs tabular-nums truncate block mt-0.5">
                       {formIng.no_empleado || 'S/N'} · {formIng.ceco || '108266'}
                     </TypographyMono>
                   </div>
                   <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
-                    <span className="text-[10px] text-muted-foreground block truncate">Vehículo · Placas</span>
+                    <span className="text-[11px] text-muted-foreground block truncate">Vehículo · Placas</span>
                     <TypographyMono className="font-semibold text-xs truncate block mt-0.5">
                       {formIng.automovil || '—'} · {formIng.placas || '—'}
                     </TypographyMono>
                   </div>
                   <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
-                    <span className="text-[10px] text-muted-foreground block truncate">Tarjeta Gasolina</span>
+                    <span className="text-[11px] text-muted-foreground block truncate">Tarjeta Gasolina</span>
                     <TypographyMono className="font-semibold text-xs tabular-nums truncate block mt-0.5">
                       {formIng.tarjeta_gasolina || '—'}
                     </TypographyMono>
                   </div>
                   <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
-                    <span className="text-[10px] text-muted-foreground block truncate">Rendimiento · Precio/L</span>
+                    <span className="text-[11px] text-muted-foreground block truncate">Rendimiento · Precio/L</span>
                     <TypographyMono className="font-semibold text-xs tabular-nums truncate block mt-0.5">
                       {formIng.rendimiento || 12.5} km/L · ${formIng.costo_litro || 23.99}
                     </TypographyMono>
@@ -970,7 +970,7 @@ export function BitacoraGeneratorModal({
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
                   <Label className="text-xs truncate">Semana</Label>
-                  <span className="text-[10px] text-primary font-medium shrink-0">Libre</span>
+                  <span className="text-[11px] text-primary font-medium shrink-0">Libre</span>
                 </div>
                 <Input
                   size="sm"
@@ -995,7 +995,7 @@ export function BitacoraGeneratorModal({
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
                   <Label className="text-xs truncate">Km Final</Label>
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0 tabular-nums">
+                  <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0 tabular-nums">
                     +{resumenTotales.km}
                   </span>
                 </div>
@@ -1096,7 +1096,7 @@ export function BitacoraGeneratorModal({
                       type="button"
                       variant="ghost"
                       size="xs"
-                      className="text-[10px] h-6 px-1.5 text-muted-foreground shrink-0"
+                      className="text-[11px] h-6 px-1.5 text-muted-foreground shrink-0"
                       onClick={() => setIdsComprobacionSel([])}
                     >
                       Limpiar
@@ -1114,7 +1114,7 @@ export function BitacoraGeneratorModal({
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <Badge variant="default" className="text-[10px] px-1.5 py-0">
+                              <Badge variant="default" className="text-[11px] px-1.5 py-0">
                                 Ruta activa
                               </Badge>
                               <TypographySmall className="font-semibold text-xs">
@@ -1167,12 +1167,12 @@ export function BitacoraGeneratorModal({
                                   </TypographySmall>
                                   <Badge
                                     variant="outline"
-                                    className="text-[9px] uppercase px-1 py-0 text-blue-600 border-blue-500/40 bg-blue-500/10"
+                                    className="text-[11px] uppercase px-1 py-0 text-blue-600 border-blue-500/40 bg-blue-500/10"
                                   >
                                     Comprobación
                                   </Badge>
                                   {h.nombre && (
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 truncate max-w-28">
+                                    <Badge variant="outline" className="text-[11px] px-1.5 py-0 truncate max-w-28">
                                       {h.nombre}
                                     </Badge>
                                   )}
@@ -1265,7 +1265,7 @@ export function BitacoraGeneratorModal({
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <Badge variant="default" className="text-[10px] px-1.5 py-0 bg-amber-600 text-white">
+                              <Badge variant="default" className="text-[11px] px-1.5 py-0 bg-amber-600 text-white">
                                 Ruta activa
                               </Badge>
                               <TypographySmall className="font-semibold text-xs">
@@ -1322,17 +1322,17 @@ export function BitacoraGeneratorModal({
                                   </TypographySmall>
                                   <Badge
                                     variant="outline"
-                                    className="text-[9px] uppercase px-1 py-0 text-amber-600 border-amber-500/40 bg-amber-500/10"
+                                    className="text-[11px] uppercase px-1 py-0 text-amber-600 border-amber-500/40 bg-amber-500/10"
                                   >
                                     Anticipo
                                   </Badge>
                                   {esProx && (
-                                    <Badge variant="secondary" className="text-[9px] px-1 py-0 bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
+                                    <Badge variant="secondary" className="text-[11px] px-1 py-0 bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold">
                                       Lun próx (Sem +1)
                                     </Badge>
                                   )}
                                   {h.nombre && (
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 truncate max-w-28">
+                                    <Badge variant="outline" className="text-[11px] px-1.5 py-0 truncate max-w-28">
                                       {h.nombre}
                                     </Badge>
                                   )}
@@ -1443,7 +1443,7 @@ export function BitacoraGeneratorModal({
                           <TypographySmall className="font-semibold">
                             Semana {b.semana} ({b.anio})
                           </TypographySmall>
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[11px]">
                             {b.tipo === 'ambas'
                               ? 'Anticipo + Comprobación'
                               : b.tipo.toUpperCase()}

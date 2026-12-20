@@ -259,7 +259,7 @@ export function ExecutiveDashboardTab({
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
               Reportes de Combustible y Operación
             </h2>
-            <Badge variant="secondary" className="font-mono text-[10px] tabular-nums">
+            <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
               Semana {semActual.semana} · {semActual.anio}
             </Badge>
           </div>
@@ -408,7 +408,7 @@ export function ExecutiveDashboardTab({
                 Ranking de Gasto por Ingeniero / Usuario
               </TypographySmall>
             </div>
-            <Badge variant="outline" className="text-[10px] shrink-0">
+            <Badge variant="outline" className="text-[11px] shrink-0">
               {rankingIngenieros.length} activos
             </Badge>
           </div>
@@ -430,7 +430,7 @@ export function ExecutiveDashboardTab({
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <span
                           className={cn(
-                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold font-mono',
+                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold font-mono',
                             idx === 0
                               ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300 ring-1 ring-amber-500/40'
                               : 'bg-muted text-muted-foreground'
@@ -439,7 +439,7 @@ export function ExecutiveDashboardTab({
                           {idx + 1}
                         </span>
                         <span className="font-semibold text-foreground truncate">{ing.nombre}</span>
-                        <Badge variant="secondary" className="text-[9px] px-1.5 py-0 shrink-0 hidden sm:inline-flex">
+                        <Badge variant="secondary" className="text-[11px] px-1.5 py-0 shrink-0 hidden sm:inline-flex">
                           {ing.region}
                         </Badge>
                       </div>
@@ -447,7 +447,7 @@ export function ExecutiveDashboardTab({
                         <TypographyMono className="text-xs font-bold text-foreground tabular-nums">
                           {pesos(ing.costo)}
                         </TypographyMono>
-                        <span className="text-[10px] text-muted-foreground font-mono tabular-nums w-9 text-right">
+                        <span className="text-[11px] text-muted-foreground font-mono tabular-nums w-9 text-right">
                           {ing.pctCosto.toFixed(0)}%
                         </span>
                       </div>
@@ -483,7 +483,7 @@ export function ExecutiveDashboardTab({
                 Gasto por Semana ISO
               </TypographySmall>
             </div>
-            <Badge variant="outline" className="text-[10px] shrink-0">
+            <Badge variant="outline" className="text-[11px] shrink-0">
               Ciclo Neto
             </Badge>
           </div>
@@ -515,7 +515,7 @@ export function ExecutiveDashboardTab({
                           Sem {s.semana} ({s.anio})
                         </span>
                         {esActual && (
-                          <Badge variant="default" className="text-[9px] px-1.5 py-0 h-4">
+                          <Badge variant="default" className="text-[11px] px-1.5 py-0 h-4">
                             Actual
                           </Badge>
                         )}

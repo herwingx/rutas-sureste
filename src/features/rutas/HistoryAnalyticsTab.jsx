@@ -86,21 +86,21 @@ export function HistoryAnalyticsTab({
       <div className="grid grid-cols-3 gap-1.5">
         <Card className="p-2.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[10px] font-medium uppercase tracking-wider">Rutas</span>
+            <span className="text-[11px] font-medium uppercase tracking-wider">Rutas</span>
             <CalendarCheck weight="duotone" className="h-3.5 w-3.5" />
           </div>
           <TypographyLarge className="mt-1 text-sm">{kpis.totalRutas}</TypographyLarge>
         </Card>
         <Card className="p-2.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[10px] font-medium uppercase tracking-wider">Acumulado</span>
+            <span className="text-[11px] font-medium uppercase tracking-wider">Acumulado</span>
             <Path weight="duotone" className="h-3.5 w-3.5" />
           </div>
           <TypographyLarge className="mt-1 text-sm">{kpis.totalKm} km</TypographyLarge>
         </Card>
         <Card className="p-2.5">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[10px] font-medium uppercase tracking-wider">Combustible</span>
+            <span className="text-[11px] font-medium uppercase tracking-wider">Combustible</span>
             <GasPump weight="duotone" className="h-3.5 w-3.5" />
           </div>
           <TypographyLarge className="mt-1 text-sm">
@@ -190,14 +190,14 @@ export function HistoryAnalyticsTab({
                       variant="outline"
                       className={
                         h.tipo === 'anticipo'
-                          ? 'text-[10px] text-amber-600 border-amber-500/40 bg-amber-500/10 px-1 py-0'
-                          : 'text-[10px] text-blue-600 border-blue-500/40 bg-blue-500/10 px-1 py-0'
+                          ? 'text-[11px] text-amber-600 border-amber-500/40 bg-amber-500/10 px-1 py-0'
+                          : 'text-[11px] text-blue-600 border-blue-500/40 bg-blue-500/10 px-1 py-0'
                       }
                     >
                       {h.tipo === 'anticipo' ? 'Anticipo' : 'Comprobación'}
                     </Badge>
                     {h.nombre && (
-                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 truncate max-w-28">
+                      <Badge variant="secondary" className="text-[11px] px-1.5 py-0 truncate max-w-28">
                         {h.nombre}
                       </Badge>
                     )}

@@ -468,16 +468,13 @@ export function RouteBuilderTab({
         <Card className="p-2.5 space-y-2 min-w-0">
           {/* Fila 1: Selector Comprobación / Anticipo + Calendario integrado */}
           <div className="flex items-center justify-between gap-1.5 min-w-0">
-            <div className="grid grid-cols-2 flex-1 h-9 p-0.5 rounded-lg bg-muted border border-border/60 min-w-0">
-              <button
+            <div className="grid grid-cols-2 gap-0.5 flex-1 p-0.5 rounded-lg bg-muted border border-border/60 min-w-0">
+              <Button
                 type="button"
+                size="xs"
+                variant={modoOperativo === 'comprobacion' ? 'default' : 'ghost'}
                 onClick={() => onSetModoOperativo?.('comprobacion')}
-                className={cn(
-                  'flex items-center justify-center gap-1 h-full px-1.5 sm:px-2 rounded-md text-[11px] sm:text-xs transition-all cursor-pointer min-w-0',
-                  modoOperativo === 'comprobacion'
-                    ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
+                className="h-8 pointer-coarse:min-h-9 px-1.5 sm:px-2 text-[11px] sm:text-xs min-w-0"
               >
                 <GasPump weight="duotone" className="h-3.5 w-3.5 shrink-0 hidden min-[360px]:block" />
                 <span className="truncate">
@@ -485,22 +482,22 @@ export function RouteBuilderTab({
                   <span className="min-[390px]:hidden">Comprob.</span>
                   <span className="hidden min-[390px]:inline">Comprobación</span>
                 </span>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                size="xs"
+                variant={modoOperativo === 'anticipo' ? 'default' : 'ghost'}
                 onClick={() => onSetModoOperativo?.('anticipo')}
                 className={cn(
-                  'flex items-center justify-center gap-1 h-full px-1.5 sm:px-2 rounded-md text-[11px] sm:text-xs transition-all cursor-pointer min-w-0',
-                  modoOperativo === 'anticipo'
-                    ? 'bg-amber-600 text-white font-semibold shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
+                  'h-8 pointer-coarse:min-h-9 px-1.5 sm:px-2 text-[11px] sm:text-xs min-w-0',
+                  modoOperativo === 'anticipo' && 'bg-amber-600 hover:bg-amber-600/90 text-white'
                 )}
               >
                 <Receipt weight="duotone" className="h-3.5 w-3.5 shrink-0 hidden min-[360px]:block" />
                 <span className="truncate">
                   <span className="hidden xl:inline">2. </span>Anticipo
                 </span>
-              </button>
+              </Button>
             </div>
 
             <DatePicker
@@ -534,7 +531,7 @@ export function RouteBuilderTab({
                   type="button"
                   onClick={() => handleCambiarVarianteAnticipo('ciclo_neto')}
                   className={cn(
-                    'px-2 py-0.5 rounded text-[10px] font-medium transition-all cursor-pointer',
+                    'px-2 py-0.5 rounded text-[11px] font-medium transition-all cursor-pointer',
                     varianteAnticipo === 'ciclo_neto'
                       ? 'bg-card text-foreground font-semibold shadow-2xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -546,7 +543,7 @@ export function RouteBuilderTab({
                   type="button"
                   onClick={() => handleCambiarVarianteAnticipo('semana_natural')}
                   className={cn(
-                    'px-2 py-0.5 rounded text-[10px] font-medium transition-all cursor-pointer',
+                    'px-2 py-0.5 rounded text-[11px] font-medium transition-all cursor-pointer',
                     varianteAnticipo === 'semana_natural'
                       ? 'bg-card text-foreground font-semibold shadow-2xs'
                       : 'text-muted-foreground hover:text-foreground'
@@ -561,7 +558,7 @@ export function RouteBuilderTab({
                   type="button"
                   onClick={handleToggleLunesOlvido}
                   className={cn(
-                    'px-2 py-0.5 rounded-md text-[10px] border transition-all cursor-pointer shrink-0',
+                    'px-2 py-0.5 rounded-md text-[11px] border transition-all cursor-pointer shrink-0',
                     incluirLunesOlvido
                       ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
                       : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
@@ -576,28 +573,33 @@ export function RouteBuilderTab({
           {/* Selector de inicio de semana para Comprobación (Lun–Dom, Dom–Sáb, Sáb–Vie) */}
           {modoOperativo === 'comprobacion' && (
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <div className="inline-flex items-center rounded-md bg-muted/70 p-0.5 border border-border/60">
+              <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted/70 p-0.5 border border-border/60">
                 {[
                   { id: 'lun_dom', label: 'Lun–Dom' },
                   { id: 'dom_sab', label: 'Dom–Sáb' },
                   { id: 'sab_sab', label: 'Sáb–Sáb' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleCambiarVarianteComprobacion(opt.id)}
-                    className={cn(
-                      'px-2 py-0.5 rounded text-[10px] font-medium transition-all cursor-pointer',
-                      (varianteComprobacion === opt.id || (opt.id === 'sab_sab' && varianteComprobacion === 'sab_vie'))
-                        ? 'bg-card text-foreground font-semibold shadow-2xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                ].map((opt) => {
+                  const activo =
+                    varianteComprobacion === opt.id ||
+                    (opt.id === 'sab_sab' && varianteComprobacion === 'sab_vie');
+                  return (
+                    <Button
+                      key={opt.id}
+                      type="button"
+                      size="xs"
+                      variant={activo ? 'secondary' : 'ghost'}
+                      onClick={() => handleCambiarVarianteComprobacion(opt.id)}
+                      className={cn(
+                        'h-6 pointer-coarse:min-h-8 px-2 text-[11px]',
+                        activo && 'bg-card text-foreground font-semibold shadow-2xs hover:bg-card'
+                      )}
+                    >
+                      {opt.label}
+                    </Button>
+                  );
+                })}
               </div>
-              <span className="text-[10px] text-muted-foreground font-mono">
+              <span className="text-[11px] text-muted-foreground font-mono">
                 Sem. {semanaInfo.semana}
               </span>
             </div>
@@ -634,13 +636,13 @@ export function RouteBuilderTab({
                   )}
                   title={`${d.diaNombre} ${d.diaMes} · ${guardado ? `${guardado.totalKm} km guardados` : 'Sin guardar'}`}
                 >
-                  <span className="text-[9px] uppercase font-bold tracking-tight truncate max-w-full leading-none">
+                  <span className="text-[11px] uppercase font-bold tracking-tight truncate max-w-full leading-none">
                     {d.esProximoLunes ? 'LUN+1' : d.diaNombre}
                   </span>
                   <span className="text-xs font-semibold tabular-nums leading-none mt-1">
                     {d.diaMes}
                   </span>
-                  <span className="text-[8px] mt-0.5 leading-none font-mono truncate max-w-full">
+                  <span className="text-[11px] mt-0.5 leading-none font-mono truncate max-w-full">
                     {guardado ? `${Math.round(guardado.totalKm)}k` : esActivo ? '•' : '—'}
                   </span>
                 </button>
@@ -774,24 +776,24 @@ export function RouteBuilderTab({
                       <>
                         <div className="flex items-center gap-2 min-w-0">
                           {r.t.nombre.includes('CEDIS') && (
-                            <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[9px] px-1 py-0 font-bold shrink-0">
+                            <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[11px] px-1 py-0 font-bold shrink-0">
                               CEDIS
                             </Badge>
                           )}
                           {(r.t.nombre.includes('CROSS') || r.t.nombre.includes('DOCK')) && (
-                            <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30 text-[9px] px-1 py-0 font-bold shrink-0">
+                            <Badge className="bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30 text-[11px] px-1 py-0 font-bold shrink-0">
                               CROSS DOCK
                             </Badge>
                           )}
                           {r.t.nombre.includes('RESGUARDO') && (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] px-1 py-0 font-bold shrink-0">
+                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[11px] px-1 py-0 font-bold shrink-0">
                               BASE
                             </Badge>
                           )}
                           {r.t.eco && r.t.eco !== '0' && (
                             <Badge
                               variant="outline"
-                              className="text-[10px] px-1 py-0 font-mono text-muted-foreground shrink-0"
+                              className="text-[11px] px-1 py-0 font-mono text-muted-foreground shrink-0"
                             >
                               {r.t.eco}
                             </Badge>
@@ -800,7 +802,7 @@ export function RouteBuilderTab({
                             {r.t.nombre}
                           </TypographySmall>
                           {r.enRuta && (
-                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                            <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
                               en ruta
                             </Badge>
                           )}
@@ -1046,7 +1048,7 @@ export function RouteBuilderTab({
                       </ActionTooltip>
                     )}
                     {p.temporal && (
-                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 shrink-0">
+                      <Badge variant="secondary" className="text-[11px] px-1.5 py-0 shrink-0">
                         desvío
                       </Badge>
                     )}
@@ -1071,7 +1073,7 @@ export function RouteBuilderTab({
                         type="button"
                         variant="outline"
                         size="xs"
-                        className="h-6 px-1.5 text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                        className="h-6 px-1.5 text-[11px] border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
                         onClick={() => onJumpToAudit(p.nombre)}
                       >
                         <Crosshair weight="duotone" className="h-3 w-3" />
@@ -1138,7 +1140,7 @@ export function RouteBuilderTab({
         {/* Cinta unificada de 4 métricas */}
         <div className="grid grid-cols-4 divide-x divide-border rounded-lg border border-border/70 bg-muted/40 py-1.5 text-center">
           <div className="px-1">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground block">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Distancia
             </span>
             <span className={cn('text-xs font-bold tabular-nums', calculando && 'opacity-50')}>
@@ -1146,7 +1148,7 @@ export function RouteBuilderTab({
             </span>
           </div>
           <div className="px-1">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground block">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Gasolina
             </span>
             <span className={cn('text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400', calculando && 'opacity-50')}>
@@ -1154,7 +1156,7 @@ export function RouteBuilderTab({
             </span>
           </div>
           <div className="px-1">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground block">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Tiempo
             </span>
             <span className={cn('text-xs font-bold tabular-nums', calculando && 'opacity-50')}>
@@ -1162,7 +1164,7 @@ export function RouteBuilderTab({
             </span>
           </div>
           <div className="px-1">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground block">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block">
               Litros
             </span>
             <span className="text-xs font-bold tabular-nums">

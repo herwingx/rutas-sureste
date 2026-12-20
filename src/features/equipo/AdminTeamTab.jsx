@@ -346,7 +346,7 @@ export function AdminTeamTab({
                 <TypographyH4 className="text-sm font-bold tracking-tight truncate">
                   Supervisión Regional · Sureste
                 </TypographyH4>
-                <Badge className="bg-primary/15 text-primary border-primary/30 hover:bg-primary/20 font-semibold text-[10px] px-2 py-0 h-4.5">
+                <Badge className="bg-primary/15 text-primary border-primary/30 hover:bg-primary/20 font-semibold text-[11px] px-2 py-0 h-4.5">
                   Admin
                 </Badge>
               </div>
@@ -361,7 +361,7 @@ export function AdminTeamTab({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <div className="rounded-xl border border-border/80 bg-muted/40 p-3 flex flex-col justify-between min-h-21">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[10px] font-semibold uppercase tracking-wider">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">
                 GPS Verificadas
               </span>
               <CheckCircle weight="duotone" className="h-4 w-4 text-emerald-500" />
@@ -379,7 +379,7 @@ export function AdminTeamTab({
 
           <div className="rounded-xl border border-border/80 bg-muted/40 p-3 flex flex-col justify-between min-h-21">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[10px] font-semibold uppercase tracking-wider">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">
                 Por revisar
               </span>
               <Warning weight="duotone" className="h-4 w-4 text-amber-500" />
@@ -397,7 +397,7 @@ export function AdminTeamTab({
 
           <div className="rounded-xl border border-border/80 bg-muted/40 p-3 flex flex-col justify-between min-h-21">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[10px] font-semibold uppercase tracking-wider">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">
                 Cuentas activas
               </span>
               <UsersThree weight="duotone" className="h-4 w-4 text-primary" />
@@ -415,7 +415,7 @@ export function AdminTeamTab({
 
           <div className="rounded-xl border border-border/80 bg-muted/40 p-3 flex flex-col justify-between min-h-21">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-[10px] font-semibold uppercase tracking-wider">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">
                 Bitácoras nube
               </span>
               <FileXls weight="duotone" className="h-4 w-4 text-emerald-500" />
@@ -455,106 +455,77 @@ export function AdminTeamTab({
         </div>
       </Card>
 
-      {/* ================= NAVEGACIÓN INTERNA ================= */}
+      {/* ================= NAVEGACIÓN INTERNA (shadcn Button) ================= */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-card border border-border shadow-2xs">
-        <button
+        <Button
           type="button"
+          size="sm"
+          variant={subTab === 'equipo' ? 'default' : 'ghost'}
           onClick={() => setSubTab('equipo')}
-          className={cn(
-            'flex items-center justify-center gap-1.5 py-2 px-1 text-xs rounded-lg transition-all cursor-pointer min-w-0 font-medium',
-            subTab === 'equipo'
-              ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
+          className="h-9 pointer-coarse:min-h-10 px-2 min-w-0"
         >
           <UsersThree weight="duotone" className="h-4 w-4 shrink-0" />
           <span className="truncate">Equipo ({stats.totalRegistrados})</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant={subTab === 'bitacoras' ? 'default' : 'ghost'}
           onClick={() => setSubTab('bitacoras')}
-          className={cn(
-            'flex items-center justify-center gap-1.5 py-2 px-1 text-xs rounded-lg transition-all cursor-pointer min-w-0 font-medium',
-            subTab === 'bitacoras'
-              ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
+          className="h-9 pointer-coarse:min-h-10 px-2 min-w-0"
         >
           <FileXls weight="duotone" className="h-4 w-4 shrink-0" />
           <span className="truncate">Bitácoras ({bitacorasGlobales.length})</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant={subTab === 'cobertura' ? 'default' : 'ghost'}
           onClick={() => setSubTab('cobertura')}
-          className={cn(
-            'flex items-center justify-center gap-1.5 py-2 px-1 text-xs rounded-lg transition-all cursor-pointer min-w-0 font-medium',
-            subTab === 'cobertura'
-              ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
+          className="h-9 pointer-coarse:min-h-10 px-2 min-w-0"
         >
           <Storefront weight="duotone" className="h-4 w-4 shrink-0" />
           <span className="truncate">GPS ({stats.porcentajeVerif}%)</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant={subTab === 'apis' ? 'default' : 'ghost'}
           onClick={() => {
             setSubTab('apis');
             cargarApiUsage();
           }}
-          className={cn(
-            'flex items-center justify-center gap-1.5 py-2 px-1 text-xs rounded-lg transition-all cursor-pointer min-w-0 font-medium',
-            subTab === 'apis'
-              ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
+          className="h-9 pointer-coarse:min-h-10 px-2 min-w-0"
         >
           <Gauge weight="duotone" className="h-4 w-4 shrink-0" />
           <span className="truncate">Consumo APIs</span>
-        </button>
+        </Button>
       </div>
 
       {/* ================= VISTA 1: DIRECTORIO DEL EQUIPO ================= */}
       {subTab === 'equipo' && (
         <div className="space-y-3 min-w-0">
           {/* Selector de filtro para ver activos vs catálogo histórico */}
-          <div className="flex items-center gap-1.5 p-1 rounded-lg bg-muted/40 border border-border/60 text-xs">
-            <button
-              type="button"
-              onClick={() => setFiltroEquipo('todos')}
-              className={cn(
-                'flex-1 py-1 px-2 rounded-md font-medium transition-colors text-center truncate cursor-pointer',
-                filtroEquipo === 'todos'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              Todos ({ingenieros.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltroEquipo('activos')}
-              className={cn(
-                'flex-1 py-1 px-2 rounded-md font-medium transition-colors text-center truncate cursor-pointer',
-                filtroEquipo === 'activos'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              Registrados ({usuariosRegistrados.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltroEquipo('pendientes')}
-              className={cn(
-                'flex-1 py-1 px-2 rounded-md font-medium transition-colors text-center truncate cursor-pointer',
-                filtroEquipo === 'pendientes'
-                  ? 'bg-card text-foreground shadow-xs font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              Pendientes ({pendientesRegistro.length})
-            </button>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-muted/40 border border-border/60">
+            {[
+              { id: 'todos', label: `Todos (${ingenieros.length})` },
+              { id: 'activos', label: `Registrados (${usuariosRegistrados.length})` },
+              { id: 'pendientes', label: `Pendientes (${pendientesRegistro.length})` },
+            ].map((f) => (
+              <Button
+                key={f.id}
+                type="button"
+                size="xs"
+                variant={filtroEquipo === f.id ? 'secondary' : 'ghost'}
+                onClick={() => setFiltroEquipo(f.id)}
+                className={cn(
+                  'h-7 pointer-coarse:min-h-9 px-2 min-w-0 truncate',
+                  filtroEquipo === f.id && 'bg-card text-foreground shadow-xs font-semibold hover:bg-card'
+                )}
+              >
+                <span className="truncate">{f.label}</span>
+              </Button>
+            ))}
           </div>
 
           {/* SECCIÓN 1: CUENTAS REGISTRADAS CON ACCESO */}
@@ -565,7 +536,7 @@ export function AdminTeamTab({
                   <UserCheck weight="duotone" className="h-4 w-4 text-emerald-500" />
                   Cuentas Activas con Acceso a la Plataforma
                 </span>
-                <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
+                <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
                   {usuariosRegistrados.length} {usuariosRegistrados.length === 1 ? 'cuenta' : 'cuentas'}
                 </Badge>
               </div>
@@ -602,16 +573,16 @@ export function AdminTeamTab({
                             </TypographySmall>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1">
                               {esAdmin && (
-                                <Badge className="bg-primary/15 text-primary border-primary/30 font-semibold text-[10px] px-1.5 py-0 h-4">
+                                <Badge className="bg-primary/15 text-primary border-primary/30 font-semibold text-[11px] px-1.5 py-0 h-4">
                                   Admin
                                 </Badge>
                               )}
-                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                              <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
                                 {ing.region || 'SURESTE'}
                               </Badge>
                               <Badge
                                 variant="outline"
-                                className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 px-1.5 py-0"
+                                className="text-[11px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 px-1.5 py-0"
                               >
                                 Cuenta activa
                               </Badge>
@@ -644,7 +615,7 @@ export function AdminTeamTab({
                             <span className="font-mono text-muted-foreground">{ing.rendimiento || 12.5} km/L</span>
                           </span>
                         </div>
-                        <Badge variant="outline" className="font-mono text-[10px] bg-card shrink-0">
+                        <Badge variant="outline" className="font-mono text-[11px] bg-card shrink-0">
                           {totalTiendasIng} sucursales
                         </Badge>
                       </div>
@@ -663,7 +634,7 @@ export function AdminTeamTab({
                   <IdentificationCard weight="duotone" className="h-4 w-4 text-amber-500" />
                   Rutas en Catálogo Regional (Pendientes de alta)
                 </span>
-                <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">
+                <Badge variant="outline" className="text-[11px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">
                   {pendientesRegistro.length} pendientes
                 </Badge>
               </div>
@@ -699,12 +670,12 @@ export function AdminTeamTab({
                             {ing.nombre}
                           </TypographySmall>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                            <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
                               {ing.region || 'SURESTE'}
                             </Badge>
                             <Badge
                               variant="outline"
-                              className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 px-1.5 py-0"
+                              className="text-[11px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 px-1.5 py-0"
                             >
                               Sin cuenta aún
                             </Badge>
@@ -730,7 +701,7 @@ export function AdminTeamTab({
                       <span className="text-[11px] text-muted-foreground truncate">
                         Base: <strong className="text-foreground">{ing.base_nombre || 'RESGUARDO TUXTLA'}</strong>
                       </span>
-                      <Badge variant="outline" className="font-mono text-[10px] bg-card shrink-0">
+                      <Badge variant="outline" className="font-mono text-[11px] bg-card shrink-0">
                         {totalTiendasIng} sucursales
                       </Badge>
                     </div>
@@ -817,7 +788,7 @@ export function AdminTeamTab({
                           <span className="font-semibold text-xs">
                             Semana {b.semana} ({b.anio || 2026})
                           </span>
-                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                          <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
                             {b.tipo === 'ambas' ? 'Completa' : b.tipo}
                           </Badge>
                         </div>
@@ -866,7 +837,7 @@ export function AdminTeamTab({
                       {c.verificadas}/{c.total} ({pct}%)
                     </span>
                     {c.pendientes > 0 && (
-                      <span className="block text-[10px] text-amber-600 dark:text-amber-400">
+                      <span className="block text-[11px] text-amber-600 dark:text-amber-400">
                         {c.pendientes} por verificar
                       </span>
                     )}
@@ -916,7 +887,7 @@ export function AdminTeamTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <Card className="p-3.5 border-emerald-500/30 bg-emerald-500/5 space-y-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 Costo Estimado del Mes
               </span>
               <div className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
@@ -928,7 +899,7 @@ export function AdminTeamTab({
             </Card>
 
             <Card className="p-3.5 border-border/80 bg-card/90 space-y-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Llamadas Ahorradas por Caché
               </span>
               <div className="text-xl font-bold font-mono tabular-nums text-primary">
@@ -940,7 +911,7 @@ export function AdminTeamTab({
             </Card>
 
             <Card className="p-3.5 border-border/80 bg-card/90 space-y-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                 <Database className="h-3 w-3" />
                 Tramos en Caché Central
               </span>
@@ -989,7 +960,7 @@ export function AdminTeamTab({
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-semibold text-foreground truncate">{item.label}</span>
-                      <Badge variant="secondary" className="text-[9px] px-1.5 py-0 shrink-0">
+                      <Badge variant="secondary" className="text-[11px] px-1.5 py-0 shrink-0">
                         {item.tier}
                       </Badge>
                     </div>

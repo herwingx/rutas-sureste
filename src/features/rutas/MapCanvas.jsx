@@ -39,6 +39,7 @@ import {
   MagnifyingGlass,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
@@ -609,13 +610,14 @@ export function MapCanvas({
                     ) : (
                       <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary shrink-0" />
                     )}
-                    <input
+                    <Input
                       type="text"
+                      size="sm"
                       value={poiQuery}
                       onChange={(e) => setPoiQuery(e.target.value)}
                       placeholder="Hotel, gasolinera, restaurante…"
                       autoFocus
-                      className="h-8 w-full bg-transparent text-xs pointer-coarse:text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
+                      className="h-8 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
                     />
                     <Button
                       type="button"
@@ -648,7 +650,7 @@ export function MapCanvas({
                               {item.name}
                             </div>
                             {item.address && (
-                              <div className="truncate text-[10px] text-muted-foreground">
+                              <div className="truncate text-[11px] text-muted-foreground">
                                 {item.address}
                               </div>
                             )}
@@ -676,7 +678,7 @@ export function MapCanvas({
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               {sel.eco && sel.eco !== '0' && (
-                <Badge variant="outline" className="font-mono text-[10px] px-1 py-0 text-muted-foreground">
+                <Badge variant="outline" className="font-mono text-[11px] px-1 py-0 text-muted-foreground">
                   ECO {sel.eco}
                 </Badge>
               )}
@@ -686,19 +688,19 @@ export function MapCanvas({
               {selBloqueada && (
                 <Badge
                   variant="secondary"
-                  className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1"
+                  className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[11px] gap-1"
                 >
                   <LockKey weight="fill" className="h-3 w-3" />
                   Verificada
                 </Badge>
               )}
               {sel.zona && (
-                <span className="text-[10px] text-muted-foreground font-normal">
+                <span className="text-[11px] text-muted-foreground font-normal">
                   ({sel.zona})
                 </span>
               )}
               {deltaMeters > 1 && (
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary" className="text-[11px]">
                   {deltaMeters < 1000
                     ? `${Math.round(deltaMeters)} m`
                     : `${(deltaMeters / 1000).toFixed(2)} km`}{' '}
@@ -760,7 +762,7 @@ export function MapCanvas({
                   </TypographySmall>
                   <Badge
                     variant="outline"
-                    className="text-[9px] px-1.5 py-0 h-4 shrink-0 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                    className="text-[11px] px-1.5 py-0 h-4 shrink-0 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
                   >
                     Google Maps
                   </Badge>
@@ -770,7 +772,7 @@ export function MapCanvas({
                     {selectedPoi.address}
                   </TypographyMuted>
                 ) : selectedPoi.lat != null ? (
-                  <TypographyMono className="text-[10px] text-muted-foreground block mt-0.5">
+                  <TypographyMono className="text-[11px] text-muted-foreground block mt-0.5">
                     {selectedPoi.lat.toFixed(6)}, {selectedPoi.lng.toFixed(6)}
                   </TypographyMono>
                 ) : null}
@@ -1101,7 +1103,7 @@ export function MapCanvas({
                         {esCedis && (
                           <span
                             className={cn(
-                              'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
+                              'rounded px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
                               esSel || nums
                                 ? isDarkMap
                                   ? 'bg-orange-600 text-white'
@@ -1115,7 +1117,7 @@ export function MapCanvas({
                         {esCrossDock && !esCedis && (
                           <span
                             className={cn(
-                              'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
+                              'rounded px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
                               esSel || nums
                                 ? isDarkMap
                                   ? 'bg-purple-600 text-white'
@@ -1129,7 +1131,7 @@ export function MapCanvas({
                         {(esResguardo || esBase) && !esCedis && !esCrossDock && (
                           <span
                             className={cn(
-                              'rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
+                              'rounded px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs',
                               esSel || nums
                                 ? isDarkMap
                                   ? 'bg-amber-600 text-white'
@@ -1154,7 +1156,7 @@ export function MapCanvas({
                   <AdvancedMarker position={sel.orig} zIndex={850}>
                     <div className="flex items-center gap-1">
                       <span className="h-3 w-3 rounded-full border-2 border-dashed border-amber-400 bg-amber-500/20" />
-                      <span className="rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-amber-300">
+                      <span className="rounded bg-black/75 px-1.5 py-0.5 text-[11px] text-amber-300">
                         anterior
                       </span>
                     </div>
@@ -1174,7 +1176,7 @@ export function MapCanvas({
                     <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-md ring-4 ring-blue-500/35">
                       <MapPinPlus weight="fill" className="h-3.5 w-3.5" />
                     </div>
-                    <span className="rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+                    <span className="rounded bg-blue-600 px-1.5 py-0.5 text-[11px] font-semibold text-white shadow-sm">
                       {sel.nombreEdit || 'Nueva tienda'}
                     </span>
                   </div>
@@ -1203,10 +1205,10 @@ export function MapCanvas({
                       zIndex={650}
                     >
                       <div className="flex items-center gap-1">
-                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-slate-800 px-1 text-[10px] font-semibold text-white shadow-sm">
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-slate-800 px-1 text-[11px] font-semibold text-white shadow-sm">
                           {idx + 1}
                         </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-xs">
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-medium text-white shadow-xs">
                           {p.nombre}
                         </span>
                       </div>
