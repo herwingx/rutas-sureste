@@ -66,6 +66,43 @@ export const fechaLarga = (iso) => {
 };
 
 /**
+ * Calcula el número de semana ISO (1-53) y año correspondiente a partir de una fecha `YYYY-MM-DD`.
+ * @param {string} fechaStr
+ * @returns {{ semana: number, anio: number }}
+ */
+export function calcularSemanaISO(fechaStr) {
+  const d = fechaStr ? new Date(fechaStr + 'T12:00:00') : new Date();
+  if (Number.isNaN(d.getTime())) {
+    return { semana: 1, anio: new Date().getFullYear() };
+  }
+  const target = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNr = (target.getUTCDay() + 6) % 7;
+  target.setUTCDate(target.getUTCDate() - dayNr + 3);
+  const firstThursday = target.valueOf();
+  target.setUTCMonth(0, 1);
+  if (target.getUTCDay() !== 4) {
+    target.setUTCMonth(0, 1 + ((4 - target.getUTCDay() + 7) % 7));
+  }
+  const semana = 1 + Math.ceil((firstThursday - target) / 604800000);
+  const anio = new Date(firstThursday).getUTCFullYear();
+  return { semana, anio };
+}
+
+/**
+ * Determina si la ficha vehicular de un ingeniero cuenta con los datos indispensables
+ * para emitir la bitácora oficial (.xlsx) de anticipo y comprobación.
+ */
+export function esFichaCompleta(perfil) {
+  if (!perfil) return false;
+  return Boolean(
+    String(perfil.no_empleado || '').trim() &&
+    String(perfil.placas || '').trim() &&
+    String(perfil.tarjeta_gasolina || '').trim() &&
+    String(perfil.automovil || '').trim()
+  );
+}
+
+/**
  * Retorna los 7 días (Lunes a Domingo) de la semana correspondiente a una fecha ISO (YYYY-MM-DD).
  * @param {string} fechaStr
  * @returns {Array<{ fecha: string, diaNombre: string, diaMes: string, mesNum: string, esFinDeSemana: boolean }>}

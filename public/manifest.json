@@ -1,14 +1,15 @@
 {
-  "name": "Rutas Sureste · Tiendas Neto",
-  "short_name": "Rutas Sureste",
-  "description": "Planeación inteligente de rutas, auditoría GPS y bitácora de combustible para Tiendas Neto Sureste.",
+  "name": "Neto Ops · Sureste",
+  "short_name": "Neto Ops",
+  "description": "Suite operativa ERP de rutas, aperturas, auditoría GPS y bitácora de combustible para Tiendas Neto Sureste.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
-  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "portrait-primary",
+  "categories": ["business", "productivity", "navigation"],
   "icons": [
     {
       "src": "/icons/icon-192.png",

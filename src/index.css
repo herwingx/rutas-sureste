@@ -104,14 +104,43 @@
   summary {
     touch-action: manipulation;
   }
+  nav,
+  header,
+  button,
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* Evita el auto-zoom molesto de iOS Safari al enfocar campos de texto */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: max(16px, 1em);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
-/* Utilidades de área segura (notch / barra de gestos) */
+/* Utilidades de área segura (notch / barra de gestos iOS y Android) */
 @utility pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 @utility pt-safe {
-  padding-top: max(0.875rem, env(safe-area-inset-top));
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+@utility cv-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
 }
 
 /* Oculta la barra de desplazamiento manteniendo el scroll */

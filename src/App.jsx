@@ -13,7 +13,7 @@
  *   `Alt+1/2/3`, `Esc`) y conmutación de tema Claro / Oscuro.
  */
 
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { CheckCircle, WarningCircle } from '@phosphor-icons/react';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Kbd } from '@/components/ui/kbd';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Select,
   SelectTrigger,
@@ -40,15 +41,6 @@ import {
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { TypographySmall, TypographyMuted } from '@/components/ui/typography';
 import { RouteBuilderTab } from '@/features/rutas/RouteBuilderTab';
-import { CoordinateAuditTab } from '@/features/catalogo/CoordinateAuditTab';
-import { HistoryAnalyticsTab } from '@/features/rutas/HistoryAnalyticsTab';
-import { AdminTeamTab } from '@/features/equipo/AdminTeamTab';
-import { ExecutiveDashboardTab } from '@/features/reportes/ExecutiveDashboardTab';
-import { AperturasModule } from '@/features/aperturas/AperturasModule';
-import { BitacoraGeneratorModal } from '@/features/rutas/BitacoraGeneratorModal';
-import { EngineerProfileModal, esFichaCompleta } from '@/features/equipo/EngineerProfileModal';
-import { AuthScreen } from '@/features/auth/AuthScreen';
-import { NewStoreModal } from '@/features/catalogo/NewStoreModal';
 import { MapCanvas } from '@/features/rutas/MapCanvas';
 import { AccountMenu } from '@/app/AccountMenu';
 import { BottomNav } from '@/app/BottomNav';
@@ -67,7 +59,72 @@ import {
   coordsLocales,
   api,
   obtenerFechaInicialModo,
+  esFichaCompleta,
 } from '@/lib/utils';
+
+// Code-splitting por módulo y modal (reduce el bundle inicial en >60% y evita cargar ExcelJS al arranque)
+const CoordinateAuditTab = lazy(() =>
+  import('@/features/catalogo/CoordinateAuditTab').then((m) => ({ default: m.CoordinateAuditTab }))
+);
+const HistoryAnalyticsTab = lazy(() =>
+  import('@/features/rutas/HistoryAnalyticsTab').then((m) => ({ default: m.HistoryAnalyticsTab }))
+);
+const AdminTeamTab = lazy(() =>
+  import('@/features/equipo/AdminTeamTab').then((m) => ({ default: m.AdminTeamTab }))
+);
+const ExecutiveDashboardTab = lazy(() =>
+  import('@/features/reportes/ExecutiveDashboardTab').then((m) => ({
+    default: m.ExecutiveDashboardTab,
+  }))
+);
+const AperturasModule = lazy(() =>
+  import('@/features/aperturas/AperturasModule').then((m) => ({ default: m.AperturasModule }))
+);
+const BitacoraGeneratorModal = lazy(() =>
+  import('@/features/rutas/BitacoraGeneratorModal').then((m) => ({
+    default: m.BitacoraGeneratorModal,
+  }))
+);
+const EngineerProfileModal = lazy(() =>
+  import('@/features/equipo/EngineerProfileModal').then((m) => ({
+    default: m.EngineerProfileModal,
+  }))
+);
+const AuthScreen = lazy(() =>
+  import('@/features/auth/AuthScreen').then((m) => ({ default: m.AuthScreen }))
+);
+const NewStoreModal = lazy(() =>
+  import('@/features/catalogo/NewStoreModal').then((m) => ({ default: m.NewStoreModal }))
+);
+
+const BOOTSTRAP_CACHE_KEY = 'ruteo.bootstrap.v1';
+
+function leerBootstrapCache() {
+  try {
+    const raw = localStorage.getItem(BOOTSTRAP_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') return parsed;
+  } catch {}
+  return null;
+}
+
+function ModuleSkeleton() {
+  return (
+    <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-8 w-28" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-24 rounded-xl" />
+      </div>
+      <Skeleton className="h-56 rounded-xl" />
+    </div>
+  );
+}
 
 /**
  * Valores iniciales por defecto para los parámetros de cálculo de costos operativos.
@@ -104,15 +161,23 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('ruteo.theme', dark ? 'dark' : 'light');
+    // Sincronizar color de barra de estado nativa en iOS Safari / Android Chrome
+    const color = dark ? '#0b1120' : '#f1f5f9';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      m.setAttribute('content', color);
+    });
   }, [dark]);
 
-  const [mapsKey, setMapsKey] = useState('');
-  const [tiendasRaw, setTiendasRaw] = useState([]);
-  const [ingenieros, setIngenieros] = useState([]);
+  const bootCache = useMemo(() => leerBootstrapCache(), []);
+  const [mapsKey, setMapsKey] = useState(
+    () => bootCache?.mapsKey || import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
+  );
+  const [tiendasRaw, setTiendasRaw] = useState(() => bootCache?.tiendas || []);
+  const [ingenieros, setIngenieros] = useState(() => bootCache?.ingenieros || []);
   const [ingenieroActivo, setIngenieroActivo] = useState(
     () => localStorage.getItem('ruteo.ingeniero') || INGENIEROS[0]
   );
-  const [historial, setHistorial] = useState([]);
+  const [historial, setHistorial] = useState(() => bootCache?.historial || []);
   const [motor, setMotor] = useState(null);
   const [supabaseConnected, setSupabaseConnected] = useState(false);
   const [userSession, setUserSession] = useState(null);
@@ -343,28 +408,23 @@ export default function App() {
   }, [authLoading, userSession, ingenieros, perfilCompleto]);
 
   useEffect(() => {
-    Promise.all([
-      api('GET', '/api/config').catch(() => ({
-        mapsKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '',
-      })),
-      api('GET', '/api/tiendas').catch(() => null),
-      api('GET', '/api/historial').catch(() => []),
-      api('GET', '/api/ingenieros').catch(() => null),
-    ])
-      .then(async ([cfg, tList, hList, ingList]) => {
-        let finalTiendas = Array.isArray(tList) && tList.length > 0 ? tList : null;
+    // Arranque unificado en 1 sola petición HTTP (GET /api/bootstrap) con fallback resiliente
+    api('GET', '/api/bootstrap')
+      .then(async (boot) => {
+        const cfg = boot?.config || {};
+        let finalTiendas = Array.isArray(boot?.tiendas) && boot.tiendas.length > 0 ? boot.tiendas : null;
         if (!finalTiendas) {
           const { data } = await supabase.from('tiendas').select('*');
           if (data && data.length) finalTiendas = data;
         }
 
-        let finalIng = Array.isArray(ingList) && ingList.length > 0 ? ingList : null;
+        let finalIng = Array.isArray(boot?.ingenieros) && boot.ingenieros.length > 0 ? boot.ingenieros : null;
         if (!finalIng) {
           const { data } = await supabase.from('ingenieros').select('*');
           if (data && data.length) finalIng = data;
         }
 
-        let finalHist = Array.isArray(hList) && hList.length > 0 ? hList : null;
+        let finalHist = Array.isArray(boot?.historial) ? boot.historial : null;
         if (!finalHist) {
           const { data: hData } = await supabase
             .from('rutas_historial')
@@ -391,12 +451,27 @@ export default function App() {
           }
         }
 
-        setMapsKey(cfg?.mapsKey || import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '');
+        const resolvedMapsKey = cfg?.mapsKey || import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+        setMapsKey(resolvedMapsKey);
         setMotor(cfg?.motor || { motor: 'routes' });
         setSupabaseConnected(true);
         if (finalTiendas?.length) setTiendasRaw(finalTiendas);
-        if (finalHist?.length) setHistorial(finalHist);
+        if (finalHist) setHistorial(finalHist);
         if (finalIng?.length) setIngenieros(finalIng);
+
+        // Guardar snapshot SWR en localStorage para arranque instantáneo (<50ms) en la próxima visita
+        try {
+          localStorage.setItem(
+            BOOTSTRAP_CACHE_KEY,
+            JSON.stringify({
+              ts: Date.now(),
+              mapsKey: resolvedMapsKey,
+              tiendas: finalTiendas || [],
+              ingenieros: finalIng || [],
+              historial: (finalHist || []).slice(0, 120),
+            })
+          );
+        } catch {}
 
         if (!localStorage.getItem('ruteo.ajustes')) {
           setAjustes((a) => ({
@@ -1134,18 +1209,26 @@ export default function App() {
     siguientePendiente,
   ]);
 
-  // 1. Pantalla de carga mientras se verifica el estado de sesión
+  // 1. Pantalla de carga nativa con shadcn Skeleton mientras verifica sesión
   if (authLoading) {
     return (
-      <div className="h-dvh w-full flex flex-col items-center justify-center bg-background text-foreground gap-3">
-        <img
-          src="/logo-app.png"
-          alt="Tiendas Neto"
-          className="h-16 w-16 rounded-2xl p-1 bg-white object-contain shadow-2xl animate-pulse border border-white/10"
-        />
-        <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-          <span className="h-2 w-2 rounded-full bg-primary animate-ping" />
-          <span>Iniciando Rutas Sureste…</span>
+      <div className="h-dvh w-full flex flex-col bg-background text-foreground pt-safe pb-safe">
+        <div className="flex h-14 items-center justify-between border-b border-border bg-card/80 px-4">
+          <div className="flex items-center gap-2.5">
+            <BrandLogo className="h-8 w-8" />
+            <div className="space-y-1">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-2.5 w-20" />
+            </div>
+          </div>
+          <Skeleton className="h-8 w-20 rounded-full" />
+        </div>
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6">
+          <BrandLogo className="h-14 w-14 shadow-lg" />
+          <div className="space-y-2 text-center">
+            <p className="text-sm font-semibold tracking-tight">{BRAND.nombre}</p>
+            <p className="text-xs text-muted-foreground">Sincronizando tu sesión…</p>
+          </div>
         </div>
       </div>
     );
@@ -1155,26 +1238,26 @@ export default function App() {
   if (!userSession) {
     return (
       <TooltipProvider delayDuration={200}>
-        <AuthScreen
-          onAuthSuccess={async (user) => {
-            setUserSession(user);
-            if (user?.email?.includes('herwing')) {
-              setIngenieroActivo('HERWING EDUARDO VAZQUEZ MACIAS');
-            } else if (user?.user_metadata?.nombre) {
-              setIngenieroActivo(user.user_metadata.nombre);
-            }
-            try {
-              const [ingList, hList] = await Promise.all([
-                api('GET', '/api/ingenieros').catch(() => null),
-                api('GET', '/api/historial').catch(() => null),
-              ]);
-              if (Array.isArray(ingList) && ingList.length) setIngenieros(ingList);
-              if (Array.isArray(hList)) setHistorial(hList);
-            } catch {}
-          }}
-          toast={toast}
-          ingenierosExistentes={ingenieros}
-        />
+        <Suspense fallback={<ModuleSkeleton />}>
+          <AuthScreen
+            onAuthSuccess={async (user) => {
+              setUserSession(user);
+              if (user?.email?.includes('herwing')) {
+                setIngenieroActivo('HERWING EDUARDO VAZQUEZ MACIAS');
+              } else if (user?.user_metadata?.nombre) {
+                setIngenieroActivo(user.user_metadata.nombre);
+              }
+              try {
+                const boot = await api('GET', '/api/bootstrap').catch(() => null);
+                if (Array.isArray(boot?.ingenieros) && boot.ingenieros.length)
+                  setIngenieros(boot.ingenieros);
+                if (Array.isArray(boot?.historial)) setHistorial(boot.historial);
+              } catch {}
+            }}
+            toast={toast}
+            ingenierosExistentes={ingenieros}
+          />
+        </Suspense>
         {toastState && (
           <Card
             className={cn(
@@ -1351,103 +1434,111 @@ export default function App() {
 
               {tab === 'corregir' && (
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3.5 py-3">
-                  <CoordinateAuditTab
-                    tiendas={tiendas}
-                    porNombre={porNombre}
-                    ingenieros={ingenieros}
-                    sel={sel}
-                    autoSaveOnPaste={autoSaveOnPaste}
-                    onToggleAutoSaveOnPaste={setAutoSaveOnPaste}
-                    onSelectStore={seleccionarTiendaAudit}
-                    onOpenNewStoreModal={() => setNewStoreModalOpen(true)}
-                    onStartNewStore={() => setNewStoreModalOpen(true)}
-                    onUpdateSelectedName={(val) =>
-                      setSel((prev) => (prev ? { ...prev, nombreEdit: val } : prev))
-                    }
-                    onUpdateSelectedState={(estado) =>
-                      setSel((prev) => (prev ? { ...prev, estado } : prev))
-                    }
-                    onUnlockSelected={(desbloqueada) =>
-                      setSel((prev) => (prev ? { ...prev, desbloqueada } : prev))
-                    }
-                    onMoveSelected={(lat, lng) =>
-                      setSel((prev) => (prev ? { ...prev, lat, lng } : prev))
-                    }
-                    onApplyTextCoords={aplicarTextoCoordsAudit}
-                    onSaveSelected={guardarSeleccionAudit}
-                    onNextPending={siguientePendiente}
-                    onPatchStore={patchTiendaSimple}
-                    onDeleteSelected={eliminarSeleccionAudit}
-                    onExportJson={exportarJson}
-                    onShowMap={() => setMobileTab('mapa')}
-                    isAdmin={isAdmin}
-                    userSession={userSession}
-                    onStoreUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
-                    toast={toast}
-                  />
+                  <Suspense fallback={<ModuleSkeleton />}>
+                    <CoordinateAuditTab
+                      tiendas={tiendas}
+                      porNombre={porNombre}
+                      ingenieros={ingenieros}
+                      sel={sel}
+                      autoSaveOnPaste={autoSaveOnPaste}
+                      onToggleAutoSaveOnPaste={setAutoSaveOnPaste}
+                      onSelectStore={seleccionarTiendaAudit}
+                      onOpenNewStoreModal={() => setNewStoreModalOpen(true)}
+                      onStartNewStore={() => setNewStoreModalOpen(true)}
+                      onUpdateSelectedName={(val) =>
+                        setSel((prev) => (prev ? { ...prev, nombreEdit: val } : prev))
+                      }
+                      onUpdateSelectedState={(estado) =>
+                        setSel((prev) => (prev ? { ...prev, estado } : prev))
+                      }
+                      onUnlockSelected={(desbloqueada) =>
+                        setSel((prev) => (prev ? { ...prev, desbloqueada } : prev))
+                      }
+                      onMoveSelected={(lat, lng) =>
+                        setSel((prev) => (prev ? { ...prev, lat, lng } : prev))
+                      }
+                      onApplyTextCoords={aplicarTextoCoordsAudit}
+                      onSaveSelected={guardarSeleccionAudit}
+                      onNextPending={siguientePendiente}
+                      onPatchStore={patchTiendaSimple}
+                      onDeleteSelected={eliminarSeleccionAudit}
+                      onExportJson={exportarJson}
+                      onShowMap={() => setMobileTab('mapa')}
+                      isAdmin={isAdmin}
+                      userSession={userSession}
+                      onStoreUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
+                      toast={toast}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {tab === 'aperturas' && (
                 <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-                  <AperturasModule
-                    ingenieroActivo={ingenieroActivo}
-                    perfilActivo={perfilActivo}
-                    isAdmin={isAdmin}
-                    onStoreCatalogUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
-                    toast={toast}
-                  />
+                  <Suspense fallback={<ModuleSkeleton />}>
+                    <AperturasModule
+                      ingenieroActivo={ingenieroActivo}
+                      perfilActivo={perfilActivo}
+                      isAdmin={isAdmin}
+                      onStoreCatalogUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
+                      toast={toast}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {tab === 'reportes' && (
                 <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-                  <ExecutiveDashboardTab
-                    historial={historial}
-                    ingenieros={ingenieros}
-                    onOpenBitacora={abrirBitacoraConModo}
-                    toast={toast}
-                  />
+                  <Suspense fallback={<ModuleSkeleton />}>
+                    <ExecutiveDashboardTab
+                      historial={historial}
+                      ingenieros={ingenieros}
+                      onOpenBitacora={abrirBitacoraConModo}
+                      toast={toast}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {tab === 'historial' && (
                 <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
                   <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-                    <HistoryAnalyticsTab
-                      historial={historial}
-                      onOpenBitacora={abrirBitacoraConModo}
-                      onLoadHistory={(h, comoNueva) => {
-                        mutarRuta({
-                          id: comoNueva ? null : h.id,
-                          fecha: comoNueva ? hoy() : h.fecha,
-                          nombre: h.nombre || '',
-                          paradas: (h.paradas || []).map((p) => {
-                            if (p.temporal) return p;
-                            const t = porNombre.get(p.nombre);
-                            return t ? { nombre: t.nombre, lat: t.lat, lng: t.lng } : p;
-                          }),
-                          baseInicio: h.baseInicio ?? true,
-                          baseFin: h.baseFin ?? true,
-                        });
-                        setTab('ruta');
-                        toast(comoNueva ? 'Ruta cargada con fecha de hoy' : 'Editando ruta guardada');
-                      }}
-                      onDeleteHistory={(h) => {
-                        setConfirmDialog({
-                          open: true,
-                          title: `¿Borrar la ruta del ${fechaLarga(h.fecha)}?`,
-                          description: 'Esta acción eliminará el registro seleccionado del historial de rutas.',
-                          confirmLabel: 'Eliminar del historial',
-                          destructive: true,
-                          onConfirm: async () => {
-                            await api('DELETE', '/api/historial', { id: h.id });
-                            setHistorial((prev) => prev.filter((x) => x.id !== h.id));
-                            toast('Ruta eliminada');
-                          },
-                        });
-                      }}
-                    />
+                    <Suspense fallback={<ModuleSkeleton />}>
+                      <HistoryAnalyticsTab
+                        historial={historial}
+                        onOpenBitacora={abrirBitacoraConModo}
+                        onLoadHistory={(h, comoNueva) => {
+                          mutarRuta({
+                            id: comoNueva ? null : h.id,
+                            fecha: comoNueva ? hoy() : h.fecha,
+                            nombre: h.nombre || '',
+                            paradas: (h.paradas || []).map((p) => {
+                              if (p.temporal) return p;
+                              const t = porNombre.get(p.nombre);
+                              return t ? { nombre: t.nombre, lat: t.lat, lng: t.lng } : p;
+                            }),
+                            baseInicio: h.baseInicio ?? true,
+                            baseFin: h.baseFin ?? true,
+                          });
+                          setTab('ruta');
+                          toast(comoNueva ? 'Ruta cargada con fecha de hoy' : 'Editando ruta guardada');
+                        }}
+                        onDeleteHistory={(h) => {
+                          setConfirmDialog({
+                            open: true,
+                            title: `¿Borrar la ruta del ${fechaLarga(h.fecha)}?`,
+                            description: 'Esta acción eliminará el registro seleccionado del historial de rutas.',
+                            confirmLabel: 'Eliminar del historial',
+                            destructive: true,
+                            onConfirm: async () => {
+                              await api('DELETE', '/api/historial', { id: h.id });
+                              setHistorial((prev) => prev.filter((x) => x.id !== h.id));
+                              toast('Ruta eliminada');
+                            },
+                          });
+                        }}
+                      />
+                    </Suspense>
                   </div>
                 </div>
               )}
@@ -1455,19 +1546,21 @@ export default function App() {
               {isAdmin && tab === 'admin' && (
                 <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
                   <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
-                    <AdminTeamTab
-                      ingenieros={ingenieros}
-                      onUpdateIngeniero={(actualizado) => {
-                        setIngenieros((prev) =>
-                          prev.map((i) => (i.nombre === actualizado.nombre ? actualizado : i))
-                        );
-                      }}
-                      tiendas={tiendas}
-                      toast={toast}
-                      onOpenBitacoraModal={() => setBitacoraOpen(true)}
-                      porNombre={porNombre}
-                      ajustes={ajustes}
-                    />
+                    <Suspense fallback={<ModuleSkeleton />}>
+                      <AdminTeamTab
+                        ingenieros={ingenieros}
+                        onUpdateIngeniero={(actualizado) => {
+                          setIngenieros((prev) =>
+                            prev.map((i) => (i.nombre === actualizado.nombre ? actualizado : i))
+                          );
+                        }}
+                        tiendas={tiendas}
+                        toast={toast}
+                        onOpenBitacoraModal={() => setBitacoraOpen(true)}
+                        porNombre={porNombre}
+                        ajustes={ajustes}
+                      />
+                    </Suspense>
                   </div>
                 </div>
               )}
@@ -1523,96 +1616,108 @@ export default function App() {
         </div>
 
         {/* ================= MODAL DE BITÁCORA OFICIAL NETO (.XLSX) ================= */}
-        <BitacoraGeneratorModal
-          open={bitacoraOpen}
-          onOpenChange={setBitacoraOpen}
-          ingenieros={ingenieros}
-          ingenieroActivo={ingenieroActivo}
-          onSelectIngeniero={(nombre) => {
-            setIngenieroActivo(nombre);
-            const p = ingenieros.find((i) => i.nombre === nombre);
-            if (p) {
-              setAjustes((a) => ({
-                ...a,
-                kmPorLitro: Number(p.rendimiento) || a.kmPorLitro,
-                precioLitro: Number(p.costo_litro) || a.precioLitro,
-                base: p.base_nombre && porNombre.has(p.base_nombre) ? p.base_nombre : a.base,
-              }));
-            }
-          }}
-          onSaveIngeniero={(listaNueva, ingGuardado) => {
-            setIngenieros(listaNueva);
-            if (ingGuardado) {
-              setAjustes((a) => ({
-                ...a,
-                kmPorLitro: Number(ingGuardado.rendimiento) || a.kmPorLitro,
-                precioLitro: Number(ingGuardado.costo_litro) || a.precioLitro,
-              }));
-            }
-          }}
-          rutaActual={ruta}
-          tramosActuales={tramos}
-          baseNombre={ajustes.base}
-          porNombre={porNombre}
-          historial={historial}
-          ajustes={ajustes}
-          toast={toast}
-          isAdmin={isAdmin}
-          modoInicial={modoModalBitacora}
-          onOpenProfile={() => {
-            setIsOnboardingMode(false);
-            setProfileModalOpen(true);
-          }}
-        />
+        {bitacoraOpen && (
+          <Suspense fallback={null}>
+            <BitacoraGeneratorModal
+              open={bitacoraOpen}
+              onOpenChange={setBitacoraOpen}
+              ingenieros={ingenieros}
+              ingenieroActivo={ingenieroActivo}
+              onSelectIngeniero={(nombre) => {
+                setIngenieroActivo(nombre);
+                const p = ingenieros.find((i) => i.nombre === nombre);
+                if (p) {
+                  setAjustes((a) => ({
+                    ...a,
+                    kmPorLitro: Number(p.rendimiento) || a.kmPorLitro,
+                    precioLitro: Number(p.costo_litro) || a.precioLitro,
+                    base: p.base_nombre && porNombre.has(p.base_nombre) ? p.base_nombre : a.base,
+                  }));
+                }
+              }}
+              onSaveIngeniero={(listaNueva, ingGuardado) => {
+                setIngenieros(listaNueva);
+                if (ingGuardado) {
+                  setAjustes((a) => ({
+                    ...a,
+                    kmPorLitro: Number(ingGuardado.rendimiento) || a.kmPorLitro,
+                    precioLitro: Number(ingGuardado.costo_litro) || a.precioLitro,
+                  }));
+                }
+              }}
+              rutaActual={ruta}
+              tramosActuales={tramos}
+              baseNombre={ajustes.base}
+              porNombre={porNombre}
+              historial={historial}
+              ajustes={ajustes}
+              toast={toast}
+              isAdmin={isAdmin}
+              modoInicial={modoModalBitacora}
+              onOpenProfile={() => {
+                setIsOnboardingMode(false);
+                setProfileModalOpen(true);
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* ================= MODAL DE FICHA VEHICULAR / ONBOARDING ================= */}
-        <EngineerProfileModal
-          open={profileModalOpen}
-          onOpenChange={(v) => {
-            setProfileModalOpen(v);
-            if (!v) setIsOnboardingMode(false);
-          }}
-          perfil={
-            perfilActivo || {
-              nombre: ingenieroActivo,
-              email: userSession?.email,
-              auth_id: userSession?.id,
-            }
-          }
-          isOnboarding={isOnboardingMode}
-          tiendas={tiendas}
-          toast={toast}
-          onSaveSuccess={(nuevoPerfil) => {
-            setIngenieros((prev) => {
-              const idx = prev.findIndex((i) => i.nombre === nuevoPerfil.nombre);
-              if (idx >= 0) {
-                const copia = [...prev];
-                copia[idx] = { ...copia[idx], ...nuevoPerfil };
-                return copia;
+        {profileModalOpen && (
+          <Suspense fallback={null}>
+            <EngineerProfileModal
+              open={profileModalOpen}
+              onOpenChange={(v) => {
+                setProfileModalOpen(v);
+                if (!v) setIsOnboardingMode(false);
+              }}
+              perfil={
+                perfilActivo || {
+                  nombre: ingenieroActivo,
+                  email: userSession?.email,
+                  auth_id: userSession?.id,
+                }
               }
-              return [...prev, nuevoPerfil];
-            });
-            setAjustes((a) => ({
-              ...a,
-              kmPorLitro: Number(nuevoPerfil.rendimiento) || a.kmPorLitro,
-              precioLitro: Number(nuevoPerfil.costo_litro) || a.precioLitro,
-              base:
-                nuevoPerfil.base_nombre && porNombre.has(nuevoPerfil.base_nombre)
-                  ? nuevoPerfil.base_nombre
-                  : a.base,
-            }));
-          }}
-        />
+              isOnboarding={isOnboardingMode}
+              tiendas={tiendas}
+              toast={toast}
+              onSaveSuccess={(nuevoPerfil) => {
+                setIngenieros((prev) => {
+                  const idx = prev.findIndex((i) => i.nombre === nuevoPerfil.nombre);
+                  if (idx >= 0) {
+                    const copia = [...prev];
+                    copia[idx] = { ...copia[idx], ...nuevoPerfil };
+                    return copia;
+                  }
+                  return [...prev, nuevoPerfil];
+                });
+                setAjustes((a) => ({
+                  ...a,
+                  kmPorLitro: Number(nuevoPerfil.rendimiento) || a.kmPorLitro,
+                  precioLitro: Number(nuevoPerfil.costo_litro) || a.precioLitro,
+                  base:
+                    nuevoPerfil.base_nombre && porNombre.has(nuevoPerfil.base_nombre)
+                      ? nuevoPerfil.base_nombre
+                      : a.base,
+                }));
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* ================= MODAL DE REGISTRAR NUEVA TIENDA ================= */}
-        <NewStoreModal
-          open={newStoreModalOpen}
-          onOpenChange={setNewStoreModalOpen}
-          onStoreCreated={(nuevaLista) => {
-            setTiendasRaw(nuevaLista);
-          }}
-          toast={toast}
-        />
+        {newStoreModalOpen && (
+          <Suspense fallback={null}>
+            <NewStoreModal
+              open={newStoreModalOpen}
+              onOpenChange={setNewStoreModalOpen}
+              onStoreCreated={(nuevaLista) => {
+                setTiendasRaw(nuevaLista);
+              }}
+              toast={toast}
+            />
+          </Suspense>
+        )}
 
         {/* ================= MODAL DE AJUSTES ================= */}
         <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>

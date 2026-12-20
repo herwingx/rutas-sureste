@@ -97,6 +97,30 @@ function httpError(status, message) {
 }
 
 /**
+ * Elimina cualquier clave sensible (*token*, *secret*) antes de serializar perfiles al cliente.
+ */
+function sanitizarIngeniero(row) {
+  if (!row || typeof row !== 'object') return row;
+  const clean = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (/token|secret/i.test(k)) continue;
+    clean[k] = v;
+  }
+  return clean;
+}
+
+const MEM_CACHE_TTL_MS = 30_000;
+const memDataCache = {
+  tiendas: { data: null, ts: 0 },
+  ingenieros: { data: null, ts: 0 },
+};
+
+function invalidarCacheCatalogo(tipo = 'all') {
+  if (tipo === 'all' || tipo === 'tiendas') memDataCache.tiendas = { data: null, ts: 0 };
+  if (tipo === 'all' || tipo === 'ingenieros') memDataCache.ingenieros = { data: null, ts: 0 };
+}
+
+/**
  * Tabla declarativa de endpoints REST del sistema.
  */
 const rutas = {
@@ -108,6 +132,20 @@ const rutas = {
     supabase: db.supabaseActivo(),
     motor: dist.estadoMotor(),
   }),
+
+  /**
+   * Arranque unificado en 1 sola petición HTTP (reduce 4 cold-starts a 1 en Vercel Serverless).
+   * Devuelve config, catálogo de tiendas, ingenieros sanitizados e historial en paralelo.
+   */
+  'GET /api/bootstrap': async () => {
+    const config = rutas['GET /api/config']();
+    const [tiendas, ingenieros, historial] = await Promise.all([
+      rutas['GET /api/tiendas']().catch(() => []),
+      rutas['GET /api/ingenieros']().catch(() => []),
+      rutas['GET /api/historial']().catch(() => []),
+    ]);
+    return { config, tiendas, ingenieros, historial };
+  },
 
   /** Devuelve el monitoreo mensual de llamadas a Google Maps APIs y caché */
   'GET /api/usage': async () => {
@@ -160,15 +198,21 @@ const rutas = {
     }));
   },
 
-  /** Devuelve el catálogo completo de tiendas (Supabase central como fuente primaria) */
+  /** Devuelve el catálogo completo de tiendas (caché caliente 30s + Supabase central) */
   'GET /api/tiendas': async () => {
+    if (memDataCache.tiendas.data && Date.now() - memDataCache.tiendas.ts < MEM_CACHE_TTL_MS) {
+      return memDataCache.tiendas.data;
+    }
     if (cfg.supabaseServer) {
       try {
         const { data: rows, error } = await cfg.supabaseServer
           .from('tiendas')
           .select('*')
           .order('nombre', { ascending: true });
-        if (!error && Array.isArray(rows) && rows.length > 0) return rows;
+        if (!error && Array.isArray(rows) && rows.length > 0) {
+          memDataCache.tiendas = { data: rows, ts: Date.now() };
+          return rows;
+        }
       } catch (err) {
         console.warn('[Supabase Tiendas] Consulta tabla central falló, usando fallback local:', err.message);
       }
@@ -176,24 +220,35 @@ const rutas = {
     return db.cargar() || [];
   },
 
-  /** Devuelve la lista de perfiles de ingenieros (Supabase central como fuente primaria) */
+  /** Devuelve la lista de perfiles de ingenieros sanitizados (caché caliente 30s + Supabase) */
   'GET /api/ingenieros': async () => {
+    if (
+      memDataCache.ingenieros.data &&
+      Date.now() - memDataCache.ingenieros.ts < MEM_CACHE_TTL_MS
+    ) {
+      return memDataCache.ingenieros.data;
+    }
     if (cfg.supabaseServer) {
       try {
         const { data: rows, error } = await cfg.supabaseServer
           .from('ingenieros')
           .select('*')
           .order('nombre', { ascending: true });
-        if (!error && Array.isArray(rows) && rows.length > 0) return rows;
+        if (!error && Array.isArray(rows) && rows.length > 0) {
+          const clean = rows.map(sanitizarIngeniero);
+          memDataCache.ingenieros = { data: clean, ts: Date.now() };
+          return clean;
+        }
       } catch (err) {
         console.warn('[Supabase Ingenieros] Consulta tabla central falló, usando fallback local:', err.message);
       }
     }
-    return db.cargarIngenieros() || [];
+    return (db.cargarIngenieros() || []).map(sanitizarIngeniero);
   },
 
   /** Actualiza o crea un perfil de ingeniero y lo sincroniza con Supabase */
   'PATCH /api/ingenieros': async (body) => {
+    invalidarCacheCatalogo('ingenieros');
     const nombre = db.normalizarNombre(body.nombre);
     if (!nombre) throw httpError(400, 'Se requiere el nombre del ingeniero');
     let lista = db.cargarIngenieros();
@@ -261,6 +316,7 @@ const rutas = {
 
   /** Registra una nueva tienda en el catálogo con respaldo previo y sync a Supabase */
   'POST /api/tiendas': async (body) => {
+    invalidarCacheCatalogo('tiendas');
     const nombre = db.normalizarNombre(body.nombre);
     if (!nombre) throw httpError(400, 'Escribe el nombre de la tienda');
     const c = puntoValido(body) ? punto(body) : await extraerCoordenadas(body.texto || '');
@@ -307,6 +363,7 @@ const rutas = {
 
   /** Actualiza coordenadas, nombre, estado o verificación de una tienda existente */
   'PATCH /api/tiendas': async (body) => {
+    invalidarCacheCatalogo('tiendas');
     const original = db.normalizarNombre(body.nombreOriginal || body.nombre);
     let tiendas = db.cargar();
     if (cfg.supabaseServer) {
@@ -377,6 +434,7 @@ const rutas = {
 
   /** Elimina una tienda del catálogo activo (conservando copia en `data/backups/`) */
   'DELETE /api/tiendas': async (body) => {
+    invalidarCacheCatalogo('tiendas');
     const nombre = db.normalizarNombre(body.nombre);
     let tiendas = db.cargar();
     if (cfg.supabaseServer) {

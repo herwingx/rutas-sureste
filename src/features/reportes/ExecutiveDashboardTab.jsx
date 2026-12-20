@@ -37,8 +37,7 @@ import {
   TypographyMuted,
   TypographyMono,
 } from '@/components/ui/typography';
-import { calcularSemanaISO } from '@/lib/bitacora-excel';
-import { cn, pesos, fechaMX } from '@/lib/utils';
+import { cn, pesos, fechaMX, calcularSemanaISO } from '@/lib/utils';
 
 const PERIODOS = [
   { id: 'semana', label: 'Semana actual' },

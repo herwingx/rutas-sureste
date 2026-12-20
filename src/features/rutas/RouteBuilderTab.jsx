@@ -72,8 +72,8 @@ import {
   pesos,
   duracion,
   obtenerCicloOperativoNeto,
+  calcularSemanaISO,
 } from '@/lib/utils';
-import { calcularSemanaISO } from '@/lib/bitacora-excel';
 
 export function RouteBuilderTab({
   searchInputRef,

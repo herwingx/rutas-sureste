@@ -14,7 +14,9 @@
  * - Rellena el recuadro obligatorio de `Observaciones` (`filas 80-84`).
  */
 
-import ExcelJS from 'exceljs';
+import { calcularSemanaISO } from '@/lib/utils';
+
+export { calcularSemanaISO };
 
 const FONT_NAME = 'Calibri';
 
@@ -46,29 +48,6 @@ const FILL_PEACH = {
   pattern: 'solid',
   fgColor: { argb: 'FFFDE9D9' },
 };
-
-/**
- * Calcula el número de semana ISO (1-53) y año correspondiente a partir de una fecha `YYYY-MM-DD`.
- * @param {string} fechaStr
- * @returns {{ semana: number, anio: number }}
- */
-export function calcularSemanaISO(fechaStr) {
-  const d = fechaStr ? new Date(fechaStr + 'T12:00:00') : new Date();
-  if (Number.isNaN(d.getTime())) {
-    return { semana: 1, anio: new Date().getFullYear() };
-  }
-  const target = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dayNr = (target.getUTCDay() + 6) % 7;
-  target.setUTCDate(target.getUTCDate() - dayNr + 3);
-  const firstThursday = target.valueOf();
-  target.setUTCMonth(0, 1);
-  if (target.getUTCDay() !== 4) {
-    target.setUTCMonth(0, 1 + ((4 - target.getUTCDay() + 7) % 7));
-  }
-  const semana = 1 + Math.ceil((firstThursday - target) / 604800000);
-  const anio = new Date(firstThursday).getUTCFullYear();
-  return { semana, anio };
-}
 
 function formatearFechaBitacora(fechaStr) {
   if (!fechaStr) return '';
@@ -717,6 +696,7 @@ export async function descargarBitacoraNetoExcel({
   puntosNuevos = [],
   filename: customFilename = null,
 }) {
+  const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Rutas Sureste - Tiendas Neto';
   wb.created = new Date();
