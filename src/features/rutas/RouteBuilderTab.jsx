@@ -473,27 +473,33 @@ export function RouteBuilderTab({
                 type="button"
                 onClick={() => onSetModoOperativo?.('comprobacion')}
                 className={cn(
-                  'flex items-center justify-center gap-1 h-full px-2 rounded-md text-xs transition-all cursor-pointer min-w-0',
+                  'flex items-center justify-center gap-1 h-full px-1.5 sm:px-2 rounded-md text-[11px] sm:text-xs transition-all cursor-pointer min-w-0',
                   modoOperativo === 'comprobacion'
                     ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <GasPump weight="duotone" className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">1. Comprobación</span>
+                <GasPump weight="duotone" className="h-3.5 w-3.5 shrink-0 hidden min-[360px]:block" />
+                <span className="truncate">
+                  <span className="hidden xl:inline">1. </span>
+                  <span className="min-[390px]:hidden">Comprob.</span>
+                  <span className="hidden min-[390px]:inline">Comprobación</span>
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => onSetModoOperativo?.('anticipo')}
                 className={cn(
-                  'flex items-center justify-center gap-1 h-full px-2 rounded-md text-xs transition-all cursor-pointer min-w-0',
+                  'flex items-center justify-center gap-1 h-full px-1.5 sm:px-2 rounded-md text-[11px] sm:text-xs transition-all cursor-pointer min-w-0',
                   modoOperativo === 'anticipo'
                     ? 'bg-amber-600 text-white font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Receipt weight="duotone" className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">2. Anticipo</span>
+                <Receipt weight="duotone" className="h-3.5 w-3.5 shrink-0 hidden min-[360px]:block" />
+                <span className="truncate">
+                  <span className="hidden xl:inline">2. </span>Anticipo
+                </span>
               </button>
             </div>
 
