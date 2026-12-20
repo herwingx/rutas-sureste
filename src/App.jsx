@@ -97,6 +97,17 @@ const NewStoreModal = lazy(() =>
   import('@/features/catalogo/NewStoreModal').then((m) => ({ default: m.NewStoreModal }))
 );
 
+function leerSesionCacheada() {
+  try {
+    const raw = localStorage.getItem('sb-dldttdqpcpdtribtgzsa-auth-token');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const user = parsed?.user || parsed?.currentSession?.user || null;
+    if (user?.email) return user;
+  } catch {}
+  return null;
+}
+
 const BOOTSTRAP_CACHE_KEY = 'ruteo.bootstrap.v1';
 
 function leerBootstrapCache() {
@@ -180,8 +191,10 @@ export default function App() {
   const [historial, setHistorial] = useState(() => bootCache?.historial || []);
   const [motor, setMotor] = useState(null);
   const [supabaseConnected, setSupabaseConnected] = useState(false);
-  const [userSession, setUserSession] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const cachedUser = useMemo(() => leerSesionCacheada(), []);
+  const [userSession, setUserSession] = useState(() => cachedUser);
+  // Si ya hay sesión guardada en localStorage, arranca en 0ms sin bloquear en pantalla de carga
+  const [authLoading, setAuthLoading] = useState(() => !cachedUser);
   const [tab, setTab] = useState('ruta');
   const [mobileTab, setMobileTab] = useState('panel'); // 'panel' | 'mapa'
   const [railCollapsed, setRailCollapsed] = useState(() => {
@@ -301,14 +314,20 @@ export default function App() {
     );
   }, [userSession]);
 
-  // Escuchar sesión de Supabase Auth
+  // Escuchar sesión de Supabase Auth (con timeout de seguridad de 2.5s para nunca congelar el arranque)
   useEffect(() => {
+    let active = true;
+    const safetyTimer = setTimeout(() => {
+      if (active) setAuthLoading(false);
+    }, 2500);
+
     supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
+        if (!active) return;
         const u = session?.user || null;
-        setUserSession(u);
         if (u?.email) {
+          setUserSession(u);
           setSupabaseConnected(true);
           const email = u.email.toLowerCase().trim();
           if (email.includes('herwing')) {
@@ -316,18 +335,22 @@ export default function App() {
           } else if (u.user_metadata?.nombre) {
             setIngenieroActivo(u.user_metadata.nombre);
           }
+        } else if (!session) {
+          setUserSession(null);
         }
       })
       .catch((err) => {
         console.warn('Error verificando sesión Supabase:', err.message);
       })
       .finally(() => {
-        setAuthLoading(false);
+        clearTimeout(safetyTimer);
+        if (active) setAuthLoading(false);
       });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
       const u = session?.user || null;
       setUserSession(u);
       if (u?.email) {
@@ -341,7 +364,11 @@ export default function App() {
       setAuthLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      clearTimeout(safetyTimer);
+      subscription.unsubscribe();
+    };
   }, []);
 
   // Sincronizar automáticamente la ficha vehicular del ingeniero logueado

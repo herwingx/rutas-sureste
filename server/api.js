@@ -113,11 +113,31 @@ const MEM_CACHE_TTL_MS = 30_000;
 const memDataCache = {
   tiendas: { data: null, ts: 0 },
   ingenieros: { data: null, ts: 0 },
+  historial: { data: null, ts: 0 },
 };
 
 function invalidarCacheCatalogo(tipo = 'all') {
   if (tipo === 'all' || tipo === 'tiendas') memDataCache.tiendas = { data: null, ts: 0 };
   if (tipo === 'all' || tipo === 'ingenieros') memDataCache.ingenieros = { data: null, ts: 0 };
+  if (tipo === 'all' || tipo === 'historial') memDataCache.historial = { data: null, ts: 0 };
+}
+
+/** Limpia polylines pesados de tramos históricos para respuestas 10x más ligeras */
+function compactarTramosHistorial(tramos) {
+  if (!Array.isArray(tramos)) return [];
+  return tramos.map((t) =>
+    t && typeof t === 'object'
+      ? { km: t.km || 0, metros: t.metros || 0, segundos: t.segundos || 0, fuente: t.fuente || 'cache' }
+      : t
+  );
+}
+
+/** Envuelve consultas Supabase con timeout rápido para evitar cuelgues en Serverless */
+function conTimeout(promise, ms = 4500) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout ${ms}ms`)), ms)),
+  ]);
 }
 
 /**
@@ -205,10 +225,10 @@ const rutas = {
     }
     if (cfg.supabaseServer) {
       try {
-        const { data: rows, error } = await cfg.supabaseServer
-          .from('tiendas')
-          .select('*')
-          .order('nombre', { ascending: true });
+        const { data: rows, error } = await conTimeout(
+          cfg.supabaseServer.from('tiendas').select('*').order('nombre', { ascending: true }),
+          4500
+        );
         if (!error && Array.isArray(rows) && rows.length > 0) {
           memDataCache.tiendas = { data: rows, ts: Date.now() };
           return rows;
@@ -230,10 +250,10 @@ const rutas = {
     }
     if (cfg.supabaseServer) {
       try {
-        const { data: rows, error } = await cfg.supabaseServer
-          .from('ingenieros')
-          .select('*')
-          .order('nombre', { ascending: true });
+        const { data: rows, error } = await conTimeout(
+          cfg.supabaseServer.from('ingenieros').select('*').order('nombre', { ascending: true }),
+          4500
+        );
         if (!error && Array.isArray(rows) && rows.length > 0) {
           const clean = rows.map(sanitizarIngeniero);
           memDataCache.ingenieros = { data: clean, ts: Date.now() };
@@ -488,16 +508,25 @@ const rutas = {
     return extraerCoordenadas(body.texto);
   },
 
-  /** Devuelve el historial de rutas guardadas (Supabase central como fuente primaria) */
+  /** Devuelve el historial de rutas guardadas (caché caliente 30s + tramos compactos + límite 150) */
   'GET /api/historial': async () => {
+    if (memDataCache.historial.data && Date.now() - memDataCache.historial.ts < MEM_CACHE_TTL_MS) {
+      return memDataCache.historial.data;
+    }
     if (cfg.supabaseServer) {
       try {
-        const { data: rows, error } = await cfg.supabaseServer
-          .from('rutas_historial')
-          .select('*')
-          .order('fecha', { ascending: false });
+        const { data: rows, error } = await conTimeout(
+          cfg.supabaseServer
+            .from('rutas_historial')
+            .select(
+              'uuid, id, fecha, nombre, tipo, ingeniero, base_nombre, paradas, tramos, base_inicio, base_fin, total_km, litros, duracion_segundos, costo, created_at'
+            )
+            .order('fecha', { ascending: false })
+            .limit(150),
+          4500
+        );
         if (!error && Array.isArray(rows)) {
-          return rows.map((r) => ({
+          const formatted = rows.map((r) => ({
             id: r.uuid || String(r.id),
             fecha: r.fecha,
             nombre: r.nombre || '',
@@ -505,7 +534,7 @@ const rutas = {
             ingeniero: r.ingeniero || '',
             baseNombre: r.base_nombre || '',
             paradas: r.paradas || [],
-            tramos: r.tramos || [],
+            tramos: compactarTramosHistorial(r.tramos),
             baseInicio: r.base_inicio ?? true,
             baseFin: r.base_fin ?? true,
             totalKm: Number(r.total_km || 0),
@@ -514,9 +543,11 @@ const rutas = {
             costo: Number(r.costo || 0),
             guardadoEn: r.created_at,
           }));
+          memDataCache.historial = { data: formatted, ts: Date.now() };
+          return formatted;
         }
       } catch (err) {
-        console.warn('[Supabase Historial] Error en consulta central, usando local:', err.message);
+        console.warn('[Supabase Historial] Error/timeout en consulta central, usando local:', err.message);
       }
     }
     return leerHistorial();
@@ -609,6 +640,7 @@ const rutas = {
 
   /** Guarda o actualiza una ruta en el historial ordenando por fecha descendente */
   'POST /api/historial': async (body) => {
+    invalidarCacheCatalogo('historial');
     const h = leerHistorial();
     const item = {
       id: body.id || crypto.randomUUID(),
@@ -639,6 +671,7 @@ const rutas = {
 
   /** Elimina un registro del historial de rutas */
   'DELETE /api/historial': async (body) => {
+    invalidarCacheCatalogo('historial');
     const h = leerHistorial().filter((x) => x.id !== body.id);
     guardarHistorial(h);
     if (body.id) await db.syncHistorialDelete(body.id);
