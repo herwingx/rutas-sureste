@@ -825,39 +825,43 @@ export function RouteBuilderTab({
         </div>
 
         {/* Barra compacta de Base (Salida/Regreso) + Herramientas de Ruta */}
-        <div className="flex items-center justify-between gap-1 px-0.5 min-w-0">
+        <div className="flex items-center justify-between gap-1.5 px-0.5 min-w-0 overflow-x-auto scrollbar-none">
           {baseTienda ? (
             <div className="flex items-center gap-1 shrink-0">
               <ActionTooltip label={`Incluir salida desde ${baseTienda.nombre}`}>
-                <button
+                <Button
                   type="button"
+                  size="xs"
+                  variant="outline"
                   onClick={() => onMutateRuta((r) => ({ ...r, baseInicio: !r.baseInicio }))}
                   className={cn(
-                    'inline-flex items-center gap-1 h-7 px-2 rounded-lg border text-[11px] font-medium transition-all cursor-pointer shrink-0',
+                    'h-7 pointer-coarse:min-h-8 px-2 text-[11px] shrink-0',
                     ruta.baseInicio
-                      ? 'border-primary/40 bg-primary/10 text-primary'
+                      ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
                       : 'border-border bg-card/60 text-muted-foreground line-through opacity-70'
                   )}
                 >
                   <Warehouse weight="duotone" className="h-3.5 w-3.5 shrink-0" />
                   <span>Salida</span>
-                </button>
+                </Button>
               </ActionTooltip>
 
               <ActionTooltip label={`Incluir regreso a ${baseTienda.nombre}`}>
-                <button
+                <Button
                   type="button"
+                  size="xs"
+                  variant="outline"
                   onClick={() => onMutateRuta((r) => ({ ...r, baseFin: !r.baseFin }))}
                   className={cn(
-                    'inline-flex items-center gap-1 h-7 px-2 rounded-lg border text-[11px] font-medium transition-all cursor-pointer shrink-0',
+                    'h-7 pointer-coarse:min-h-8 px-2 text-[11px] shrink-0',
                     ruta.baseFin
-                      ? 'border-primary/40 bg-primary/10 text-primary'
+                      ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
                       : 'border-border bg-card/60 text-muted-foreground line-through opacity-70'
                   )}
                 >
                   <FlagCheckered weight="duotone" className="h-3.5 w-3.5 shrink-0" />
                   <span>Regreso</span>
-                </button>
+                </Button>
               </ActionTooltip>
             </div>
           ) : (

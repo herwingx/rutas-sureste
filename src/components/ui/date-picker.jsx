@@ -69,13 +69,24 @@ export function DatePicker({ value, onChange, className }) {
           size="sm"
           data-empty={!selectedDate}
           className={cn(
-            'w-35.5 justify-start text-left font-medium tabular-nums data-[empty=true]:text-muted-foreground',
+            'w-auto shrink-0 px-2.5 sm:px-3 justify-start text-left font-medium tabular-nums data-[empty=true]:text-muted-foreground',
             className
           )}
         >
           <CalendarDots weight="duotone" className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           <span className="truncate capitalize">
-            {selectedDate ? format(selectedDate, 'dd MMM yyyy', { locale: es }) : 'Elegir fecha'}
+            {selectedDate ? (
+              <>
+                <span className="min-[410px]:hidden">
+                  {format(selectedDate, 'dd MMM', { locale: es })}
+                </span>
+                <span className="hidden min-[410px]:inline">
+                  {format(selectedDate, 'dd MMM yyyy', { locale: es })}
+                </span>
+              </>
+            ) : (
+              'Fecha'
+            )}
           </span>
         </Button>
       </PopoverTrigger>

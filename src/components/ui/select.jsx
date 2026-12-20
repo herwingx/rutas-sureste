@@ -11,7 +11,7 @@ const SelectTrigger = React.forwardRef(({ className, children, size = 'default',
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-xs pointer-coarse:text-[13px] font-medium text-foreground shadow-2xs ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 cursor-pointer',
+      'flex w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-xs pointer-coarse:text-sm font-medium text-foreground shadow-2xs ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/60 focus:border-primary disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 cursor-pointer transition-colors',
       size === 'sm' ? 'h-8 px-2.5 pointer-coarse:h-10' : 'h-9 pointer-coarse:h-11',
       className
     )}
@@ -53,7 +53,7 @@ const SelectContent = React.forwardRef(
       <SelectPrimitive.Content
         ref={ref}
         className={cn(
-          'relative z-50 max-h-72 min-w-32 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl',
+          'relative z-50 max-h-[min(22rem,60dvh)] min-w-32 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl',
           position === 'popper' &&
             'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
           className
@@ -91,7 +91,7 @@ const SelectItem = React.forwardRef(({ className, children, ...props }, ref) => 
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 pl-7 pr-2.5 text-xs outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pointer-coarse:py-2.5 pl-8 pr-2.5 text-xs pointer-coarse:text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className
     )}
     {...props}
