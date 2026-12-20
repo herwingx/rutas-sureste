@@ -486,178 +486,189 @@ export function MapCanvas({
 
   return (
     <div className="relative h-full w-full bg-muted/40 overflow-hidden select-none">
-      {/* ================= RESUMEN DE RUTA + BUSCADOR DE LUGARES GOOGLE MAPS ================= */}
-      {tab === 'ruta' && (
-        <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-col items-start gap-2 max-w-[68%] sm:max-w-85">
-          {ruta.paradas.length > 0 && (
-            <Card className="pointer-events-auto flex flex-wrap items-center gap-2 border-border/80 bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-md">
-              <TypographySmall className="font-semibold tabular-nums">
-                {totales.km} km
-              </TypographySmall>
-              <Separator orientation="vertical" className="h-3.5" />
-              <TypographyMuted className="tabular-nums text-xs">
-                {totales.seg ? duracion(totales.seg) : '0 min'}
-              </TypographyMuted>
-              <Separator orientation="vertical" className="h-3.5" />
-              <TypographyMuted className="tabular-nums text-xs">
-                {pesos(totales.costo)}
-              </TypographyMuted>
-              <Separator orientation="vertical" className="h-3.5" />
-              <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                {ruta.paradas.length} {ruta.paradas.length === 1 ? 'parada' : 'paradas'}
-              </span>
-            </Card>
-          )}
-
-          {/* Buscador rápido de hoteles, gasolineras y negocios */}
-          <div className="pointer-events-auto relative w-full">
-            {!poiSearchOpen ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => setPoiSearchOpen(true)}
-                className="bg-card/95 backdrop-blur-md border-border/80 shadow-md h-8 px-2.5 gap-1.5 text-xs font-medium"
-              >
-                <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary" />
-                <span>Buscar hotel / negocio</span>
-              </Button>
-            ) : (
-              <Card className="w-64 sm:w-72 border-primary/40 bg-card/95 p-1.5 shadow-xl backdrop-blur-md">
-                <div className="flex items-center gap-1.5 px-1">
-                  {poiSearching ? (
-                    <SpinnerGap className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
-                  ) : (
-                    <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary shrink-0" />
-                  )}
-                  <input
-                    type="text"
-                    value={poiQuery}
-                    onChange={(e) => setPoiQuery(e.target.value)}
-                    placeholder="Hotel, gasolinera, restaurante…"
-                    autoFocus
-                    className="h-7 w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPoiSearchOpen(false);
-                      setPoiQuery('');
-                      setPoiSuggestions([]);
-                    }}
-                    className="flex h-6 w-6 items-center justify-center rounded hover:bg-accent text-muted-foreground cursor-pointer"
-                    aria-label="Cerrar buscador de lugares"
-                  >
-                    <X weight="bold" className="h-3 w-3" />
-                  </button>
-                </div>
-
-                {poiSuggestions.length > 0 && (
-                  <div className="mt-1.5 divide-y divide-border/60 border-t border-border/60 max-h-52 overflow-y-auto">
-                    {poiSuggestions.map((item) => (
-                      <button
-                        key={item.placeId}
-                        type="button"
-                        onClick={() => handleSelectPrediction(item)}
-                        className="flex w-full items-start gap-2 px-2 py-2 text-left hover:bg-accent/70 transition-colors cursor-pointer"
-                      >
-                        <Storefront weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-semibold text-foreground">
-                            {item.name}
-                          </div>
-                          {item.address && (
-                            <div className="truncate text-[10px] text-muted-foreground">
-                              {item.address}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {!poiSearching && poiQuery.trim().length >= 3 && poiSuggestions.length === 0 && (
-                  <div className="mt-1.5 border-t border-border/60 px-2 py-2 text-[11px] text-muted-foreground">
-                    Sin resultados. Prueba agregando ciudad (ej. &quot;Hotel Palenque Chiapas&quot;).
-                  </div>
-                )}
-              </Card>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ================= CONTROLES DE VISTA (ARRIBA DERECHA) ================= */}
-      <Card className="pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-1 border-border/80 bg-card/95 p-1 shadow-md backdrop-blur-md">
-        <ActionTooltip label="Mapa de carreteras">
-          <Button
-            variant={mapType === 'roadmap' ? 'default' : 'ghost'}
-            size="xs"
-            onClick={() => setMapType('roadmap')}
-          >
-            <MapTrifold weight={mapType === 'roadmap' ? 'duotone' : 'regular'} />
-            Mapa
-          </Button>
-        </ActionTooltip>
-        <ActionTooltip label="Vista satelital con calles">
-          <Button
-            variant={mapType === 'hybrid' ? 'default' : 'ghost'}
-            size="xs"
-            onClick={() => setMapType('hybrid')}
-          >
-            <GlobeHemisphereWest weight={mapType === 'hybrid' ? 'duotone' : 'regular'} />
-            Satélite
-          </Button>
-        </ActionTooltip>
-        <ActionTooltip label={isDarkMap ? 'Cambiar mapa a modo claro' : 'Cambiar mapa a modo oscuro (noche)'}>
-          <Button
-            variant={isDarkMap ? 'secondary' : 'ghost'}
-            size="icon-xs"
-            onClick={() => setIsDarkMap((v) => !v)}
-            aria-label="Tema del mapa"
-          >
-            {isDarkMap ? (
-              <Moon weight="duotone" className="h-3.5 w-3.5 text-blue-400" />
-            ) : (
-              <Sun weight="duotone" className="h-3.5 w-3.5 text-amber-500" />
-            )}
-          </Button>
-        </ActionTooltip>
-        {!authError && (
-          <>
-            <ActionTooltip label="Mostrar u ocultar todos los nombres de tiendas">
-              <Button
-                variant={showLabels ? 'secondary' : 'ghost'}
-                size="xs"
-                onClick={() => setShowLabels((v) => !v)}
-              >
-                <TagSimple weight={showLabels ? 'duotone' : 'regular'} />
-                Nombres
-              </Button>
-            </ActionTooltip>
-            <ActionTooltip label="Encuadrar mapa">
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => setFitTrigger((c) => c + 1)}
-              >
-                <CornersOut weight="bold" />
-              </Button>
-            </ActionTooltip>
-          </>
-        )}
-        {googleMapsRouteUrl && (
-          <ActionTooltip label="Abrir recorrido en Google Maps">
-            <Button asChild variant="ghost" size="xs">
-              <a href={googleMapsRouteUrl} target="_blank" rel="noopener noreferrer">
-                <ArrowSquareOut weight="bold" />
-                Maps
-              </a>
+      {/* ================= HUD SUPERIOR UNIFICADO (0 SOLAPAMIENTO EN MÓVIL Y ESCRITORIO) ================= */}
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 sm:inset-x-3 sm:top-3 z-20 flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+        {/* CONTROLES DE VISTA Y TEMA (En móvil arriba full-width deslizable; en desktop arriba derecha) */}
+        <Card className="pointer-events-auto lg:order-2 flex items-center gap-1 border-border/80 bg-card/95 p-1 shadow-md backdrop-blur-md max-w-full overflow-x-auto scrollbar-none self-start lg:self-auto shrink-0">
+          <ActionTooltip label="Mapa de carreteras">
+            <Button
+              variant={mapType === 'roadmap' ? 'default' : 'ghost'}
+              size="xs"
+              className="h-7 pointer-coarse:min-h-8 shrink-0"
+              onClick={() => setMapType('roadmap')}
+            >
+              <MapTrifold weight={mapType === 'roadmap' ? 'duotone' : 'regular'} />
+              <span>Mapa</span>
             </Button>
           </ActionTooltip>
+          <ActionTooltip label="Vista satelital con calles">
+            <Button
+              variant={mapType === 'hybrid' ? 'default' : 'ghost'}
+              size="xs"
+              className="h-7 pointer-coarse:min-h-8 shrink-0"
+              onClick={() => setMapType('hybrid')}
+            >
+              <GlobeHemisphereWest weight={mapType === 'hybrid' ? 'duotone' : 'regular'} />
+              <span>Satélite</span>
+            </Button>
+          </ActionTooltip>
+          <ActionTooltip label={isDarkMap ? 'Cambiar mapa a modo claro' : 'Cambiar mapa a modo oscuro (noche)'}>
+            <Button
+              variant={isDarkMap ? 'secondary' : 'ghost'}
+              size="icon-xs"
+              className="h-7 w-7 pointer-coarse:h-8 pointer-coarse:w-8 shrink-0"
+              onClick={() => setIsDarkMap((v) => !v)}
+              aria-label="Tema del mapa"
+            >
+              {isDarkMap ? (
+                <Moon weight="duotone" className="h-3.5 w-3.5 text-blue-400" />
+              ) : (
+                <Sun weight="duotone" className="h-3.5 w-3.5 text-amber-500" />
+              )}
+            </Button>
+          </ActionTooltip>
+          {!authError && (
+            <>
+              <ActionTooltip label="Mostrar u ocultar todos los nombres de tiendas">
+                <Button
+                  variant={showLabels ? 'secondary' : 'ghost'}
+                  size="xs"
+                  className="h-7 pointer-coarse:min-h-8 shrink-0"
+                  onClick={() => setShowLabels((v) => !v)}
+                >
+                  <TagSimple weight={showLabels ? 'duotone' : 'regular'} />
+                  <span className="hidden min-[380px]:inline">Nombres</span>
+                </Button>
+              </ActionTooltip>
+              <ActionTooltip label="Encuadrar mapa">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="h-7 w-7 pointer-coarse:h-8 pointer-coarse:w-8 shrink-0"
+                  onClick={() => setFitTrigger((c) => c + 1)}
+                  aria-label="Encuadrar mapa"
+                >
+                  <CornersOut weight="bold" />
+                </Button>
+              </ActionTooltip>
+            </>
+          )}
+          {googleMapsRouteUrl && (
+            <ActionTooltip label="Abrir recorrido en Google Maps">
+              <Button asChild variant="ghost" size="xs" className="h-7 pointer-coarse:min-h-8 shrink-0">
+                <a href={googleMapsRouteUrl} target="_blank" rel="noopener noreferrer">
+                  <ArrowSquareOut weight="bold" />
+                  <span className="hidden sm:inline">Maps</span>
+                </a>
+              </Button>
+            </ActionTooltip>
+          )}
+        </Card>
+
+        {/* RESUMEN DE RUTA + BUSCADOR DE LUGARES GOOGLE MAPS (En móvil debajo sin chocar; en desktop izquierda) */}
+        {tab === 'ruta' && (
+          <div className="pointer-events-none lg:order-1 flex flex-col items-start gap-2 w-full sm:max-w-96 min-w-0">
+            {ruta.paradas.length > 0 && (
+              <Card className="pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-border/80 bg-card/95 px-2.5 sm:px-3 py-1.5 shadow-md backdrop-blur-md max-w-full">
+                <TypographySmall className="font-semibold tabular-nums">
+                  {totales.km} km
+                </TypographySmall>
+                <Separator orientation="vertical" className="h-3.5" />
+                <TypographyMuted className="tabular-nums text-[11px] sm:text-xs">
+                  {totales.seg ? duracion(totales.seg) : '0 min'}
+                </TypographyMuted>
+                <Separator orientation="vertical" className="h-3.5" />
+                <TypographyMuted className="tabular-nums text-[11px] sm:text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                  {pesos(totales.costo)}
+                </TypographyMuted>
+                <Separator orientation="vertical" className="h-3.5 hidden min-[360px]:block" />
+                <span className="text-[11px] sm:text-xs font-medium text-muted-foreground tabular-nums hidden min-[360px]:inline">
+                  {ruta.paradas.length} {ruta.paradas.length === 1 ? 'parada' : 'paradas'}
+                </span>
+              </Card>
+            )}
+
+            {/* Buscador rápido de hoteles, gasolineras y negocios */}
+            <div className="pointer-events-auto relative w-full sm:w-auto">
+              {!poiSearchOpen ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setPoiSearchOpen(true)}
+                  className="bg-card/95 backdrop-blur-md border-border/80 shadow-md h-8 pointer-coarse:min-h-9 px-2.5 gap-1.5 text-xs font-medium"
+                >
+                  <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary" />
+                  <span>Buscar hotel / negocio</span>
+                </Button>
+              ) : (
+                <Card className="w-full sm:w-80 border-primary/40 bg-card/95 p-1.5 shadow-xl backdrop-blur-md">
+                  <div className="flex items-center gap-1.5 px-1">
+                    {poiSearching ? (
+                      <SpinnerGap className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
+                    ) : (
+                      <MagnifyingGlass weight="bold" className="h-3.5 w-3.5 text-primary shrink-0" />
+                    )}
+                    <input
+                      type="text"
+                      value={poiQuery}
+                      onChange={(e) => setPoiQuery(e.target.value)}
+                      placeholder="Hotel, gasolinera, restaurante…"
+                      autoFocus
+                      className="h-8 w-full bg-transparent text-xs pointer-coarse:text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => {
+                        setPoiSearchOpen(false);
+                        setPoiQuery('');
+                        setPoiSuggestions([]);
+                      }}
+                      className="h-7 w-7 shrink-0"
+                      aria-label="Cerrar buscador de lugares"
+                    >
+                      <X weight="bold" className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+
+                  {poiSuggestions.length > 0 && (
+                    <div className="mt-1.5 divide-y divide-border/60 border-t border-border/60 max-h-52 overflow-y-auto">
+                      {poiSuggestions.map((item) => (
+                        <button
+                          key={item.placeId}
+                          type="button"
+                          onClick={() => handleSelectPrediction(item)}
+                          className="flex w-full items-start gap-2 px-2 py-2.5 text-left hover:bg-accent/70 transition-colors cursor-pointer"
+                        >
+                          <Storefront weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-semibold text-foreground">
+                              {item.name}
+                            </div>
+                            {item.address && (
+                              <div className="truncate text-[10px] text-muted-foreground">
+                                {item.address}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {!poiSearching && poiQuery.trim().length >= 3 && poiSuggestions.length === 0 && (
+                    <div className="mt-1.5 border-t border-border/60 px-2 py-2 text-[11px] text-muted-foreground">
+                      Sin resultados. Prueba agregando ciudad (ej. &quot;Hotel Palenque Chiapas&quot;).
+                    </div>
+                  )}
+                </Card>
+              )}
+            </div>
+          </div>
         )}
-      </Card>
+      </div>
 
       {/* ================= BARRA FLOTANTE AL EDITAR COORDENADA ================= */}
       {tab === 'corregir' && sel && (
