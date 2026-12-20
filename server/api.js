@@ -518,12 +518,10 @@ const rutas = {
         const { data: rows, error } = await conTimeout(
           cfg.supabaseServer
             .from('rutas_historial')
-            .select(
-              'uuid, id, fecha, nombre, tipo, ingeniero, base_nombre, paradas, tramos, base_inicio, base_fin, total_km, litros, duracion_segundos, costo, created_at'
-            )
+            .select('*')
             .order('fecha', { ascending: false })
             .limit(150),
-          4500
+          6000
         );
         if (!error && Array.isArray(rows)) {
           const formatted = rows.map((r) => ({
