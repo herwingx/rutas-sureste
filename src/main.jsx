@@ -3,6 +3,12 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
 
+// Auto-recuperación si un navegador móvil/PWA tenía un index.html viejo tras un nuevo deploy
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  window.location.reload();
+});
+
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
