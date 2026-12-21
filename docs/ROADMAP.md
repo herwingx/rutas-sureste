@@ -32,7 +32,7 @@
 ### P0 — Flujo de Solicitudes de Complemento de Gasolina (Jueves)
 - [ ] **Roles granulares en Supabase**: Evolucionar `rol` en `rutas_sureste.ingenieros` a `campo` | `jefe_directo` | `gastos` | `admin`.
 - [ ] **Tabla `rutas_sureste.solicitudes_complemento`**: Solicitud del ingeniero el jueves (semana, monto solicitado, motivo, rutas adjuntas) → Bandeja de aprobación del **Jefe Directo** (aprobar/ajustar/rechazar) → Cola de dispersión para **Lic. de Gastos** (al marcar dispersada, suma automático a `G75` `Complemento ($)`).
-- [ ] **Clonar semana completa de Anticipo → Comprobación**: Botón de 1 clic para copiar todos los días planeados de la semana a Comprobación y solo editar desvíos o tiendas saltadas (hoy existe día por día).
+- [x] **Clonar semana completa de Anticipo → Comprobación**: Botón de 1 clic (`Clonar semana`) para copiar todos los días planeados de la semana a Comprobación sin gastar Google Maps APIs y solo editar desvíos o tiendas saltadas.
 
 ### P1 — Seguridad y Higiene Operativa
 - [ ] **Ejecutar hardening RLS en Supabase**: Aplicar `neto_apertura/supabase/harden_after_bot_service_role.sql` y restringir políticas `anon` para exigir `authenticated` o `service_role`.

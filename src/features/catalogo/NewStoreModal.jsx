@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/select';
 import { ESTADOS, INGENIEROS } from '@/lib/brand';
 import { coordsLocales, fmtCoords, api, cn } from '@/lib/utils';
+import { RegionZonaSelects } from '@/features/catalogo/RegionZonaSelects';
 
 export function NewStoreModal({ open, onOpenChange, onStoreCreated, toast }) {
   const [nombre, setNombre] = useState('');
@@ -43,6 +44,7 @@ export function NewStoreModal({ open, onOpenChange, onStoreCreated, toast }) {
   const [eco, setEco] = useState('');
   const [ceco, setCeco] = useState('');
   const [estado, setEstado] = useState('Chiapas');
+  const [region, setRegion] = useState('CHIAPAS');
   const [zona, setZona] = useState('');
   const [ingeniero, setIngeniero] = useState('HERWING EDUARDO VAZQUEZ MACIAS');
   const [coordText, setCoordText] = useState('');
@@ -105,7 +107,7 @@ export function NewStoreModal({ open, onOpenChange, onStoreCreated, toast }) {
         eco: eco.trim() || '0',
         ceco: ceco.trim() || '0',
         estado,
-        region: 'SURESTE',
+        region: (region || 'CHIAPAS').trim().toUpperCase(),
         empresa: 'SURESTE',
         zona: zona.trim().toUpperCase(),
         ingeniero: ingeniero.trim().toUpperCase(),
@@ -244,7 +246,7 @@ export function NewStoreModal({ open, onOpenChange, onStoreCreated, toast }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1.5">
               <Label className="text-xs">Estado</Label>
               <Select value={estado} onValueChange={setEstado}>
@@ -262,32 +264,31 @@ export function NewStoreModal({ open, onOpenChange, onStoreCreated, toast }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Zona / Corredor</Label>
-              <Input
-                size="sm"
-                value={zona}
-                onChange={(e) => setZona(e.target.value)}
-                placeholder="Ej. TUXTLA CENTRO"
-                className="uppercase text-xs"
-              />
+              <Label className="text-xs">Ingeniero Asignado (Opcional)</Label>
+              <Select value={ingeniero} onValueChange={setIngeniero}>
+                <SelectTrigger size="sm" className="bg-card text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INGENIEROS.map((ing) => (
+                    <SelectItem key={ing} value={ing}>
+                      {ing}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs">Ingeniero Asignado (Opcional)</Label>
-            <Select value={ingeniero} onValueChange={setIngeniero}>
-              <SelectTrigger size="sm" className="bg-card text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {INGENIEROS.map((ing) => (
-                  <SelectItem key={ing} value={ing}>
-                    {ing}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <RegionZonaSelects
+            region={region}
+            zona={zona}
+            onRegionChange={setRegion}
+            onZonaChange={setZona}
+            regionLabel="Región Operativa"
+            zonaLabel="Zona / Corredor"
+            onNotify={toast}
+          />
 
           <div className="space-y-1.5">
             <Label className="text-xs">Coordenadas o Enlace de Google Maps</Label>

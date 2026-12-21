@@ -390,7 +390,12 @@ export default function App() {
   const tramosFirmaRef = useRef(estadoInicialRuta.tramosFirma);
   const [calculando, setCalculando] = useState(false);
   const [visitasCampo, setVisitasCampo] = useState([]);
+  const [hoveredLegIdx, setHoveredLegIdx] = useState(null);
   const visitasCacheRef = useRef(new Map());
+
+  useEffect(() => {
+    setHoveredLegIdx(null);
+  }, [ruta.fecha, ruta.paradas.length, modoOperativo]);
 
   useEffect(() => {
     if (!userSession || !ruta.fecha || !ingenieroActivo) {
@@ -1273,6 +1278,90 @@ export default function App() {
     [historial, ingenieroActivo, porNombre, mutarRuta, toast]
   );
 
+  const clonarSemanaAnticipoAComprobacion = useCallback(
+    async (fechasSemana = []) => {
+      if (!userSession) {
+        toast('Tu sesión expiró. Inicia sesión de nuevo para clonar.', 'err');
+        return;
+      }
+      const pendientes = fechasSemana
+        .map((fecha) => {
+          const ant = buscarRutaEnHistorial(historial, {
+            fecha,
+            ingeniero: ingenieroActivo,
+            tipo: 'anticipo',
+          });
+          const comp = buscarRutaEnHistorial(historial, {
+            fecha,
+            ingeniero: ingenieroActivo,
+            tipo: 'comprobacion',
+          });
+          return ant && (ant.paradas || []).length > 0 && !comp ? ant : null;
+        })
+        .filter(Boolean);
+
+      if (!pendientes.length) {
+        return toast('Todos los días con Anticipo ya están en Comprobación');
+      }
+
+      try {
+        const creados = await Promise.all(
+          pendientes.map((ant) =>
+            api('POST', '/api/historial', {
+              id: null,
+              fecha: ant.fecha,
+              nombre: ant.nombre || '',
+              tipo: 'comprobacion',
+              ingeniero: ingenieroActivo,
+              baseNombre: ant.baseNombre || ajustes.base,
+              paradas: ant.paradas || [],
+              tramos: ant.tramos || [],
+              baseInicio: ant.baseInicio !== false,
+              baseFin: ant.baseFin !== false,
+              totalKm: Number(ant.totalKm || 0),
+              litros: Number(ant.litros || 0),
+              segundos: Number(ant.segundos || 0),
+              costo: Number(ant.costo || 0),
+            })
+          )
+        );
+
+        setHistorial((prev) => {
+          const idsNuevos = new Set(creados.map((c) => c.id));
+          const siguiente = [...creados, ...prev.filter((x) => !idsNuevos.has(x.id))].sort((a, b) =>
+            String(b.fecha || '').localeCompare(String(a.fecha || ''))
+          );
+          actualizarHistorialEnBootstrapCache(siguiente);
+          return siguiente;
+        });
+
+        const delDiaActual = creados.find((c) => c.fecha === ruta.fecha) || creados[0];
+        if (delDiaActual && (!ruta.id || ruta.paradas.length === 0)) {
+          cargarRutaDeHistorial(delDiaActual);
+        }
+
+        toast(
+          `${creados.length} día${creados.length === 1 ? '' : 's'} clonado${
+            creados.length === 1 ? '' : 's'
+          } de Anticipo → Comprobación`
+        );
+      } catch (e) {
+        toast('Error clonando semana: ' + e.message, 'err');
+      }
+    },
+    [
+      userSession,
+      historial,
+      ingenieroActivo,
+      ajustes.base,
+      ruta.fecha,
+      ruta.id,
+      ruta.paradas.length,
+      cargarRutaDeHistorial,
+      toast,
+    ]
+  );
+
   const abrirBitacoraConModo = useCallback((modo = 'ambas') => {
     setModoModalBitacora(modo);
     setBitacoraOpen(true);
@@ -1786,6 +1875,8 @@ export default function App() {
                     onSaveAndNext={guardarYPasarSiguienteDia}
                     onSelectDay={seleccionarDiaSemana}
                     onCopyAnticipo={copiarAnticipoAComprobacion}
+                    onCloneWeekAnticipo={clonarSemanaAnticipoAComprobacion}
+                    onHoverLeg={setHoveredLegIdx}
                     visitasCampo={visitasCampo}
                   />
                 </div>
@@ -1939,6 +2030,8 @@ export default function App() {
                 sel={sel}
                 dark={dark}
                 isAdmin={isAdmin}
+                ingenieroActivo={ingenieroActivo}
+                hoveredLegIdx={hoveredLegIdx}
                 onToggleStop={toggleParadaMapa}
                 onAddDetour={agregarDesvio}
                 onAddPoiStop={agregarParadaPoi}

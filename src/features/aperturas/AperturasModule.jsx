@@ -67,6 +67,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { ESTADOS } from '@/lib/brand';
 import { cn, api, fechaMX, hoy } from '@/lib/utils';
+import { RegionZonaSelects } from '@/features/catalogo/RegionZonaSelects';
 import {
   APERTURA_PHASES,
   APERTURA_STATIONS,
@@ -283,6 +284,7 @@ export function AperturasModule({
       ceco: nuevaForm.ceco.trim(),
       estado: nuevaForm.estado || 'Chiapas',
       region: (nuevaForm.region || 'CHIAPAS').trim().toUpperCase(),
+      zona: (nuevaForm.zona || '').trim().toUpperCase(),
       fecha: nuevaForm.fecha || hoy(),
     };
 
@@ -296,6 +298,7 @@ export function AperturasModule({
       ceco: '',
       estado: 'Chiapas',
       region: perfilActivo?.region || 'CHIAPAS',
+      zona: '',
       fecha: hoy(),
     });
     setActiveSection('phase:rack');
@@ -427,7 +430,7 @@ export function AperturasModule({
         p_nombre: f.tienda.trim().toUpperCase(),
         p_estado: f.estado || 'Chiapas',
         p_region: (f.region || 'CHIAPAS').toUpperCase(),
-        p_zona: '',
+        p_zona: (f.zona || '').trim().toUpperCase(),
         p_ingeniero: f.ing || ingenieroActivo || '',
         p_coords: f.coords || '',
       });
@@ -1137,17 +1140,17 @@ export function AperturasModule({
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Región</Label>
-                      <Input
-                        size="sm"
-                        value={state.f.region || ''}
-                        onChange={(e) => updateField('region', e.target.value)}
-                        placeholder="CHIAPAS"
-                        className="uppercase"
-                      />
-                    </div>
                   </div>
+
+                  <RegionZonaSelects
+                    region={state.f.region || ''}
+                    zona={state.f.zona || ''}
+                    onRegionChange={(val) => updateField('region', val)}
+                    onZonaChange={(val) => updateField('zona', val)}
+                    regionLabel="Región Operativa"
+                    zonaLabel="Zona / Corredor"
+                    onNotify={toast}
+                  />
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-2 space-y-1">
@@ -1370,27 +1373,24 @@ export function AperturasModule({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <Label className="text-xs">Región</Label>
-                <Input
-                  size="sm"
-                  value={nuevaForm.region}
-                  onChange={(e) => setNuevaForm((f) => ({ ...f, region: e.target.value }))}
-                  placeholder="CHIAPAS"
-                  className="uppercase"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Fecha estimada</Label>
-                <Input
-                  size="sm"
-                  type="date"
-                  value={nuevaForm.fecha}
-                  onChange={(e) => setNuevaForm((f) => ({ ...f, fecha: e.target.value }))}
-                  className="font-mono"
-                />
-              </div>
+            <RegionZonaSelects
+              region={nuevaForm.region || ''}
+              zona={nuevaForm.zona || ''}
+              onRegionChange={(val) => setNuevaForm((f) => ({ ...f, region: val }))}
+              onZonaChange={(val) => setNuevaForm((f) => ({ ...f, zona: val }))}
+              regionLabel="Región"
+              zonaLabel="Zona / Corredor"
+              onNotify={toast}
+            />
+            <div className="space-y-1">
+              <Label className="text-xs">Fecha estimada</Label>
+              <Input
+                size="sm"
+                type="date"
+                value={nuevaForm.fecha}
+                onChange={(e) => setNuevaForm((f) => ({ ...f, fecha: e.target.value }))}
+                className="font-mono"
+              />
             </div>
             <DialogFooter className="pt-2">
               <Button type="button" variant="ghost" onClick={() => setNewModalOpen(false)}>

@@ -107,6 +107,8 @@ export function RouteBuilderTab({
   onSaveAndNext,
   onSelectDay,
   onCopyAnticipo,
+  onCloneWeekAnticipo,
+  onHoverLeg,
   visitasCampo = [],
 }) {
   const [query, setQuery] = useState('');
@@ -656,26 +658,55 @@ export function RouteBuilderTab({
           </div>
         </Card>
 
-        {/* Banner de importación rápida de Anticipo -> Comprobación */}
-        {anticipoDisponibleParaImportar && (
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <Lightning weight="fill" className="h-4 w-4 shrink-0 text-amber-500" />
-              <span className="truncate font-medium">
-                Anticipo disponible ({anticipoDisponibleParaImportar.paradas.length} tiendas · {anticipoDisponibleParaImportar.totalKm} km)
-              </span>
+        {/* Banner de importación rápida de Anticipo -> Comprobación (día o semana completa) */}
+        {(() => {
+          const diasClonables =
+            modoOperativo === 'comprobacion'
+              ? cicloInfo.dias
+                  .map((d) => d.fecha)
+                  .filter(
+                    (f) =>
+                      mapaAnticipos[f]?.paradas?.length > 0 && !mapaDiasHistorial[f]
+                  )
+              : [];
+          if (!anticipoDisponibleParaImportar && diasClonables.length === 0) return null;
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <Lightning weight="fill" className="h-4 w-4 shrink-0 text-amber-500" />
+                <span className="truncate font-medium">
+                  {anticipoDisponibleParaImportar
+                    ? `Anticipo (${anticipoDisponibleParaImportar.paradas.length} tiendas · ${anticipoDisponibleParaImportar.totalKm} km)`
+                    : `${diasClonables.length} día${diasClonables.length === 1 ? '' : 's'} de Anticipo por pasar a Comprobación`}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {anticipoDisponibleParaImportar && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="border-amber-500/40 bg-card hover:bg-amber-500/20 text-[11px] h-6 px-2"
+                    onClick={() => onCopyAnticipo?.(ruta.fecha)}
+                  >
+                    Cargar día
+                  </Button>
+                )}
+                {diasClonables.length >= 2 && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="default"
+                    className="bg-amber-600 hover:bg-amber-700 text-white text-[11px] h-6 px-2"
+                    onClick={() => onCloneWeekAnticipo?.(diasClonables)}
+                  >
+                    Clonar semana ({diasClonables.length}d)
+                  </Button>
+                )}
+              </div>
             </div>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              className="border-amber-500/40 bg-card hover:bg-amber-500/20 text-[11px] h-6 px-2 shrink-0"
-              onClick={() => onCopyAnticipo?.(ruta.fecha)}
-            >
-              Cargar
-            </Button>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Buscador Predictivo */}
         <div className="relative min-w-0">
@@ -1061,6 +1092,8 @@ export function RouteBuilderTab({
               <Card
                 key={`${p.nombre}-${k}`}
                 draggable
+                onMouseEnter={() => onHoverLeg?.(idxTramo >= 0 ? idxTramo : null)}
+                onMouseLeave={() => onHoverLeg?.(null)}
                 onDragStart={(e) => {
                   setDragIdx(k);
                   e.dataTransfer.effectAllowed = 'move';

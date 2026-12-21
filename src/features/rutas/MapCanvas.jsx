@@ -66,7 +66,7 @@ function decodePolylineCached(encoded) {
   return path;
 }
 
-function RoutePolylines({ puntos, tramos, tab, sel, dark }) {
+function RoutePolylines({ puntos, tramos, tab, sel, dark, hoveredLegIdx = null }) {
   const map = useMap();
   const linesRef = useRef([]);
 
@@ -76,7 +76,11 @@ function RoutePolylines({ puntos, tramos, tab, sel, dark }) {
     if (!map || !window.google?.maps) return;
 
     if (tab === 'ruta' && puntos.length >= 2) {
-      const strokeColor = dark ? '#38bdf8' : '#1d4ed8';
+      const idaColor = dark ? '#38bdf8' : '#1d4ed8';
+      const regresoColor = dark ? '#34d399' : '#059669';
+      const highlightColor = '#f59e0b';
+      const hayHover = hoveredLegIdx !== null && hoveredLegIdx >= 0;
+
       for (let i = 0; i < puntos.length - 1; i++) {
         const t = tramos[i];
         const path = t?.polyline
@@ -86,18 +90,42 @@ function RoutePolylines({ puntos, tramos, tab, sel, dark }) {
               { lat: puntos[i + 1].lat, lng: puntos[i + 1].lng },
             ];
         const recta = !t?.polyline;
+        const esRegreso =
+          i === puntos.length - 2 && puntos[i + 1]?.tipo === 'base' && puntos.length > 2;
+        const esHover = hayHover && i === hoveredLegIdx;
+        const strokeColor = esHover ? highlightColor : esRegreso ? regresoColor : idaColor;
+        const baseOpacity = hayHover ? (esHover ? 1 : 0.35) : 0.92;
+
+        const arrowIcon = window.google.maps.SymbolPath?.FORWARD_CLOSED_ARROW
+          ? [
+              {
+                icon: {
+                  path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+                  scale: esHover ? 3.2 : 2.4,
+                  strokeColor: '#ffffff',
+                  strokeWeight: 1,
+                  fillColor: strokeColor,
+                  fillOpacity: baseOpacity,
+                },
+                offset: '50%',
+                repeat: '160px',
+              },
+            ]
+          : [];
+
         const poly = new window.google.maps.Polyline({
           map,
           path,
           strokeColor,
-          strokeOpacity: recta ? 0 : 0.95,
-          strokeWeight: 4,
+          strokeOpacity: recta ? 0 : baseOpacity,
+          strokeWeight: esHover ? 6 : esRegreso ? 3.5 : 4,
+          zIndex: esHover ? 50 : esRegreso ? 10 : 20,
           icons: recta
             ? [
                 {
                   icon: {
                     path: 'M 0,-1 0,1',
-                    strokeOpacity: 0.95,
+                    strokeOpacity: baseOpacity,
                     strokeColor,
                     scale: 3,
                   },
@@ -105,7 +133,7 @@ function RoutePolylines({ puntos, tramos, tab, sel, dark }) {
                   repeat: '14px',
                 },
               ]
-            : [],
+            : arrowIcon,
         });
         linesRef.current.push(poly);
       }
@@ -136,7 +164,7 @@ function RoutePolylines({ puntos, tramos, tab, sel, dark }) {
       linesRef.current.forEach((l) => l.setMap(null));
       linesRef.current = [];
     };
-  }, [map, puntos, tramos, tab, sel, dark]);
+  }, [map, puntos, tramos, tab, sel, dark, hoveredLegIdx]);
 
   return null;
 }
@@ -243,6 +271,8 @@ export const MapCanvas = memo(function MapCanvas({
   sel,
   dark,
   isAdmin = false,
+  ingenieroActivo = '',
+  hoveredLegIdx = null,
   onToggleStop,
   onAddDetour,
   onAddPoiStop,
@@ -255,9 +285,23 @@ export const MapCanvas = memo(function MapCanvas({
   const [bannerOpen, setBannerOpen] = useState(true);
   const [mapType, setMapType] = useState('roadmap');
   const [showLabels, setShowLabels] = useState(false);
+  const [soloMisTiendas, setSoloMisTiendas] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ruteo.mapaSoloMisTiendas');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
   const [fitTrigger, setFitTrigger] = useState(0);
   const [selectedPoi, setSelectedPoi] = useState(null);
   const poiReqRef = useRef(0);
+
+  const misTiendasCount = useMemo(() => {
+    if (!ingenieroActivo) return 0;
+    return tiendas.filter((t) => t.ingeniero === ingenieroActivo).length;
+  }, [tiendas, ingenieroActivo]);
+  const filtroMisTiendasActivo = tab === 'ruta' && soloMisTiendas && misTiendasCount > 0;
 
   // Buscador rápido de negocios/hoteles/gasolineras en Google Maps (Places API New)
   const [poiSearchOpen, setPoiSearchOpen] = useState(false);
@@ -541,6 +585,35 @@ export const MapCanvas = memo(function MapCanvas({
           </ActionTooltip>
           {!authError && (
             <>
+              {tab === 'ruta' && misTiendasCount > 0 && (
+                <ActionTooltip
+                  label={
+                    soloMisTiendas
+                      ? `Mostrando tus ${misTiendasCount} tiendas (clic para ver las ${tiendas.length})`
+                      : `Mostrando todas las ${tiendas.length} tiendas (clic para filtrar solo tus ${misTiendasCount})`
+                  }
+                >
+                  <Button
+                    variant={soloMisTiendas ? 'secondary' : 'ghost'}
+                    size="xs"
+                    className="h-7 pointer-coarse:min-h-8 shrink-0"
+                    onClick={() =>
+                      setSoloMisTiendas((v) => {
+                        const next = !v;
+                        try {
+                          localStorage.setItem('ruteo.mapaSoloMisTiendas', next ? '1' : '0');
+                        } catch {}
+                        return next;
+                      })
+                    }
+                  >
+                    <Storefront weight={soloMisTiendas ? 'duotone' : 'regular'} />
+                    <span className="hidden min-[380px]:inline">
+                      {soloMisTiendas ? `Mías (${misTiendasCount})` : 'Todas'}
+                    </span>
+                  </Button>
+                </ActionTooltip>
+              )}
               <ActionTooltip label="Mostrar u ocultar todos los nombres de tiendas">
                 <Button
                   variant={showLabels ? 'secondary' : 'ghost'}
@@ -991,7 +1064,14 @@ export const MapCanvas = memo(function MapCanvas({
                 fitTrigger={fitTrigger}
                 hasCustomCamera={hasUserMovedCameraRef.current}
               />
-              <RoutePolylines puntos={puntos} tramos={tramos} tab={tab} sel={sel} dark={isDarkMap} />
+              <RoutePolylines
+                puntos={puntos}
+                tramos={tramos}
+                tab={tab}
+                sel={sel}
+                dark={isDarkMap}
+                hoveredLegIdx={hoveredLegIdx}
+              />
 
               {/* Marcadores de tiendas */}
               {tiendas.map((t) => {
@@ -1016,6 +1096,16 @@ export const MapCanvas = memo(function MapCanvas({
                 }
 
                 const esHubLogistico = esCedis || esCrossDock || esResguardo || esBase;
+
+                // Si el filtro "Mis tiendas" está activo en modo ruta, mostrar solo tiendas del ingeniero, paradas activas y hubs logísticos
+                if (
+                  filtroMisTiendasActivo &&
+                  !nums &&
+                  !esHubLogistico &&
+                  t.ingeniero !== ingenieroActivo
+                ) {
+                  return null;
+                }
 
                 const pos =
                   esSel && sel.lat != null

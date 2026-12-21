@@ -104,6 +104,8 @@ flowchart LR
 | `DELETE` | `/api/bitacoras` | Elimina una bitácora semanal archivada. |
 | `GET` | `/api/visitas-campo` | Lista los check-ins reportados por el Bot Telegram/Slack filtrados por `?fecha=&ingeniero=`. |
 | `POST` | `/api/visitas-campo` | Registra una visita de campo (llegada/mantenimiento/apertura con GPS y enlace de Slack). |
+| `GET` | `/api/regiones-zonas` | Devuelve el catálogo oficial de regiones y sus zonas desde `rutas_sureste.regiones`/`zonas`. |
+| `POST` | `/api/regiones-zonas` | Da de alta una nueva región y/o zona en `rutas_sureste.regiones`/`zonas` desde Aperturas o Tiendas. |
 
 ---
 

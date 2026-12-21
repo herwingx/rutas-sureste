@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/select';
 import { ESTADOS, INGENIEROS } from '@/lib/brand';
 import { coordsLocales, fmtCoords, api, cn } from '@/lib/utils';
+import { RegionZonaSelects } from '@/features/catalogo/RegionZonaSelects';
 
 export function EditStoreModal({
   open,
@@ -298,30 +299,6 @@ export function EditStoreModal({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Región Operativa</Label>
-              <Input
-                size="sm"
-                value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                placeholder="Ej. COATZA OLMECA"
-                className="uppercase text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Zona / Corredor</Label>
-              <Input
-                size="sm"
-                value={zona}
-                onChange={(e) => setZona(e.target.value)}
-                placeholder="Ej. TUXTLA CENTRO"
-                className="uppercase text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
               <Label className="text-xs">Ingeniero Asignado</Label>
               <Select value={ingeniero} onValueChange={setIngeniero}>
                 <SelectTrigger size="sm" className="bg-card text-xs">
@@ -337,6 +314,16 @@ export function EditStoreModal({
               </Select>
             </div>
           </div>
+
+          <RegionZonaSelects
+            region={region}
+            zona={zona}
+            onRegionChange={setRegion}
+            onZonaChange={setZona}
+            regionLabel="Región Operativa"
+            zonaLabel="Zona / Corredor"
+            onNotify={toast}
+          />
 
           <div className="space-y-1.5">
             <Label className="text-xs">Coordenadas GPS (Lat, Lng o Enlace)</Label>

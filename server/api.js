@@ -776,6 +776,103 @@ const rutas = {
     if (error) throw httpError(400, error.message);
     return data;
   },
+
+  /** Devuelve el catálogo oficial de regiones y sus zonas desde Supabase (con fallback desde tiendas) */
+  'GET /api/regiones-zonas': async () => {
+    const construirDesdeTiendas = (tiendasLista) => {
+      const map = new Map();
+      (tiendasLista || []).forEach((t) => {
+        const reg = String(t.region || '').trim().toUpperCase();
+        const zon = String(t.zona || '').trim().toUpperCase();
+        if (!reg) return;
+        if (!map.has(reg)) map.set(reg, new Set());
+        if (zon) map.get(reg).add(zon);
+      });
+      return Array.from(map.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([nombre, zSet], idx) => ({
+          id: idx + 1,
+          nombre,
+          zonas: Array.from(zSet).sort((a, b) => a.localeCompare(b)),
+        }));
+    };
+
+    if (cfg.supabaseServer) {
+      try {
+        const [{ data: regs, error: errR }, { data: zons, error: errZ }] = await conTimeout(
+          Promise.all([
+            cfg.supabaseServer.from('regiones').select('id,nombre').order('nombre', { ascending: true }),
+            cfg.supabaseServer.from('zonas').select('id,region_id,nombre').order('nombre', { ascending: true }),
+          ]),
+          5000
+        );
+        if (!errR && !errZ && Array.isArray(regs) && regs.length > 0) {
+          const zonasPorRegion = new Map();
+          (zons || []).forEach((z) => {
+            const list = zonasPorRegion.get(z.region_id) || [];
+            if (z.nombre && !list.includes(z.nombre)) list.push(z.nombre);
+            zonasPorRegion.set(z.region_id, list);
+          });
+          return {
+            regiones: regs.map((r) => ({
+              id: r.id,
+              nombre: String(r.nombre || '').trim().toUpperCase(),
+              zonas: (zonasPorRegion.get(r.id) || []).sort((a, b) => a.localeCompare(b)),
+            })),
+          };
+        }
+      } catch (err) {
+        console.warn('[Supabase Regiones/Zonas] Error consulta, usando fallback:', err.message);
+      }
+    }
+    return { regiones: construirDesdeTiendas(db.cargar() || []) };
+  },
+
+  /** Crea una nueva región y/o zona en rutas_sureste.regiones y rutas_sureste.zonas */
+  'POST /api/regiones-zonas': async (body) => {
+    const regionNombre = String(body.region || '').trim().toUpperCase();
+    const zonaNombre = String(body.zona || '').trim().toUpperCase();
+    if (!regionNombre) throw httpError(400, 'Escribe el nombre de la región');
+
+    if (cfg.supabaseServer) {
+      let regionId = null;
+      const { data: regExist } = await cfg.supabaseServer
+        .from('regiones')
+        .select('id,nombre')
+        .eq('nombre', regionNombre)
+        .maybeSingle();
+
+      if (regExist?.id) {
+        regionId = regExist.id;
+      } else {
+        const { data: regNueva, error: errReg } = await cfg.supabaseServer
+          .from('regiones')
+          .insert({ nombre: regionNombre })
+          .select('id,nombre')
+          .single();
+        if (errReg) throw httpError(400, errReg.message);
+        regionId = regNueva.id;
+      }
+
+      if (zonaNombre && regionId) {
+        const { data: zExist } = await cfg.supabaseServer
+          .from('zonas')
+          .select('id')
+          .eq('region_id', regionId)
+          .eq('nombre', zonaNombre)
+          .maybeSingle();
+        if (!zExist?.id) {
+          const { error: errZ } = await cfg.supabaseServer
+            .from('zonas')
+            .insert({ region_id: regionId, nombre: zonaNombre });
+          if (errZ) throw httpError(400, errZ.message);
+        }
+      }
+    }
+
+    const catalogo = await rutas['GET /api/regiones-zonas']();
+    return { ok: true, region: regionNombre, zona: zonaNombre, ...catalogo };
+  },
 };
 
 /**
