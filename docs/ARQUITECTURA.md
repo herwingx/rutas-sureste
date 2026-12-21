@@ -61,13 +61,15 @@ flowchart LR
 1. **Code-Splitting Automático (Vite 8 / Rolldown, `target: 'es2020'`)**:
    - `exceljs` (`~930 kB`) se importa dinámicamente (`await import('exceljs')`) únicamente al pulsar **Descargar Excel (.xlsx)**.
    - 9 módulos y modales secundarios (`AperturasModule`, `AdminTeamTab`, `ExecutiveDashboardTab`, `CoordinateAuditTab`, `HistoryAnalyticsTab`, `BitacoraGeneratorModal`, `EngineerProfileModal`, `NewStoreModal`, `AuthScreen`) cargan bajo demanda con `React.lazy` + `<Suspense fallback={<ModuleSkeleton />}>`.
-2. **Sesión `0 ms` + Caché SWR (`Stale-While-Revalidate`)**:
+2. **Sesión `0 ms` + Hidratación Síncrona de Ruta del Día + Caché SWR (`Stale-While-Revalidate`)**:
    - `App.jsx` hidrata la sesión desde `localStorage` (`sb-dldttdqpcpdtribtgzsa-auth-token`) de forma síncrona con timeout de seguridad de `2.5s`, evitando bloqueos si Supabase Auth tarda en refrescar el token.
-   - `ruteo.bootstrap.v1` pinta catálogo, ingenieros e historial en `< 50 ms` mientras `GET /api/bootstrap` refresca en segundo plano.
+   - `ruteo.bootstrap.v1` pinta catálogo, ingenieros, historial **y la ruta guardada del día (con sus `tramos` y `polyline`)** en el primer render (`0 ms`) —con prioridad a Comprobación y fallback a Anticipo si hoy solo existe Anticipo— mientras `GET /api/bootstrap` revalida en segundo plano.
+   - **Revalidación sin sobrescribir ediciones**: si `GET /api/bootstrap` trae una ruta del día más nueva (ej. guardada desde otro equipo/celular) y el usuario no ha editado manualmente (`!usuarioEditoRutaRef`), la aplica automáticamente sin esperar un F5; al guardar o borrar rutas se actualiza `ruteo.bootstrap.v1` de inmediato.
+   - **Cero recálculos `POST /api/ruta` redundantes**: `App.jsx` compara la firma de coordenadas (`firmaPuntosRuta`) contra `tramosFirmaRef`; si los tramos cargados desde historial/caché ya tienen `polyline` válidos para esas coordenadas, pinta el mapa y totales al instante sin hacer un segundo viaje a `/api/ruta`.
 3. **Concurrencia Multi-Usuario en Serverless**:
    - `GET /api/bootstrap` consolida `config`, `tiendas`, `ingenieros` e `historial` en 1 sola invocación Serverless.
    - Caché caliente en memoria (`30s` TTL, invalidado en escrituras) para `tiendas`, `ingenieros` e `historial`.
-   - `rutas_historial` limita a los 150 registros más recientes y compacta `tramos` eliminando polylines gigantes; todas las lecturas a Supabase tienen timeout de `4.5s` con fallback local resiliente.
+   - `GET /api/historial` (con filtros opcionales `?ingeniero=...&limit=...` servidos desde caché caliente) limita a los 150 registros más recientes y aplica compactación inteligente: **conserva `encodedPolyline` en la ventana activa (`<= 21 días` o fechas futuras de Anticipo)** para carga `0 ms` del mapa y omite polylines en rutas antiguas (`> 21 días`); todas las lecturas a Supabase tienen timeout de `4.5s`–`6s` con fallback local resiliente.
    - `sanitizarIngeniero()` filtra cualquier campo `*token*`/`*secret*`.
 4. **Caché HTTP y Seguridad en `vercel.json`**:
    - `/` y `/*.html`: `Cache-Control: no-cache, no-store, must-revalidate` (nunca sirve un HTML viejo tras un deploy).

@@ -122,14 +122,36 @@ function invalidarCacheCatalogo(tipo = 'all') {
   if (tipo === 'all' || tipo === 'historial') memDataCache.historial = { data: null, ts: 0 };
 }
 
-/** Limpia polylines pesados de tramos históricos para respuestas 10x más ligeras */
-function compactarTramosHistorial(tramos) {
+/** Determina si una fecha YYYY-MM-DD está en la ventana activa (últimos N días o futura, ej. Anticipo) */
+function esFechaReciente(fecha, diasVentana = 21) {
+  if (!fecha || typeof fecha !== 'string') return false;
+  const ts = Date.parse(`${fecha}T12:00:00Z`);
+  if (Number.isNaN(ts)) return false;
+  const limiteMs = Date.now() - diasVentana * 86_400_000;
+  return ts >= limiteMs;
+}
+
+/**
+ * Compacta tramos históricos:
+ * - Rutas recientes (<=21 días o futuras): conserva `polyline` (encodedPolyline compacto)
+ *   para dibujar el mapa en 0 ms sin disparar `POST /api/ruta` extra.
+ * - Rutas antiguas (>21 días): omite `polyline` para mantener payloads ligeros.
+ */
+function compactarTramosHistorial(tramos, incluirPolyline = false) {
   if (!Array.isArray(tramos)) return [];
-  return tramos.map((t) =>
-    t && typeof t === 'object'
-      ? { km: t.km || 0, metros: t.metros || 0, segundos: t.segundos || 0, fuente: t.fuente || 'cache' }
-      : t
-  );
+  return tramos.map((t) => {
+    if (!t || typeof t !== 'object') return t;
+    const base = {
+      km: t.km || 0,
+      metros: t.metros || 0,
+      segundos: t.segundos || 0,
+      fuente: t.fuente || 'cache',
+    };
+    if (incluirPolyline && t.polyline) {
+      base.polyline = t.polyline;
+    }
+    return base;
+  });
 }
 
 /** Envuelve consultas Supabase con timeout rápido para evitar cuelgues en Serverless */
@@ -508,10 +530,23 @@ const rutas = {
     return extraerCoordenadas(body.texto);
   },
 
-  /** Devuelve el historial de rutas guardadas (caché caliente 30s + tramos compactos + límite 150) */
-  'GET /api/historial': async () => {
+  /** Devuelve el historial de rutas guardadas (caché caliente 30s + polylines en ventana activa 21d + límite 150) */
+  'GET /api/historial': async (_body, url) => {
+    const filtroIng = url?.searchParams?.get('ingeniero')?.trim() || '';
+    const filtroLimit = Number(url?.searchParams?.get('limit') || 0);
+    const aplicarFiltros = (lista) => {
+      let out = Array.isArray(lista) ? lista : [];
+      if (filtroIng) {
+        out = out.filter((r) => !r.ingeniero || r.ingeniero === filtroIng);
+      }
+      if (filtroLimit > 0) {
+        out = out.slice(0, filtroLimit);
+      }
+      return out;
+    };
+
     if (memDataCache.historial.data && Date.now() - memDataCache.historial.ts < MEM_CACHE_TTL_MS) {
-      return memDataCache.historial.data;
+      return aplicarFiltros(memDataCache.historial.data);
     }
     if (cfg.supabaseServer) {
       try {
@@ -532,7 +567,7 @@ const rutas = {
             ingeniero: r.ingeniero || '',
             baseNombre: r.base_nombre || '',
             paradas: r.paradas || [],
-            tramos: compactarTramosHistorial(r.tramos),
+            tramos: compactarTramosHistorial(r.tramos, esFechaReciente(r.fecha, 21)),
             baseInicio: r.base_inicio ?? true,
             baseFin: r.base_fin ?? true,
             totalKm: Number(r.total_km || 0),
@@ -542,13 +577,13 @@ const rutas = {
             guardadoEn: r.created_at,
           }));
           memDataCache.historial = { data: formatted, ts: Date.now() };
-          return formatted;
+          return aplicarFiltros(formatted);
         }
       } catch (err) {
         console.warn('[Supabase Historial] Error/timeout en consulta central, usando local:', err.message);
       }
     }
-    return leerHistorial();
+    return aplicarFiltros(leerHistorial());
   },
 
   /** Devuelve la lista de bitácoras semanales guardadas (Supabase central como fuente primaria) */
@@ -696,7 +731,7 @@ export async function handleApiRequest(req, res) {
 
   try {
     const body = ['POST', 'PATCH', 'DELETE'].includes(req.method) ? await leerBody(req) : {};
-    const out = await rutas[clave](body);
+    const out = await rutas[clave](body, url);
     json(res, 200, out);
   } catch (e) {
     json(res, e.status || 400, { error: e.message || 'Error procesando solicitud' });

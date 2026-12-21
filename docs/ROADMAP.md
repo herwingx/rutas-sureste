@@ -8,8 +8,8 @@
 
 ### Rendimiento, Arranque Instantáneo y Resiliencia Serverless
 - [x] **Code-Splitting real (Vite 8 / Rolldown, `es2020`)**: `exceljs` (`930 kB`) cargado dinámicamente solo al exportar + 9 módulos/modales en `React.lazy` con `<Suspense>` (reducción >57% del bundle inicial).
-- [x] **Arranque en `0 ms` + Caché SWR**: Hidratación síncrona de sesión cacheada (timeout de seguridad `2.5s`) + snapshot `ruteo.bootstrap.v1` + endpoint unificado `GET /api/bootstrap`.
-- [x] **Concurrencia Multi-Usuario**: Caché caliente en memoria (`30s`) para `tiendas`, `ingenieros` e `historial`, compactación de `tramos` sin polylines pesados en historial, límite de 150 rutas recientes, timeout `4.5s` a Supabase con fallback local y sanitización automática `sanitizarIngeniero()`.
+- [x] **Arranque en `0 ms` + Caché SWR + Hidratación Síncrona de Ruta del Día**: Hidratación síncrona de sesión cacheada (timeout `2.5s`), snapshot `ruteo.bootstrap.v1` actualizado al guardar/borrar, hidratación instantánea de la ruta guardada de hoy (Comprobación con fallback a Anticipo) y revalidación en caliente al llegar `GET /api/bootstrap` sin pisar ediciones del usuario.
+- [x] **Concurrencia Multi-Usuario y Cero Doble Recálculo**: Caché caliente en memoria (`30s`) para `tiendas`, `ingenieros` e `historial` (con filtros opcionales `?ingeniero=&limit=`), preservación de `encodedPolyline` en ventana activa (`<= 21 días` y Anticipos) con verificación por firma de coordenadas (`firmaPuntosRuta`) para evitar `POST /api/ruta` redundantes al cambiar de día o abrir la app, límite de 150 rutas recientes, timeout `4.5s`–`6s` a Supabase con fallback local y sanitización `sanitizarIngeniero()`.
 - [x] **Caché HTTP y Seguridad (`vercel.json` + `main.jsx`)**: `no-cache, no-store` en HTML, exclusión de `/assets/*` en rewrites SPA, auto-reload ante `vite:preloadError` y headers HTTP de seguridad (`X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`).
 
 ### UX/UI Mobile-First Nativo iOS/Android 2026 + 100% shadcn/ui
@@ -41,8 +41,9 @@
 
 ---
 
-## 3. Visión ERP Administrativo (Mediano Plazo — Fase 3)
+## 3. Visión ERP Administrativo (Mediano Plazo — Fase 3: 100% Web sin Excel)
 
+- [ ] **Semana Operativa como entidad central (`semanas_operativas` + `rutas_dia`)**: Migrar del modelo de días sueltos orientados a Excel a una **Agenda Semanal Viva** con flujo de estados (`borrador` → `anticipo_enviado` → `en_comprobacion` → `cerrada` → `aprobada` → `dispersada`), vista comparativa lado a lado **Anticipo vs. Comprobación**, cierre y aprobación directa en web (dejando el Excel solo como respaldo histórico).
 - [ ] **Comprobación 100% Web + Cruce de Asistencias**: Validar cada tienda visitada contra huella biométrica; saltar automáticamente tramos sin huella y permitir justificación con foto de evidencia + motivo (sin luz/internet/biométrico dañado). Bloqueo de edición post-cierre salvo autorización de Admin.
 - [ ] **Inventario CEDIS y Dispersión de Equipos**: Almacén central en CEDIS → traspaso a resguardo individual del ingeniero → trazabilidad por número de serie en tienda instalada (ECO/CECO/fecha/ticket) y retornos dañados.
 

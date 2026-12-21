@@ -26,10 +26,10 @@
 | **Frontend** | React 19 + Vite 8 (Rolldown, `target: 'es2020'`) + Tailwind CSS v4 (`@tailwindcss/vite`) | Sin TypeScript; JSX moderno; CSS v4 nativo sin PostCSS. |
 | **UI / Iconos** | **100% shadcn/ui** (`src/components/ui/*` sobre `@radix-ui/*`) + `@phosphor-icons/react` | Mobile-First nativo iOS/Android 2026, `pointer-coarse` táctil, 0 scroll horizontal, 0 micro-fuentes `< 11px`. |
 | **Code-Splitting** | `React.lazy` + `<Suspense fallback={<ModuleSkeleton />}>` + `await import('exceljs')` | `exceljs` (`930 kB`) se carga solo al descargar Excel; 9 módulos/modales en lazy-load. |
-| **Arranque `0 ms`** | Sesión cacheada síncrona (`localStorage`) + caché SWR `ruteo.bootstrap.v1` + `GET /api/bootstrap` | 1 sola llamada de arranque en vez de 4; nunca bloquea si Supabase Free Tier tarda en despertar. |
+| **Arranque `0 ms`** | Sesión cacheada síncrona (`localStorage`) + hidratación 0 ms de ruta del día (con `tramos`/`polyline`) + caché SWR `ruteo.bootstrap.v1` + `GET /api/bootstrap` | 1 sola llamada de arranque; revalida en caliente sin pisar ediciones del usuario y omite `POST /api/ruta` cuando los polylines coinciden por firma (`firmaPuntosRuta`). |
 | **Mapas** | `@vis.gl/react-google-maps` + Google Routes API v2 + Places API (New) | HUD superior unificado sin solapamientos en móvil + fallback gratuito a OSM Nominatim (`/api/places-search`). |
 | **Excel Corporativo** | `exceljs` dinámico (`src/lib/bitacora-excel.js`) | Soporta modo **Normal** (`COMPROBACION` + `ANTICIPO`) y **Complemento Jueves** (`COMPROBACION COMPLEMENTO` + `ANTICIPO COMPLEMENTO`) con fórmulas vivas (`fullCalcOnLoad: true`). |
-| **Backend** | Node.js ESM nativo (`server/`) + Vercel Serverless (`api/index.js`) | Sin Express. Caché caliente en memoria (`30s`) + timeout `4.5s` + sanitización de tokens + tramos compactados en historial. |
+| **Backend** | Node.js ESM nativo (`server/`) + Vercel Serverless (`api/index.js`) | Sin Express. Caché caliente en memoria (`30s`) + timeout `4.5s`–`6s` + sanitización de tokens + polylines conservados en ventana activa (`<= 21d`) y compactados en historial antiguo. |
 | **Persistencia** | Supabase (`@supabase/supabase-js`) + respaldo JSON local (`data/`) | Caché de tramos compartida en `rutas_sureste.cache_distancias` (`620+` tramos). |
 
 ---

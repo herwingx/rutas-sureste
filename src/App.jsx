@@ -120,6 +120,64 @@ function leerBootstrapCache() {
   return null;
 }
 
+function actualizarHistorialEnBootstrapCache(nuevoHistorial) {
+  if (!Array.isArray(nuevoHistorial)) return;
+  try {
+    const prev = leerBootstrapCache() || {};
+    localStorage.setItem(
+      BOOTSTRAP_CACHE_KEY,
+      JSON.stringify({
+        ...prev,
+        ts: Date.now(),
+        historial: nuevoHistorial.slice(0, 120),
+      })
+    );
+  } catch {}
+}
+
+function buscarRutaEnHistorial(historial, { fecha, ingeniero, tipo = 'comprobacion' }) {
+  if (!Array.isArray(historial) || !fecha) return null;
+  return (
+    historial.find((h) => {
+      const coincideIng = !h.ingeniero || !ingeniero || h.ingeniero === ingeniero;
+      const tipoRuta = h.tipo || 'comprobacion';
+      return h.fecha === fecha && coincideIng && tipoRuta === tipo;
+    }) || null
+  );
+}
+
+function firmaPuntosRuta(puntos) {
+  if (!Array.isArray(puntos) || puntos.length < 2) return '';
+  return puntos
+    .map((p) => {
+      const lat = Number(p?.lat);
+      const lng = Number(p?.lng);
+      return Number.isFinite(lat) && Number.isFinite(lng)
+        ? `${lat.toFixed(5)},${lng.toFixed(5)}`
+        : 'nan';
+    })
+    .join('|');
+}
+
+function tramosValidosConPolyline(tramos, puntos) {
+  if (!Array.isArray(tramos) || !Array.isArray(puntos) || puntos.length < 2) return false;
+  if (tramos.length !== puntos.length - 1) return false;
+  return tramos.every((t) => t && (t.km === 0 || Boolean(t.polyline)));
+}
+
+function construirPuntosParaFirma(rutaObj, baseTienda, porNombre) {
+  const pts = [];
+  if (rutaObj.baseInicio && baseTienda) pts.push(baseTienda);
+  (rutaObj.paradas || []).forEach((p) => {
+    const info = porNombre?.get?.(p.nombre);
+    pts.push({ ...(info || {}), ...p });
+  });
+  if (rutaObj.baseFin && baseTienda && ((rutaObj.paradas || []).length > 0 || !rutaObj.baseInicio)) {
+    pts.push(baseTienda);
+  }
+  return pts;
+}
+
 function ModuleSkeleton() {
   return (
     <div className="w-full max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
@@ -223,36 +281,113 @@ export default function App() {
   }, []);
   const [bitacoraOpen, setBitacoraOpen] = useState(false);
   const [modoModalBitacora, setModoModalBitacora] = useState('ambas');
-  // Al entrar a la aplicación siempre inicia por defecto en Comprobación (semana actual)
-  const [modoOperativo, setModoOperativo] = useState('comprobacion');
-  const initialSyncDoneRef = useRef(false);
-  const [newStoreModalOpen, setNewStoreModalOpen] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [isOnboardingMode, setIsOnboardingMode] = useState(false);
-  const onboardingCheckedRef = useRef(false);
-
   const [ajustes, setAjustes] = useState(() => ({
     ...AJUSTES_DEF,
     ...JSON.parse(localStorage.getItem('ruteo.ajustes') || '{}'),
   }));
 
-  const [ruta, setRuta] = useState(() => {
+  // Hidratación síncrona (0 ms) de la ruta del día desde borrador sin guardar o bootCache
+  const estadoInicialRuta = useMemo(() => {
     const { fechaInicial, ciclo } = obtenerFechaInicialModo('comprobacion');
     try {
       const borrador = JSON.parse(localStorage.getItem('ruteo.borrador') || 'null');
-      const enSemanaActual =
-        borrador?.fecha &&
+      const esBorradorSinGuardar =
+        borrador &&
+        !borrador.id &&
+        Array.isArray(borrador.paradas) &&
+        borrador.paradas.length > 0 &&
+        borrador.fecha === fechaInicial &&
         ciclo.dias.some((d) => d.fecha === borrador.fecha) &&
         (borrador.tipo || 'comprobacion') === 'comprobacion';
-      if (enSemanaActual && borrador.fecha === fechaInicial) {
-        return { ...rutaVacia(fechaInicial, 'comprobacion'), ...borrador, tipo: 'comprobacion' };
+      if (esBorradorSinGuardar) {
+        return {
+          modo: 'comprobacion',
+          ruta: { ...rutaVacia(fechaInicial, 'comprobacion'), ...borrador, tipo: 'comprobacion' },
+          tramos: [],
+          tramosFirma: '',
+          desdeBorrador: true,
+        };
       }
     } catch {}
-    return rutaVacia(fechaInicial, 'comprobacion');
-  });
 
+    const ingInicial = localStorage.getItem('ruteo.ingeniero') || INGENIEROS[0];
+    const histCache = Array.isArray(bootCache?.historial) ? bootCache.historial : [];
+    const guardadaComp = buscarRutaEnHistorial(histCache, {
+      fecha: fechaInicial,
+      ingeniero: ingInicial,
+      tipo: 'comprobacion',
+    });
+    const guardadaAnt = !guardadaComp
+      ? buscarRutaEnHistorial(histCache, {
+          fecha: hoy(),
+          ingeniero: ingInicial,
+          tipo: 'anticipo',
+        })
+      : null;
+    const guardada = guardadaComp || guardadaAnt;
+
+    if (guardada) {
+      const tiendasCache = Array.isArray(bootCache?.tiendas)
+        ? bootCache.tiendas.map((t) => ({ ...t, ...parseCoords(t.coords) }))
+        : [];
+      const mapaCache = new Map(tiendasCache.map((t) => [t.nombre, t]));
+      const rutaHidratada = {
+        id: guardada.id,
+        fecha: guardada.fecha,
+        tipo: guardada.tipo || 'comprobacion',
+        nombre: guardada.nombre || '',
+        paradas: (guardada.paradas || []).map((p) => {
+          if (p.temporal) return p;
+          return mapaCache.get(p.nombre) || p;
+        }),
+        baseInicio: guardada.baseInicio !== false,
+        baseFin: guardada.baseFin !== false,
+      };
+      const baseNombre = guardada.baseNombre || ajustes.base;
+      const baseCache =
+        (baseNombre ? mapaCache.get(baseNombre) : null) ||
+        tiendasCache.find((t) => t.nombre.includes('RESGUARDO')) ||
+        tiendasCache[0] ||
+        null;
+      const ptsCache = construirPuntosParaFirma(rutaHidratada, baseCache, mapaCache);
+      const tramosCache = Array.isArray(guardada.tramos) ? guardada.tramos : [];
+      const firma = tramosValidosConPolyline(tramosCache, ptsCache)
+        ? firmaPuntosRuta(ptsCache)
+        : '';
+      return {
+        modo: rutaHidratada.tipo,
+        ruta: rutaHidratada,
+        tramos: tramosCache,
+        tramosFirma: firma,
+        desdeBorrador: false,
+      };
+    }
+
+    return {
+      modo: 'comprobacion',
+      ruta: rutaVacia(fechaInicial, 'comprobacion'),
+      tramos: [],
+      tramosFirma: '',
+      desdeBorrador: false,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [modoOperativo, setModoOperativo] = useState(estadoInicialRuta.modo);
+  const [bootstrapFreshSeq, setBootstrapFreshSeq] = useState(0);
+  const usuarioEditoRutaRef = useRef(estadoInicialRuta.desdeBorrador);
+  const lastSyncedIngRef = useRef(ingenieroActivo);
+  const [newStoreModalOpen, setNewStoreModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [isOnboardingMode, setIsOnboardingMode] = useState(false);
+  const onboardingCheckedRef = useRef(false);
+
+  const [ruta, setRuta] = useState(estadoInicialRuta.ruta);
   const [undoStack, setUndoStack] = useState([]);
-  const [tramos, setTramos] = useState([]);
+  const [tramos, setTramos] = useState(estadoInicialRuta.tramos);
+  const tramosRef = useRef(estadoInicialRuta.tramos);
+  tramosRef.current = tramos;
+  const tramosFirmaRef = useRef(estadoInicialRuta.tramosFirma);
   const [calculando, setCalculando] = useState(false);
 
   const [sel, setSel] = useState(null);
@@ -493,6 +628,7 @@ export default function App() {
         if (finalTiendas?.length) setTiendasRaw(finalTiendas);
         if (finalHist) setHistorial(finalHist);
         if (finalIng?.length) setIngenieros(finalIng);
+        setBootstrapFreshSeq((n) => n + 1);
 
         // Guardar snapshot SWR en localStorage para arranque instantáneo (<50ms) en la próxima visita
         try {
@@ -551,7 +687,14 @@ export default function App() {
   const calcSeq = useRef(0);
   useEffect(() => {
     if (puntosRuta.length < 2) {
+      tramosFirmaRef.current = '';
       setTramos([]);
+      setCalculando(false);
+      return;
+    }
+    const firmaActual = firmaPuntosRuta(puntosRuta);
+    // Si los tramos ya cargados (desde historial o caché) coinciden con estas coordenadas y traen polyline, evitar POST /api/ruta
+    if (tramosFirmaRef.current === firmaActual && tramosValidosConPolyline(tramosRef.current, puntosRuta)) {
       setCalculando(false);
       return;
     }
@@ -563,7 +706,9 @@ export default function App() {
       })
         .then((res) => {
           if (seq !== calcSeq.current) return;
-          setTramos(res.tramos || []);
+          const nuevosTramos = res.tramos || [];
+          tramosFirmaRef.current = firmaActual;
+          setTramos(nuevosTramos);
           if (res.motor) setMotor(res.motor);
         })
         .catch((e) => {
@@ -600,9 +745,14 @@ export default function App() {
     return filas;
   }, [puntosRuta, tramos, ajustes.incluirFecha, ajustes.incluirTotal, ruta.fecha, totales.km]);
 
-  const mutarRuta = useCallback((updater) => {
+  const mutarRuta = useCallback((updater, opts = {}) => {
+    if (!opts.esSistema) {
+      usuarioEditoRutaRef.current = true;
+    }
     setRuta((prev) => {
-      setUndoStack((u) => [...u.slice(-60), prev]);
+      if (!opts.sinUndo) {
+        setUndoStack((u) => [...u.slice(-60), prev]);
+      }
       return typeof updater === 'function' ? updater(prev) : updater;
     });
   }, []);
@@ -774,47 +924,97 @@ export default function App() {
   }, [puntosRuta, ruta.fecha, ruta.nombre, totales, toast]);
 
   const cargarRutaDeHistorial = useCallback(
-    (h, nuevaFecha = null) => {
-      if (Array.isArray(h.tramos) && h.tramos.length > 0 && !nuevaFecha) {
-        setTramos(h.tramos);
-      }
-      mutarRuta({
+    (h, nuevaFecha = null, opts = {}) => {
+      const paradasResueltas = (h.paradas || []).map((p) => {
+        if (p.temporal) return p;
+        const t = porNombre.get(p.nombre);
+        return t || p;
+      });
+      const rutaNueva = {
         id: nuevaFecha ? null : h.id,
         fecha: nuevaFecha || h.fecha,
         tipo: h.tipo || 'comprobacion',
         nombre: h.nombre || '',
-        paradas: (h.paradas || []).map((p) => {
-          if (p.temporal) return p;
-          const t = porNombre.get(p.nombre);
-          return t || p;
-        }),
+        paradas: paradasResueltas,
         baseInicio: h.baseInicio !== false,
         baseFin: h.baseFin !== false,
-      });
+      };
+      const baseEfectiva = (h.baseNombre ? porNombre.get(h.baseNombre) : null) || baseTienda;
+      const ptsEsperados = construirPuntosParaFirma(rutaNueva, baseEfectiva, porNombre);
+
+      if (Array.isArray(h.tramos) && h.tramos.length > 0 && !nuevaFecha) {
+        tramosFirmaRef.current = tramosValidosConPolyline(h.tramos, ptsEsperados)
+          ? firmaPuntosRuta(ptsEsperados)
+          : '';
+        setTramos(h.tramos);
+      } else {
+        tramosFirmaRef.current = '';
+      }
+
+      mutarRuta(rutaNueva, opts);
       if (h.baseNombre) {
-        setAjustes((prev) => ({ ...prev, base: h.baseNombre }));
+        setAjustes((prev) => (prev.base === h.baseNombre ? prev : { ...prev, base: h.baseNombre }));
       }
     },
-    [mutarRuta, porNombre]
+    [mutarRuta, porNombre, baseTienda]
   );
 
-  // Sincronización inicial al cargar historial o cambiar de ingeniero al iniciar sesión
+  // Sincronización inicial + revalidación en caliente cuando llega /api/bootstrap fresco o cambia el ingeniero
   useEffect(() => {
-    if (!historial.length || !porNombre.size || !ingenieroActivo) return;
-    if (initialSyncDoneRef.current === ingenieroActivo) return;
-    initialSyncDoneRef.current = ingenieroActivo;
+    if (!porNombre.size || !ingenieroActivo) return;
+    const cambioIngeniero = lastSyncedIngRef.current !== ingenieroActivo;
+    if (cambioIngeniero) {
+      lastSyncedIngRef.current = ingenieroActivo;
+      usuarioEditoRutaRef.current = false;
+    }
+    // Nunca sobrescribir si el usuario ya editó o cambió de día manualmente
+    if (usuarioEditoRutaRef.current) return;
+    if (!historial.length) return;
+
     const { fechaInicial } = obtenerFechaInicialModo('comprobacion');
-    const guardadaHoy = historial.find((h) => {
-      const coincideIng = !h.ingeniero || h.ingeniero === ingenieroActivo;
-      const tipoRuta = h.tipo || 'comprobacion';
-      return h.fecha === fechaInicial && coincideIng && tipoRuta === 'comprobacion';
+    const guardadaComp = buscarRutaEnHistorial(historial, {
+      fecha: fechaInicial,
+      ingeniero: ingenieroActivo,
+      tipo: 'comprobacion',
     });
+    const guardadaAnt = !guardadaComp
+      ? buscarRutaEnHistorial(historial, {
+          fecha: hoy(),
+          ingeniero: ingenieroActivo,
+          tipo: 'anticipo',
+        })
+      : null;
+    const guardadaHoy = guardadaComp || guardadaAnt;
+
     if (guardadaHoy) {
-      cargarRutaDeHistorial(guardadaHoy);
-    } else if (ruta.paradas.length === 0) {
+      const yaCargadaIgual =
+        ruta.id === guardadaHoy.id &&
+        ruta.fecha === guardadaHoy.fecha &&
+        ruta.paradas.length === (guardadaHoy.paradas || []).length &&
+        (tramosValidosConPolyline(tramosRef.current, puntosRuta) ||
+          !Array.isArray(guardadaHoy.tramos) ||
+          guardadaHoy.tramos.length === 0);
+      if (!yaCargadaIgual) {
+        setModoOperativo(guardadaHoy.tipo || 'comprobacion');
+        cargarRutaDeHistorial(guardadaHoy, null, { esSistema: true, sinUndo: true });
+      }
+    } else if (cambioIngeniero || ruta.paradas.length === 0) {
+      tramosFirmaRef.current = '';
+      setTramos([]);
+      setModoOperativo('comprobacion');
       setRuta(rutaVacia(fechaInicial, 'comprobacion'));
     }
-  }, [historial, porNombre, ingenieroActivo, ruta.paradas.length, cargarRutaDeHistorial]);
+  }, [
+    historial,
+    porNombre,
+    ingenieroActivo,
+    bootstrapFreshSeq,
+    cargarRutaDeHistorial,
+    ruta.id,
+    ruta.fecha,
+    ruta.paradas.length,
+    puntosRuta,
+  ]);
 
   const guardarDia = useCallback(
     async (modo = modoOperativo) => {
@@ -842,8 +1042,13 @@ export default function App() {
           costo: Math.round(totales.costo * 100) / 100,
         });
         setRuta((r) => ({ ...r, id: item.id, tipo: tipoGuardar }));
-        const hList = await api('GET', '/api/historial');
-        setHistorial(hList);
+        setHistorial((prev) => {
+          const siguiente = [item, ...prev.filter((x) => x.id !== item.id)].sort((a, b) =>
+            String(b.fecha || '').localeCompare(String(a.fecha || ''))
+          );
+          actualizarHistorialEnBootstrapCache(siguiente);
+          return siguiente;
+        });
         toast(
           `Ruta de ${tipoGuardar === 'anticipo' ? 'Anticipo' : 'Comprobación'} guardada: ${fechaLarga(
             ruta.fecha
@@ -865,16 +1070,17 @@ export default function App() {
         return;
       }
 
-      const guardada = (historial || []).find((h) => {
-        const coincideIng = !h.ingeniero || !ingenieroActivo || h.ingeniero === ingenieroActivo;
-        const tipoRuta = h.tipo || 'comprobacion';
-        return h.fecha === fechaTarget && coincideIng && tipoRuta === modoTarget;
+      const guardada = buscarRutaEnHistorial(historial, {
+        fecha: fechaTarget,
+        ingeniero: ingenieroActivo,
+        tipo: modoTarget,
       });
 
       if (guardada) {
         cargarRutaDeHistorial(guardada);
         if (!silencioso) toast(`Cargada ruta guardada: ${fechaMX(fechaTarget)}`);
       } else {
+        tramosFirmaRef.current = '';
         setTramos([]);
         mutarRuta({
           id: null,
@@ -1585,18 +1791,8 @@ export default function App() {
                         historial={historial}
                         onOpenBitacora={abrirBitacoraConModo}
                         onLoadHistory={(h, comoNueva) => {
-                          mutarRuta({
-                            id: comoNueva ? null : h.id,
-                            fecha: comoNueva ? hoy() : h.fecha,
-                            nombre: h.nombre || '',
-                            paradas: (h.paradas || []).map((p) => {
-                              if (p.temporal) return p;
-                              const t = porNombre.get(p.nombre);
-                              return t ? { nombre: t.nombre, lat: t.lat, lng: t.lng } : p;
-                            }),
-                            baseInicio: h.baseInicio ?? true,
-                            baseFin: h.baseFin ?? true,
-                          });
+                          cargarRutaDeHistorial(h, comoNueva ? hoy() : null);
+                          setModoOperativo(h.tipo || 'comprobacion');
                           setTab('ruta');
                           toast(comoNueva ? 'Ruta cargada con fecha de hoy' : 'Editando ruta guardada');
                         }}
@@ -1609,7 +1805,11 @@ export default function App() {
                             destructive: true,
                             onConfirm: async () => {
                               await api('DELETE', '/api/historial', { id: h.id });
-                              setHistorial((prev) => prev.filter((x) => x.id !== h.id));
+                              setHistorial((prev) => {
+                                const siguiente = prev.filter((x) => x.id !== h.id);
+                                actualizarHistorialEnBootstrapCache(siguiente);
+                                return siguiente;
+                              });
                               toast('Ruta eliminada');
                             },
                           });
