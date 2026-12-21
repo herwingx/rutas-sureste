@@ -55,7 +55,7 @@ import { cn, decodePolyline, haversineM, rumboCardinal, pesos, duracion, api } f
  * Subcomponente que dibuja las polilíneas de la ruta activa o el vector de corrección GPS
  * directamente sobre la instancia nativa de Google Maps.
  */
-const polylineDecodeCache = new Map();
+const polylineDecodeCache = new globalThis.Map();
 function decodePolylineCached(encoded) {
   if (!encoded) return [];
   const cached = polylineDecodeCache.get(encoded);
