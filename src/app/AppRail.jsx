@@ -8,6 +8,7 @@
 
 import { SidebarSimple, LockSimple } from '@phosphor-icons/react';
 import { BrandLogo } from '@/components/ui/brand-logo';
+import { Button } from '@/components/ui/button';
 import { ActionTooltip } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { BRAND } from '@/lib/brand';
@@ -29,16 +30,18 @@ export function AppRail({
   const renderNavBtn = ({ id, label, icon: Icon }) => {
     const isActive = active === id;
     const btn = (
-      <button
+      <Button
         key={id}
         type="button"
+        variant="ghost"
         onClick={() => onSelect(id)}
         aria-current={isActive ? 'page' : undefined}
+        aria-label={collapsed ? label : undefined}
         className={cn(
-          'group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'group relative h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium',
           collapsed && 'justify-center px-0',
           isActive
-            ? 'bg-primary/12 text-primary font-semibold shadow-2xs ring-1 ring-primary/25'
+            ? 'bg-primary/12 text-primary font-semibold shadow-2xs ring-1 ring-primary/25 hover:bg-primary/15 hover:text-primary'
             : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'
         )}
       >
@@ -54,7 +57,7 @@ export function AppRail({
           aria-hidden="true"
         />
         {!collapsed && <span className="truncate">{label}</span>}
-      </button>
+      </Button>
     );
 
     if (collapsed) {
@@ -97,20 +100,22 @@ export function AppRail({
         </div>
         {!collapsed && (
           <ActionTooltip label="Contraer menú" side="right">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               onClick={onToggleCollapse}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+              className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label="Contraer barra lateral"
             >
-              <SidebarSimple weight="duotone" className="h-4 w-4" />
-            </button>
+              <SidebarSimple weight="duotone" className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </ActionTooltip>
         )}
       </div>
 
       {/* Grupos de navegación */}
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-4">
+      <nav aria-label="Módulos" className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-4">
         <div className="space-y-1">
           {!collapsed && (
             <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
@@ -148,7 +153,7 @@ export function AppRail({
                     collapsed && 'justify-center px-0'
                   )}
                 >
-                  <Icon weight="duotone" className="h-4 w-4 shrink-0 opacity-70" />
+                  <Icon weight="duotone" className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
                   {!collapsed && (
                     <>
                       <span className="truncate flex-1">{label}</span>
@@ -156,7 +161,7 @@ export function AppRail({
                         variant="outline"
                         className="text-[11px] px-1 py-0 h-4 border-border/60 text-muted-foreground/70 gap-0.5"
                       >
-                        <LockSimple className="h-2.5 w-2.5" />
+                        <LockSimple className="h-2.5 w-2.5" aria-hidden="true" />
                         Pronto
                       </Badge>
                     </>
@@ -179,14 +184,16 @@ export function AppRail({
       {collapsed && (
         <div className="shrink-0 border-t border-border/80 p-2 flex justify-center">
           <ActionTooltip label="Expandir menú" side="right">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               onClick={onToggleCollapse}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+              className="h-8 w-8 text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label="Expandir barra lateral"
             >
-              <SidebarSimple weight="duotone" className="h-4 w-4" />
-            </button>
+              <SidebarSimple weight="duotone" className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </ActionTooltip>
         </div>
       )}

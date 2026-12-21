@@ -533,46 +533,53 @@ export function RouteBuilderTab({
           {/* Opciones de periodo exclusivas de Anticipo */}
           {modoOperativo === 'anticipo' && (
             <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-border/50 text-[11px]">
-              <div className="inline-flex items-center bg-muted p-0.5 rounded-md border border-border/60">
-                <button
+              <div className="inline-flex items-center gap-0.5 bg-muted p-0.5 rounded-md border border-border/60">
+                <Button
                   type="button"
+                  size="xs"
+                  variant={varianteAnticipo === 'ciclo_neto' ? 'secondary' : 'ghost'}
+                  aria-pressed={varianteAnticipo === 'ciclo_neto'}
                   onClick={() => handleCambiarVarianteAnticipo('ciclo_neto')}
                   className={cn(
-                    'px-2 py-0.5 rounded text-[11px] font-medium transition-all cursor-pointer',
-                    varianteAnticipo === 'ciclo_neto'
-                      ? 'bg-card text-foreground font-semibold shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
+                    'h-6 pointer-coarse:min-h-8 px-2 text-[11px]',
+                    varianteAnticipo === 'ciclo_neto' &&
+                      'bg-card text-foreground font-semibold shadow-2xs hover:bg-card'
                   )}
                 >
                   Mar–Lun
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  size="xs"
+                  variant={varianteAnticipo === 'semana_natural' ? 'secondary' : 'ghost'}
+                  aria-pressed={varianteAnticipo === 'semana_natural'}
                   onClick={() => handleCambiarVarianteAnticipo('semana_natural')}
                   className={cn(
-                    'px-2 py-0.5 rounded text-[11px] font-medium transition-all cursor-pointer',
-                    varianteAnticipo === 'semana_natural'
-                      ? 'bg-card text-foreground font-semibold shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
+                    'h-6 pointer-coarse:min-h-8 px-2 text-[11px]',
+                    varianteAnticipo === 'semana_natural' &&
+                      'bg-card text-foreground font-semibold shadow-2xs hover:bg-card'
                   )}
                 >
                   Lun–Dom
-                </button>
+                </Button>
               </div>
 
               {varianteAnticipo === 'ciclo_neto' && (
-                <button
+                <Button
                   type="button"
+                  size="xs"
+                  variant="outline"
+                  aria-pressed={incluirLunesOlvido}
                   onClick={handleToggleLunesOlvido}
                   className={cn(
-                    'px-2 py-0.5 rounded-md text-[11px] border transition-all cursor-pointer shrink-0',
+                    'h-6 pointer-coarse:min-h-8 px-2 text-[11px] shrink-0',
                     incluirLunesOlvido
-                      ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
+                      ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-500/20'
                       : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
                   )}
                 >
                   {incluirLunesOlvido ? '✓ Lunes actual' : '+ Lunes actual'}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -595,6 +602,7 @@ export function RouteBuilderTab({
                       type="button"
                       size="xs"
                       variant={activo ? 'secondary' : 'ghost'}
+                      aria-pressed={activo}
                       onClick={() => handleCambiarVarianteComprobacion(opt.id)}
                       className={cn(
                         'h-6 pointer-coarse:min-h-8 px-2 text-[11px]',
@@ -627,14 +635,16 @@ export function RouteBuilderTab({
               const esActivo = ruta.fecha === d.fecha;
               const guardado = mapaDiasHistorial[d.fecha];
               return (
-                <button
+                <Button
                   key={d.fecha}
                   type="button"
+                  variant="outline"
+                  aria-pressed={esActivo}
                   onClick={() => onSelectDay?.(d.fecha, guardado || null)}
                   className={cn(
-                    'flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg border text-center transition-all cursor-pointer min-w-0',
+                    'h-auto flex-col items-center justify-center gap-0 py-1.5 px-0.5 rounded-lg text-center min-w-0',
                     esActivo
-                      ? 'border-primary bg-primary/15 text-primary font-bold ring-1 ring-primary/40'
+                      ? 'border-primary bg-primary/15 text-primary font-bold ring-1 ring-primary/40 hover:bg-primary/20 hover:text-primary'
                       : guardado
                       ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'
                       : d.esProximoLunes
@@ -652,7 +662,7 @@ export function RouteBuilderTab({
                   <span className="text-[11px] mt-0.5 leading-none font-mono truncate max-w-full">
                     {guardado ? `${Math.round(guardado.totalKm)}k` : esActivo ? '•' : '—'}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>

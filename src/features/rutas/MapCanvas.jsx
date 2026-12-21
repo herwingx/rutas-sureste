@@ -722,13 +722,14 @@ export const MapCanvas = memo(function MapCanvas({
                   {poiSuggestions.length > 0 && (
                     <div className="mt-1.5 divide-y divide-border/60 border-t border-border/60 max-h-52 overflow-y-auto">
                       {poiSuggestions.map((item) => (
-                        <button
+                        <Button
                           key={item.placeId}
                           type="button"
+                          variant="ghost"
                           onClick={() => handleSelectPrediction(item)}
-                          className="flex w-full items-start gap-2 px-2 py-2.5 text-left hover:bg-accent/70 transition-colors cursor-pointer"
+                          className="h-auto w-full items-start justify-start gap-2 rounded-none px-2 py-2.5 text-left font-normal whitespace-normal hover:bg-accent/70"
                         >
-                          <Storefront weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          <Storefront weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-xs font-semibold text-foreground">
                               {item.name}
@@ -739,7 +740,7 @@ export const MapCanvas = memo(function MapCanvas({
                               </div>
                             )}
                           </div>
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   )}

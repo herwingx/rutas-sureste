@@ -1039,49 +1039,58 @@ export function BitacoraGeneratorModal({
                   <CalendarCheck weight="duotone" className="h-4 w-4 text-primary shrink-0" />
                   <span>Días incluidos para la bitácora (Lun a Dom)</span>
                 </Label>
-                <button
+                <Button
                   type="button"
+                  size="xs"
+                  variant="outline"
+                  aria-pressed={mostrarTodasRutas}
                   onClick={() => setMostrarTodasRutas((v) => !v)}
                   className={cn(
-                    'text-[11px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer shrink-0',
+                    'h-6 pointer-coarse:min-h-8 text-[11px] px-2 shrink-0',
                     mostrarTodasRutas
-                      ? 'border-primary/40 bg-primary/10 text-primary font-semibold'
+                      ? 'border-primary/40 bg-primary/10 text-primary font-semibold hover:bg-primary/15'
                       : 'border-border bg-card text-muted-foreground hover:text-foreground'
                   )}
                 >
                   {mostrarTodasRutas ? '✓ Mostrando todas las fechas' : 'Mostrar todas las fechas'}
-                </button>
+                </Button>
               </div>
 
               {/* Selector de pestaña de días si el modo es 'ambas' */}
               {modoHojas === 'ambas' && (
-                <div className="grid grid-cols-2 p-0.5 rounded-lg bg-muted/60 border border-border/50 text-xs min-w-0">
-                  <button
+                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-muted/60 border border-border/50 text-xs min-w-0">
+                  <Button
                     type="button"
+                    size="xs"
+                    variant={subTabDias === 'comprobacion' ? 'default' : 'ghost'}
+                    aria-pressed={subTabDias === 'comprobacion'}
                     onClick={() => setSubTabDias('comprobacion')}
                     className={cn(
-                      'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md transition-all cursor-pointer font-medium min-w-0',
+                      'h-8 min-w-0',
                       subTabDias === 'comprobacion'
-                        ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                        ? 'bg-blue-600 text-white font-semibold hover:bg-blue-700 shadow-xs'
                         : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    <GasPump weight="duotone" className="h-3.5 w-3.5 shrink-0" />
+                    <GasPump weight="duotone" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">Comprobación ({diasComprobacion.length})</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    size="xs"
+                    variant={subTabDias === 'anticipo' ? 'default' : 'ghost'}
+                    aria-pressed={subTabDias === 'anticipo'}
                     onClick={() => setSubTabDias('anticipo')}
                     className={cn(
-                      'flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md transition-all cursor-pointer font-medium min-w-0',
+                      'h-8 min-w-0',
                       subTabDias === 'anticipo'
-                        ? 'bg-amber-600 text-white font-semibold shadow-xs'
+                        ? 'bg-amber-600 text-white font-semibold hover:bg-amber-700 shadow-xs'
                         : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    <Receipt weight="duotone" className="h-3.5 w-3.5 shrink-0" />
+                    <Receipt weight="duotone" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">Anticipo ({diasAnticipo.length})</span>
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -1198,49 +1207,58 @@ export function BitacoraGeneratorModal({
                   <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex flex-wrap items-center gap-1 bg-background/80 p-0.5 rounded-md border border-amber-500/30 text-xs">
-                        <button
+                        <Button
                           type="button"
+                          size="xs"
+                          variant={varianteAnticipo === 'ciclo_neto' ? 'default' : 'ghost'}
+                          aria-pressed={varianteAnticipo === 'ciclo_neto'}
                           onClick={() => setVarianteAnticipo('ciclo_neto')}
                           className={cn(
-                            'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10.5px] font-semibold transition-all cursor-pointer',
+                            'h-6 pointer-coarse:min-h-8 px-2 text-[11px] font-semibold',
                             varianteAnticipo === 'ciclo_neto'
-                              ? 'bg-amber-600 text-white shadow-xs'
+                              ? 'bg-amber-600 text-white hover:bg-amber-700 shadow-xs'
                               : 'text-muted-foreground hover:text-foreground'
                           )}
                           title="Martes a Sábado + Lunes siguiente"
                         >
-                          <Sparkle weight="fill" className="h-3 w-3 shrink-0" />
+                          <Sparkle weight="fill" className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>Ciclo Neto (Mar → Lun próx)</span>
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          size="xs"
+                          variant={varianteAnticipo === 'semana_natural' ? 'default' : 'ghost'}
+                          aria-pressed={varianteAnticipo === 'semana_natural'}
                           onClick={() => setVarianteAnticipo('semana_natural')}
                           className={cn(
-                            'px-2 py-0.5 rounded text-[10.5px] font-semibold transition-all cursor-pointer',
+                            'h-6 pointer-coarse:min-h-8 px-2 text-[11px] font-semibold',
                             varianteAnticipo === 'semana_natural'
-                              ? 'bg-amber-600 text-white shadow-xs'
+                              ? 'bg-amber-600 text-white hover:bg-amber-700 shadow-xs'
                               : 'text-muted-foreground hover:text-foreground'
                           )}
                           title="Lunes a Sábado de esta semana"
                         >
                           Semana Natural (Lun → Sáb)
-                        </button>
+                        </Button>
                       </div>
 
                       {varianteAnticipo === 'ciclo_neto' && (
-                        <button
+                        <Button
                           type="button"
+                          size="xs"
+                          variant="outline"
+                          aria-pressed={incluirLunesOlvido}
                           onClick={() => setIncluirLunesOlvido((p) => !p)}
                           className={cn(
-                            'flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] border transition-all cursor-pointer shrink-0',
+                            'h-6 pointer-coarse:min-h-8 px-2 text-[11px] shrink-0',
                             incluirLunesOlvido
-                              ? 'border-amber-500 bg-amber-500/20 text-amber-800 dark:text-amber-200 font-bold'
+                              ? 'border-amber-500 bg-amber-500/20 text-amber-800 dark:text-amber-200 font-bold hover:bg-amber-500/25'
                               : 'border-border/70 bg-background/80 text-muted-foreground hover:text-foreground'
                           )}
                           title="¿Se te olvidó pedir el lunes la semana pasada? Actívalo aquí para incluirlo en este anticipo"
                         >
                           <span>{incluirLunesOlvido ? '✓ Incluye LUN actual' : '+ LUN actual (olvido)'}</span>
-                        </button>
+                        </Button>
                       )}
                     </div>
 

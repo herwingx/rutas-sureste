@@ -64,6 +64,15 @@ import {
   TypographySmall,
   TypographyMuted,
 } from '@/components/ui/typography';
+import { DatePicker } from '@/components/ui/date-picker';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table';
 import { supabase } from '@/lib/supabase';
 import { ESTADOS } from '@/lib/brand';
 import { cn, api, fechaMX, hoy } from '@/lib/utils';
@@ -527,13 +536,15 @@ export function AperturasModule({
           {/* 3 KPIs + Buscador */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center min-w-0">
             <div className="md:col-span-7 grid grid-cols-3 gap-2.5 min-w-0">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                aria-pressed={filtroEstadoHub === 'activas'}
                 onClick={() => setFiltroEstadoHub('activas')}
                 className={cn(
-                  'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                  'h-auto flex-col items-start justify-start gap-0.5 rounded-xl p-3 text-left whitespace-normal',
                   filtroEstadoHub === 'activas'
-                    ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
+                    ? 'border-primary bg-primary/10 ring-1 ring-primary/30 hover:bg-primary/15'
                     : 'border-border/80 bg-card/90 hover:border-primary/40'
                 )}
               >
@@ -543,14 +554,16 @@ export function AperturasModule({
                 <span className="text-xl font-bold font-mono tabular-nums text-primary">
                   {hubKpis.enCurso}
                 </span>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                aria-pressed={filtroEstadoHub === 'completadas'}
                 onClick={() => setFiltroEstadoHub('completadas')}
                 className={cn(
-                  'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                  'h-auto flex-col items-start justify-start gap-0.5 rounded-xl p-3 text-left whitespace-normal',
                   filtroEstadoHub === 'completadas'
-                    ? 'border-emerald-500 bg-emerald-500/12 ring-1 ring-emerald-500/30'
+                    ? 'border-emerald-500 bg-emerald-500/12 ring-1 ring-emerald-500/30 hover:bg-emerald-500/15'
                     : 'border-border/80 bg-card/90 hover:border-emerald-500/40'
                 )}
               >
@@ -560,12 +573,14 @@ export function AperturasModule({
                 <span className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                   {hubKpis.completadas}
                 </span>
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                aria-pressed={filtroEstadoHub === 'todas'}
                 onClick={() => setFiltroEstadoHub('todas')}
                 className={cn(
-                  'rounded-xl border p-3 text-left transition-all cursor-pointer',
+                  'h-auto flex-col items-start justify-start gap-0.5 rounded-xl p-3 text-left whitespace-normal',
                   filtroEstadoHub === 'todas'
                     ? 'border-foreground/40 bg-accent ring-1 ring-border'
                     : 'border-border/80 bg-card/90 hover:border-foreground/30'
@@ -577,7 +592,7 @@ export function AperturasModule({
                 <span className="text-xl font-bold font-mono tabular-nums text-foreground">
                   {hubKpis.total}
                 </span>
-              </button>
+              </Button>
             </div>
 
             <div className="md:col-span-5 relative min-w-0">
@@ -663,18 +678,20 @@ export function AperturasModule({
                             {completo ? 'Lista' : iniciado ? 'En curso' : 'Sin iniciar'}
                           </Badge>
                           {isAdmin && (
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setAperturaAEliminar(item);
                               }}
-                              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors cursor-pointer"
+                              className="h-7 w-7 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
                               aria-label={`Eliminar apertura ${item.tienda}`}
                               title="Eliminar apertura (Solo Admin)"
                             >
-                              <Trash className="h-3.5 w-3.5" />
-                            </button>
+                              <Trash className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -869,14 +886,16 @@ export function AperturasModule({
                     const isAct = activeSection === `phase:${ph.id}`;
                     const completo = st.done === st.total;
                     return (
-                      <button
+                      <Button
                         key={ph.id}
                         type="button"
+                        variant="ghost"
+                        aria-current={isAct ? 'page' : undefined}
                         onClick={() => setActiveSection(`phase:${ph.id}`)}
                         className={cn(
-                          'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-all cursor-pointer text-left',
+                          'h-auto w-full justify-between gap-2 rounded-lg px-2.5 py-2 text-xs text-left font-normal',
                           isAct
-                            ? 'bg-primary/12 text-primary font-semibold ring-1 ring-primary/25'
+                            ? 'bg-primary/12 text-primary font-semibold ring-1 ring-primary/25 hover:bg-primary/15 hover:text-primary'
                             : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'
                         )}
                       >
@@ -891,14 +910,14 @@ export function AperturasModule({
                                 : 'bg-muted text-muted-foreground'
                             )}
                           >
-                            {completo ? <Check weight="bold" className="h-3 w-3" /> : idx + 1}
+                            {completo ? <Check weight="bold" className="h-3 w-3" aria-hidden="true" /> : idx + 1}
                           </span>
                           <span className="truncate">{ph.short}</span>
                         </div>
                         <span className="font-mono text-[11px] tabular-nums shrink-0 opacity-80">
                           {st.done}/{st.total}
                         </span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -914,20 +933,22 @@ export function AperturasModule({
                   ].map(({ id, label, icon: Icon }) => {
                     const isAct = activeSection === id;
                     return (
-                      <button
+                      <Button
                         key={id}
                         type="button"
+                        variant="ghost"
+                        aria-current={isAct ? 'page' : undefined}
                         onClick={() => setActiveSection(id)}
                         className={cn(
-                          'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition-all cursor-pointer text-left',
+                          'h-auto w-full justify-start gap-2 rounded-lg px-2.5 py-2 text-xs text-left font-normal',
                           isAct
-                            ? 'bg-primary/12 text-primary font-semibold ring-1 ring-primary/25'
+                            ? 'bg-primary/12 text-primary font-semibold ring-1 ring-primary/25 hover:bg-primary/15 hover:text-primary'
                             : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'
                         )}
                       >
-                        <Icon weight={isAct ? 'fill' : 'duotone'} className="h-4 w-4 shrink-0" />
+                        <Icon weight={isAct ? 'fill' : 'duotone'} className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span className="truncate">{label}</span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -962,7 +983,7 @@ export function AperturasModule({
 
                   {activePhaseObj.note && (
                     <div className="flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                      <Warning weight="duotone" className="h-4 w-4 shrink-0 text-amber-500" />
+                      <Warning weight="duotone" className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
                       <span>{activePhaseObj.note}</span>
                     </div>
                   )}
@@ -973,19 +994,22 @@ export function AperturasModule({
                       .map((it) => {
                         const checked = Boolean(state.checks?.[it.id]);
                         return (
-                          <button
+                          <Button
                             key={it.id}
                             type="button"
+                            variant="ghost"
+                            role="checkbox"
+                            aria-checked={checked}
                             onClick={() => toggleCheck(it.id)}
                             className={cn(
-                              'flex w-full items-center gap-3 py-2.5 px-2 text-left transition-colors rounded-md cursor-pointer hover:bg-accent/50',
+                              'h-auto w-full justify-start gap-3 py-2.5 px-2 text-left rounded-md font-normal whitespace-normal hover:bg-accent/50',
                               checked && 'opacity-70'
                             )}
                           >
                             {checked ? (
-                              <CheckCircle weight="fill" className="h-5 w-5 shrink-0 text-emerald-500" />
+                              <CheckCircle weight="fill" className="h-5 w-5 shrink-0 text-emerald-500" aria-hidden="true" />
                             ) : (
-                              <Circle weight="regular" className="h-5 w-5 shrink-0 text-muted-foreground" />
+                              <Circle weight="regular" className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                             )}
                             <span
                               className={cn(
@@ -997,7 +1021,7 @@ export function AperturasModule({
                             </span>
                             {it.isScript && (
                               <Badge variant="outline" className="text-[11px] gap-1 shrink-0 font-mono">
-                                <Terminal className="h-3 w-3" />
+                                <Terminal className="h-3 w-3" aria-hidden="true" />
                                 Script
                               </Badge>
                             )}
@@ -1009,7 +1033,7 @@ export function AperturasModule({
                                 Clave
                               </Badge>
                             )}
-                          </button>
+                          </Button>
                         );
                       })}
                   </div>
@@ -1027,45 +1051,55 @@ export function AperturasModule({
                       Toca cualquier estado para alternar entre Ok, N/A, Falla y Sin Equipo.
                     </TypographyMuted>
                   </div>
-                  <div className="overflow-x-auto rounded-lg border border-border/80">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-border bg-muted/40">
-                          <th className="py-2.5 px-3 text-left font-semibold text-muted-foreground">
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Matriz de periféricos por estación"
+                    className="overflow-x-auto rounded-lg border border-border/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Table className="text-xs">
+                      <TableHeader>
+                        <TableRow className="bg-muted/40 hover:bg-muted/40">
+                          <TableHead scope="col" className="sticky left-0 z-10 bg-muted/95 backdrop-blur-xs py-2.5 px-3 text-left font-semibold text-muted-foreground">
                             Periférico
-                          </th>
+                          </TableHead>
                           {APERTURA_STATIONS.map((st) => (
-                            <th key={st.id} className="py-2.5 px-2 text-center font-semibold text-foreground">
+                            <TableHead key={st.id} scope="col" className="py-2.5 px-2 text-center font-semibold text-foreground">
                               {st.short}
-                            </th>
+                            </TableHead>
                           ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/60">
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {APERTURA_PERIPHERALS.map((p) => (
-                          <tr key={p.key} className="hover:bg-accent/30">
-                            <td className="py-2 px-3 font-medium text-foreground">{p.label}</td>
+                          <TableRow key={p.key} className="hover:bg-accent/30">
+                            <TableHead scope="row" className="sticky left-0 z-10 bg-card/95 backdrop-blur-xs py-2 px-3 font-medium text-foreground">
+                              {p.label}
+                            </TableHead>
                             {APERTURA_STATIONS.map((st) => {
                               const val = state.periph?.[`${st.id}|${p.key}`] || 'Ok';
                               return (
-                                <td key={st.id} className="py-2 px-2 text-center">
-                                  <button
+                                <TableCell key={st.id} className="py-2 px-2 text-center">
+                                  <Button
                                     type="button"
+                                    variant="outline"
+                                    size="xs"
                                     onClick={() => cyclePeriph(st.id, p.key)}
+                                    aria-label={`${p.label} en ${st.short}: ${PERIPH_STATE_LABELS[val] || val}`}
                                     className={cn(
-                                      'inline-flex h-8 min-w-16 items-center justify-center rounded-md border px-2 text-[11px] font-semibold transition-all cursor-pointer active:scale-95',
+                                      'h-8 min-w-16 px-2 text-[11px] font-semibold active:scale-95',
                                       STATE_STYLES[val] || STATE_STYLES.Ok
                                     )}
                                   >
                                     {PERIPH_STATE_LABELS[val] || val}
-                                  </button>
-                                </td>
+                                  </Button>
+                                </TableCell>
                               );
                             })}
-                          </tr>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 </Card>
               )}
@@ -1094,12 +1128,10 @@ export function AperturasModule({
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">Fecha de Apertura</Label>
-                      <Input
-                        size="sm"
-                        type="date"
+                      <DatePicker
                         value={state.f.fecha || ''}
-                        onChange={(e) => updateField('fecha', e.target.value)}
-                        className="font-mono"
+                        onChange={(iso) => updateField('fecha', iso)}
+                        className="w-full"
                       />
                     </div>
                   </div>
@@ -1384,12 +1416,10 @@ export function AperturasModule({
             />
             <div className="space-y-1">
               <Label className="text-xs">Fecha estimada</Label>
-              <Input
-                size="sm"
-                type="date"
-                value={nuevaForm.fecha}
-                onChange={(e) => setNuevaForm((f) => ({ ...f, fecha: e.target.value }))}
-                className="font-mono"
+              <DatePicker
+                value={nuevaForm.fecha || ''}
+                onChange={(iso) => setNuevaForm((f) => ({ ...f, fecha: iso }))}
+                className="w-full"
               />
             </div>
             <DialogFooter className="pt-2">

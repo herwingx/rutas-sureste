@@ -4,12 +4,13 @@
  * objetivos táctiles >= 48px, feedback táctil instantáneo y zona segura inferior.
  */
 
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function BottomNav({ items, active, onSelect }) {
   return (
     <nav
-      aria-label="Navegación principal"
+      aria-label="Principal"
       className="shrink-0 border-t border-border/80 bg-card/88 backdrop-blur-xl pb-safe lg:hidden z-20"
     >
       <ul className="grid auto-cols-fr grid-flow-col px-1">
@@ -17,15 +18,16 @@ export function BottomNav({ items, active, onSelect }) {
           const activo = active === id;
           return (
             <li key={id} className="min-w-0">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => onSelect(id)}
                 aria-current={activo ? 'page' : undefined}
                 className={cn(
-                  'relative flex h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                  'relative h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium active:scale-95',
                   activo
-                    ? 'text-primary font-semibold'
-                    : 'text-muted-foreground hover:text-foreground active:bg-accent/50'
+                    ? 'text-primary font-semibold hover:bg-transparent hover:text-primary'
+                    : 'text-muted-foreground hover:bg-accent/40 hover:text-foreground'
                 )}
               >
                 <span
@@ -41,7 +43,7 @@ export function BottomNav({ items, active, onSelect }) {
                   />
                 </span>
                 <span className="truncate leading-none">{label}</span>
-              </button>
+              </Button>
             </li>
           );
         })}

@@ -331,19 +331,27 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                     <Input
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="pl-9 pr-9 text-xs h-10"
+                      className="pl-9 pr-10 text-xs h-10"
                       required
                     />
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                       onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
                     >
-                      {showPassword ? <EyeSlash className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
+                      {showPassword ? (
+                        <EyeSlash className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </Button>
                   </div>
                 </div>
 
@@ -353,7 +361,7 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                   className="w-full text-xs font-semibold py-2.5 h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all"
                 >
                   {cargando ? 'Iniciando sesión…' : 'Iniciar Sesión'}
-                  <ArrowRight weight="bold" className="ml-1.5 h-3.5 w-3.5" />
+                  <ArrowRight weight="bold" className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               </form>
             )}
@@ -363,7 +371,7 @@ export function AuthScreen({ onAuthSuccess, toast }) {
               <form onSubmit={handleRegistro} className="space-y-3.5">
                 {!permitirRegistros ? (
                   <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
-                    <WarningCircle weight="fill" className="h-5 w-5 shrink-0 text-amber-500 mt-0.5" />
+                    <WarningCircle weight="fill" className="h-5 w-5 shrink-0 text-amber-500 mt-0.5" aria-hidden="true" />
                     <div>
                       <span className="font-semibold block text-sm">Registros Deshabilitados</span>
                       <p className="text-muted-foreground mt-0.5 leading-normal">
@@ -381,9 +389,11 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                         <User
                           weight="duotone"
                           className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                          aria-hidden="true"
                         />
                         <Input
                           id="reg-nombre"
+                          autoComplete="name"
                           value={nombre}
                           onChange={(e) => setNombre(e.target.value.toUpperCase())}
                           placeholder="NOMBRE Y APELLIDOS (EJ. HERWING VAZQUEZ MACIAS)"
@@ -402,10 +412,12 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                         <EnvelopeSimple
                           weight="duotone"
                           className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                          aria-hidden="true"
                         />
                         <Input
                           id="reg-email"
                           type="email"
+                          autoComplete="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="nombre.apellido@soyneto.com"
@@ -415,7 +427,7 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                       </div>
                       {email && !emailValido && (
                         <p className="text-[11px] text-amber-500 flex items-center gap-1">
-                          <WarningCircle weight="bold" />
+                          <WarningCircle weight="bold" aria-hidden="true" />
                           Debe ser @soyneto.com
                         </p>
                       )}
@@ -429,23 +441,32 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                         <LockKey
                           weight="duotone"
                           className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                          aria-hidden="true"
                         />
                         <Input
                           id="reg-password"
                           type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Mínimo 6 caracteres"
-                          className="pl-9 pr-9 text-xs h-9"
+                          className="pl-9 pr-10 text-xs h-9"
                           required
                         />
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                           onClick={() => setShowPassword((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
                         >
-                          {showPassword ? <EyeSlash className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
+                          {showPassword ? (
+                            <EyeSlash className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </Button>
                       </div>
                     </div>
 

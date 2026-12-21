@@ -119,6 +119,14 @@
       font-size: max(16px, 1em);
     }
   }
+  html {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

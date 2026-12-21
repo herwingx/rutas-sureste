@@ -16,6 +16,8 @@ import {
   CrownSimple,
 } from '@phosphor-icons/react';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 
 function iniciales(texto) {
@@ -28,13 +30,14 @@ function iniciales(texto) {
 
 function Fila({ icon: Icon, children, onClick, tone = 'default', aviso = false, className }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       onClick={onClick}
       className={cn(
-        'flex h-11 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-9',
+        'h-11 w-full justify-start gap-3 rounded-lg px-2.5 text-left text-[13px] font-medium lg:h-9',
         tone === 'danger'
-          ? 'text-destructive hover:bg-destructive/10'
+          ? 'text-destructive hover:bg-destructive/10 hover:text-destructive'
           : 'text-foreground hover:bg-accent',
         className
       )}
@@ -42,7 +45,7 @@ function Fila({ icon: Icon, children, onClick, tone = 'default', aviso = false, 
       <Icon weight="duotone" className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {aviso && <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-label="Pendiente" />}
-    </button>
+    </Button>
   );
 }
 
@@ -68,10 +71,11 @@ export function AccountMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="outline"
           aria-label="Menú de cuenta"
-          className="flex h-10 max-w-48 items-center gap-2 rounded-full border border-border bg-background pl-1 pr-2.5 text-xs font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-10 max-w-48 items-center gap-2 rounded-full bg-background pl-1 pr-2.5 text-xs font-medium hover:bg-accent"
         >
           <span
             className={cn(
@@ -89,7 +93,7 @@ export function AccountMenu({
           </span>
           <span className="hidden min-w-0 truncate sm:block">{visible.split(' ')[0]}</span>
           <CaretDown weight="bold" className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </button>
+        </Button>
       </PopoverTrigger>
 
       <PopoverContent align="end" className="w-[min(18rem,calc(100vw-1.5rem))] p-1.5">
@@ -105,7 +109,7 @@ export function AccountMenu({
           </div>
           <p className="truncate text-xs text-muted-foreground">{email}</p>
         </div>
-        <div className="my-1 h-px bg-border" />
+        <Separator className="my-1" />
         <Fila icon={CarProfile} onClick={cerrarYEjecutar(onOpenProfile)} aviso={!perfilCompleto}>
           Mi ficha y vehículo
         </Fila>
@@ -118,7 +122,7 @@ export function AccountMenu({
         <Fila icon={Keyboard} onClick={cerrarYEjecutar(onOpenShortcuts)} className="hidden lg:flex">
           Atajos de teclado
         </Fila>
-        <div className="my-1 h-px bg-border" />
+        <Separator className="my-1" />
         <Fila icon={SignOut} tone="danger" onClick={cerrarYEjecutar(onSignOut)}>
           Cerrar sesión
         </Fila>
