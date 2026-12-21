@@ -564,7 +564,7 @@ const rutas = {
             .select('*')
             .order('fecha', { ascending: false })
             .limit(150),
-          6000
+          10000
         );
         if (!error && Array.isArray(rows)) {
           const formatted = rows.map((r) => ({
@@ -575,7 +575,7 @@ const rutas = {
             ingeniero: r.ingeniero || '',
             baseNombre: r.base_nombre || '',
             paradas: r.paradas || [],
-            tramos: compactarTramosHistorial(r.tramos, esFechaReciente(r.fecha, 21)),
+            tramos: compactarTramosHistorial(r.tramos, esFechaReciente(r.fecha, 14)),
             baseInicio: r.base_inicio ?? true,
             baseFin: r.base_fin ?? true,
             totalKm: Number(r.total_km || 0),

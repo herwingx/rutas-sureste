@@ -628,12 +628,14 @@ export default function App() {
           if (data && data.length) finalIng = data;
         }
 
-        let finalHist = Array.isArray(boot?.historial) ? boot.historial : null;
+        let finalHist =
+          Array.isArray(boot?.historial) && boot.historial.length > 0 ? boot.historial : null;
         if (!finalHist) {
           const { data: hData } = await supabase
             .from('rutas_historial')
             .select('*')
-            .order('fecha', { ascending: false });
+            .order('fecha', { ascending: false })
+            .limit(150);
           if (hData && hData.length) {
             finalHist = hData.map((r) => ({
               id: r.uuid || String(r.id),
@@ -660,20 +662,23 @@ export default function App() {
         setMotor(cfg?.motor || { motor: 'routes' });
         setSupabaseConnected(true);
         if (finalTiendas?.length) setTiendasRaw(finalTiendas);
-        if (finalHist) setHistorial(finalHist);
+        if (finalHist?.length) setHistorial(finalHist);
         if (finalIng?.length) setIngenieros(finalIng);
         setBootstrapFreshSeq((n) => n + 1);
 
         // Guardar snapshot SWR en localStorage para arranque instantáneo (<50ms) en la próxima visita
         try {
+          const prevCache = leerBootstrapCache() || {};
           localStorage.setItem(
             BOOTSTRAP_CACHE_KEY,
             JSON.stringify({
               ts: Date.now(),
-              mapsKey: resolvedMapsKey,
-              tiendas: finalTiendas || [],
-              ingenieros: finalIng || [],
-              historial: (finalHist || []).slice(0, 120),
+              mapsKey: resolvedMapsKey || prevCache.mapsKey || '',
+              tiendas: finalTiendas?.length ? finalTiendas : prevCache.tiendas || [],
+              ingenieros: finalIng?.length ? finalIng : prevCache.ingenieros || [],
+              historial: finalHist?.length
+                ? finalHist.slice(0, 120)
+                : prevCache.historial || [],
             })
           );
         } catch {}
@@ -1048,6 +1053,29 @@ export default function App() {
     ruta.fecha,
     ruta.paradas.length,
     puntosRuta,
+  ]);
+
+  // Si el usuario cambió de modo o día mientras historial aún estaba cargando, poblar automáticamente al llegar
+  useEffect(() => {
+    if (!historial.length || !porNombre.size || !ingenieroActivo) return;
+    if (ruta.id || ruta.paradas.length > 0) return;
+    const guardada = buscarRutaEnHistorial(historial, {
+      fecha: ruta.fecha,
+      ingeniero: ingenieroActivo,
+      tipo: modoOperativo,
+    });
+    if (guardada) {
+      cargarRutaDeHistorial(guardada, null, { esSistema: true, sinUndo: true });
+    }
+  }, [
+    historial,
+    porNombre,
+    ingenieroActivo,
+    ruta.id,
+    ruta.fecha,
+    ruta.paradas.length,
+    modoOperativo,
+    cargarRutaDeHistorial,
   ]);
 
   const guardarDia = useCallback(
