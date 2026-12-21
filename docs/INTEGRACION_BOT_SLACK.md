@@ -104,3 +104,40 @@ Cuando un ingeniero autenticado envía `/start` al bot:
    - **Mantenimiento Preventivo:** Carga por etapas (Antes ➡️ Después ➡️ Adicionales) con particionado automático en bloques de 10 fotos dentro del hilo de Slack.
    - **Implementación por Apertura:** Llegada con 4 fotos obligatorias (`1_Fachada`, `2_Frente`, `3_Izquierda`, `4_Derecha`) y conclusión técnica interactiva con más de 80 fotografías en hilo.
 
+---
+
+## 🔒 5. Mejoras de Seguridad e Integración Bidireccional (v2.1+)
+
+Se incorporaron dos tablas dedicadas en `rutas_sureste` (migración `supabase/migrations/20261221_01_bot_credenciales_y_visitas_campo.sql`, ya aplicada en Supabase) y soporte nativo en la web:
+
+### A. Aislamiento de `slack_token` (`rutas_sureste.bot_credenciales`)
+- Los tokens `xoxb-/xoxp-` de Slack se copiaron a **`rutas_sureste.bot_credenciales`** (`ingeniero_id` PK, `slack_token`, `updated_at`) con `RLS` forzado y **acceso exclusivo a `service_role`** (revocado para `anon` y `authenticated`).
+- Tanto `GET /api/ingenieros` como `PATCH /api/ingenieros` sanitizan cualquier campo `*token*`/`*secret*`, y el fallback del navegador en `App.jsx` solicita columnas explícitas sin `slack_token`.
+- **Pendiente en el servidor del bot (`neto-slack-bot`):**
+  1. Configurar `SUPABASE_SERVICE_ROLE_KEY` en `.env`.
+  2. Leer `slack_token` desde `rutas_sureste.bot_credenciales` (por `ingeniero_id`).
+  3. Una vez verificado, ejecutar `supabase/harden_bot_y_rls.sql` en Supabase para cerrar políticas `anon` y vaciar la columna legacy `ingenieros.slack_token`.
+
+### B. Gestión de `telegram_id` desde la Web
+- En **Equipo y Admin (`AdminTeamTab.jsx`)**, cada ingeniero muestra un badge `Bot · <telegram_id>` o `Sin Bot`, y el Admin puede vincular/editar `telegram_id` directo desde el modal de edición (sincronizado vía Supabase y `PATCH /api/ingenieros`).
+
+### C. Puente Bot → Web (`rutas_sureste.visitas_campo`)
+- Cada vez que el ingeniero reporta una llegada o visita en el bot de Telegram/Slack, el bot puede insertar en **`rutas_sureste.visitas_campo`** (o llamar a `POST /api/visitas-campo`):
+  ```json
+  {
+    "fecha": "2026-12-21",
+    "ingeniero_id": 1,
+    "ingeniero": "HERWING EDUARDO VAZQUEZ MACIAS",
+    "tienda_id": 42,
+    "tienda_nombre": "TUXTLA CENTRO",
+    "eco": "1234",
+    "tipo_visita": "llegada",
+    "lat": 16.7528,
+    "lng": -93.1152,
+    "slack_permalink": "https://workspace.slack.com/archives/...",
+    "origen": "telegram_bot"
+  }
+  ```
+- Al abrir esa fecha en **Armar Ruta (`RouteBuilderTab.jsx`)**, la web consulta `GET /api/visitas-campo?fecha=...&ingeniero=...` y muestra un banner **"Bot · N check-ins"** con hora, enlace al hilo de Slack y botón **`+ Agregar`** en 1 toque para autocompletar la comprobación del día.
+
+

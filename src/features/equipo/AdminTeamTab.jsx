@@ -245,6 +245,7 @@ export function AdminTeamTab({
       no_empleado: ing.no_empleado || '',
       email: ing.email || '',
       rol: ing.rol || 'ingeniero',
+      telegram_id: ing.telegram_id != null ? String(ing.telegram_id) : '',
     });
     setEditModalOpen(true);
   };
@@ -253,11 +254,14 @@ export function AdminTeamTab({
     if (!ingenieroAEditar) return;
     setGuardando(true);
     try {
+      const telegramClean = String(ingenieroAEditar.telegram_id || '').replace(/\D/g, '');
+      const telegramIdNum = telegramClean ? Number(telegramClean) : null;
       const actual = {
         ...ingenieroAEditar,
         rendimiento: Number(ingenieroAEditar.rendimiento) || 12.5,
         costo_litro: Number(ingenieroAEditar.costo_litro) || 23.99,
         km_inicial_ultimo: Number(ingenieroAEditar.km_inicial_ultimo) || 0,
+        telegram_id: telegramIdNum,
       };
 
       const { error } = await supabase
@@ -278,6 +282,7 @@ export function AdminTeamTab({
             base_nombre: actual.base_nombre,
             email: actual.email,
             rol: actual.rol,
+            telegram_id: telegramIdNum,
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'nombre' }
@@ -586,6 +591,22 @@ export function AdminTeamTab({
                               >
                                 Cuenta activa
                               </Badge>
+                              {ing.telegram_id ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/30 px-1.5 py-0 font-mono"
+                                  title={`Telegram ID vinculado: ${ing.telegram_id}`}
+                                >
+                                  Bot · {ing.telegram_id}
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] text-muted-foreground border-border/70 px-1.5 py-0"
+                                >
+                                  Sin Bot
+                                </Badge>
+                              )}
                             </div>
                             <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-1 truncate">
                               <span className="truncate">{ing.email}</span>
@@ -1046,6 +1067,24 @@ export function AdminTeamTab({
                     className="font-mono text-xs"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11px] font-medium">
+                  Telegram ID (Bot Neto · opcional)
+                </Label>
+                <Input
+                  inputMode="numeric"
+                  placeholder="Ej. 8757351329 (obtener con @userinfobot o /start)"
+                  value={ingenieroAEditar.telegram_id ?? ''}
+                  onChange={(e) =>
+                    setIngenieroAEditar((prev) => ({
+                      ...prev,
+                      telegram_id: e.target.value.replace(/\D/g, ''),
+                    }))
+                  }
+                  className="font-mono text-xs"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

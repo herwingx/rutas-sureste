@@ -247,6 +247,7 @@ export async function syncIngenieroUpsert(ing) {
       ...(ing.email ? { email: ing.email } : {}),
       ...(ing.auth_id ? { auth_id: ing.auth_id } : {}),
       ...(ing.rol ? { rol: ing.rol } : {}),
+      ...(ing.telegram_id !== undefined ? { telegram_id: ing.telegram_id } : {}),
       updated_at: new Date().toISOString(),
     };
     const { error } = await supabaseServer

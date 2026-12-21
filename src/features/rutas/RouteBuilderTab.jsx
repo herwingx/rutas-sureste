@@ -107,6 +107,7 @@ export function RouteBuilderTab({
   onSaveAndNext,
   onSelectDay,
   onCopyAnticipo,
+  visitasCampo = [],
 }) {
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -969,6 +970,76 @@ export function RouteBuilderTab({
 
       {/* ================= 2. ZONA CENTRAL: LISTA DE PARADAS (SCROLL ÚNICO) ================= */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1.5 pr-0.5 min-w-0">
+        {visitasCampo.length > 0 && (
+          <Card className="border-sky-500/30 bg-sky-500/5 px-2.5 py-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Badge
+                  variant="outline"
+                  className="text-[11px] bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 px-1.5 py-0"
+                >
+                  Bot · {visitasCampo.length} check-in{visitasCampo.length === 1 ? '' : 's'}
+                </Badge>
+                <span className="text-[11px] text-muted-foreground truncate">
+                  Reportes de llegada del día
+                </span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {visitasCampo.map((v) => {
+                const nombreTienda = v.tienda_nombre || '';
+                const tiendaObj =
+                  porNombre.get(nombreTienda) ||
+                  (v.eco ? tiendas.find((t) => String(t.eco) === String(v.eco)) : null);
+                const yaEnRuta = ruta.paradas.some(
+                  (p) => p.nombre === (tiendaObj?.nombre || nombreTienda)
+                );
+                const hora = v.created_at
+                  ? new Date(v.created_at).toLocaleTimeString('es-MX', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : '';
+                return (
+                  <div
+                    key={v.id}
+                    className="flex items-center gap-1.5 rounded-md border border-border/70 bg-background/90 px-2 py-1 text-[11px]"
+                  >
+                    <span className="font-medium text-foreground truncate max-w-36">
+                      {tiendaObj?.nombre || nombreTienda}
+                    </span>
+                    {hora && <span className="font-mono text-muted-foreground">{hora}</span>}
+                    {v.slack_permalink && (
+                      <a
+                        href={v.slack_permalink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sky-600 dark:text-sky-400 underline underline-offset-2"
+                      >
+                        Slack
+                      </a>
+                    )}
+                    {yaEnRuta ? (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                        En ruta
+                      </span>
+                    ) : tiendaObj ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="xs"
+                        className="h-6 px-1.5 text-[11px]"
+                        onClick={() => onAddStore(tiendaObj)}
+                      >
+                        + Agregar
+                      </Button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        )}
         {ruta.paradas.length === 0 ? (
           <Card className="h-full min-h-36 flex flex-col items-center justify-center border-dashed bg-card/40 px-4 py-6 text-center">
             <Path weight="duotone" className="mb-1.5 h-7 w-7 text-muted-foreground/50" />

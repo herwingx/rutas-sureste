@@ -102,6 +102,8 @@ flowchart LR
 | `GET` | `/api/bitacoras` | Lista las bitácoras semanales archivadas. |
 | `POST` | `/api/bitacoras` | Archiva una bitácora semanal generada (Comprobación / Anticipo / Ambas). |
 | `DELETE` | `/api/bitacoras` | Elimina una bitácora semanal archivada. |
+| `GET` | `/api/visitas-campo` | Lista los check-ins reportados por el Bot Telegram/Slack filtrados por `?fecha=&ingeniero=`. |
+| `POST` | `/api/visitas-campo` | Registra una visita de campo (llegada/mantenimiento/apertura con GPS y enlace de Slack). |
 
 ---
 
@@ -109,7 +111,9 @@ flowchart LR
 
 ### Esquema `rutas_sureste`
 - **`tiendas`**: Catálogo maestro (`~395` registros: tiendas, `CEDIS`, `CROSS DOCK`, `RESGUARDO` con ECO `0`).
-- **`ingenieros`**: Perfiles operativos, `@soyneto.com`, `auth_id`, `rol`, ficha vehicular (`automovil`, `placas`, `serie`, `rendimiento`, `costo_litro`, `tarjeta_gasolina`, `base_nombre`, `km_inicial_ultimo`).
+- **`ingenieros`**: Perfiles operativos, `@soyneto.com`, `auth_id`, `rol`, `telegram_id`, ficha vehicular (`automovil`, `placas`, `serie`, `rendimiento`, `costo_litro`, `tarjeta_gasolina`, `base_nombre`, `km_inicial_ultimo`).
+- **`bot_credenciales`**: Tabla privada (`RLS` forzado, solo `service_role`) para `slack_token` por `ingeniero_id`.
+- **`visitas_campo`**: Puente bidireccional Bot Telegram/Slack → Web (check-ins de llegada con GPS, hora y `slack_permalink`).
 - **`rutas_historial`**: Rutas diarias por ingeniero con paradas, desvíos, distancia total, litros e importe.
 - **`bitacoras_semanales`**: Respaldo de bitácoras semanales (semana, año, odómetros, dispersión, complementos, días de comprobación/anticipo).
 - **`cache_distancias`**: Caché global compartida de tramos (`clave`, `metros`, `segundos`, `polyline`).

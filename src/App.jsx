@@ -389,6 +389,36 @@ export default function App() {
   tramosRef.current = tramos;
   const tramosFirmaRef = useRef(estadoInicialRuta.tramosFirma);
   const [calculando, setCalculando] = useState(false);
+  const [visitasCampo, setVisitasCampo] = useState([]);
+  const visitasCacheRef = useRef(new Map());
+
+  useEffect(() => {
+    if (!userSession || !ruta.fecha || !ingenieroActivo) {
+      setVisitasCampo([]);
+      return;
+    }
+    const cacheKey = `${ruta.fecha}|${ingenieroActivo}`;
+    const cached = visitasCacheRef.current.get(cacheKey);
+    if (cached && Date.now() - cached.ts < 60_000) {
+      setVisitasCampo(cached.rows);
+      return;
+    }
+    let activo = true;
+    const qs = new URLSearchParams({ fecha: ruta.fecha, ingeniero: ingenieroActivo });
+    api('GET', `/api/visitas-campo?${qs.toString()}`)
+      .then((rows) => {
+        if (!activo) return;
+        const lista = Array.isArray(rows) ? rows : [];
+        visitasCacheRef.current.set(cacheKey, { ts: Date.now(), rows: lista });
+        setVisitasCampo(lista);
+      })
+      .catch(() => {
+        if (activo) setVisitasCampo([]);
+      });
+    return () => {
+      activo = false;
+    };
+  }, [userSession, ruta.fecha, ingenieroActivo]);
 
   const [sel, setSel] = useState(null);
   const [autoSaveOnPaste, setAutoSaveOnPaste] = useState(false);
@@ -590,7 +620,11 @@ export default function App() {
 
         let finalIng = Array.isArray(boot?.ingenieros) && boot.ingenieros.length > 0 ? boot.ingenieros : null;
         if (!finalIng) {
-          const { data } = await supabase.from('ingenieros').select('*');
+          const { data } = await supabase
+            .from('ingenieros')
+            .select(
+              'id,nombre,puesto,no_empleado,tarjeta_gasolina,automovil,placas,serie,ceco,region,rendimiento,costo_litro,base_nombre,domicilio_direccion,domicilio_link,km_inicial_ultimo,updated_at,auth_id,email,rol,region_id,base_tienda_id,telegram_id'
+            );
           if (data && data.length) finalIng = data;
         }
 
@@ -1711,6 +1745,7 @@ export default function App() {
                     onSaveAndNext={guardarYPasarSiguienteDia}
                     onSelectDay={seleccionarDiaSemana}
                     onCopyAnticipo={copiarAnticipoAComprobacion}
+                    visitasCampo={visitasCampo}
                   />
                 </div>
               )}
