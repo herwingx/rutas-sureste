@@ -12,7 +12,7 @@
  *   con orientación automática (`computeHeading`) hacia el pin de la sucursal.
  */
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, memo } from 'react';
 import { APIProvider, Map, AdvancedMarker, useMap, ColorScheme } from '@vis.gl/react-google-maps';
 import {
   CornersOut,
@@ -55,6 +55,17 @@ import { cn, decodePolyline, haversineM, rumboCardinal, pesos, duracion, api } f
  * Subcomponente que dibuja las polilíneas de la ruta activa o el vector de corrección GPS
  * directamente sobre la instancia nativa de Google Maps.
  */
+const polylineDecodeCache = new Map();
+function decodePolylineCached(encoded) {
+  if (!encoded) return [];
+  const cached = polylineDecodeCache.get(encoded);
+  if (cached) return cached;
+  const path = decodePolyline(encoded);
+  if (polylineDecodeCache.size > 200) polylineDecodeCache.clear();
+  polylineDecodeCache.set(encoded, path);
+  return path;
+}
+
 function RoutePolylines({ puntos, tramos, tab, sel, dark }) {
   const map = useMap();
   const linesRef = useRef([]);
@@ -69,7 +80,7 @@ function RoutePolylines({ puntos, tramos, tab, sel, dark }) {
       for (let i = 0; i < puntos.length - 1; i++) {
         const t = tramos[i];
         const path = t?.polyline
-          ? decodePolyline(t.polyline)
+          ? decodePolylineCached(t.polyline)
           : [
               { lat: puntos[i].lat, lng: puntos[i].lng },
               { lat: puntos[i + 1].lat, lng: puntos[i + 1].lng },
@@ -220,7 +231,7 @@ function MapCameraController({ tiendas, puntos, baseNombre, tab, sel, fitTrigger
   return null;
 }
 
-export function MapCanvas({
+export const MapCanvas = memo(function MapCanvas({
   mapsKey,
   tiendas,
   baseNombre,
@@ -1221,4 +1232,4 @@ export function MapCanvas({
       )}
     </div>
   );
-}
+});

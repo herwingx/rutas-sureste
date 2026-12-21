@@ -394,13 +394,13 @@ export default function App() {
 
   useEffect(() => {
     if (!userSession || !ruta.fecha || !ingenieroActivo) {
-      setVisitasCampo([]);
+      setVisitasCampo((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     const cacheKey = `${ruta.fecha}|${ingenieroActivo}`;
     const cached = visitasCacheRef.current.get(cacheKey);
     if (cached && Date.now() - cached.ts < 60_000) {
-      setVisitasCampo(cached.rows);
+      setVisitasCampo((prev) => (prev.length === 0 && cached.rows.length === 0 ? prev : cached.rows));
       return;
     }
     let activo = true;
@@ -410,10 +410,10 @@ export default function App() {
         if (!activo) return;
         const lista = Array.isArray(rows) ? rows : [];
         visitasCacheRef.current.set(cacheKey, { ts: Date.now(), rows: lista });
-        setVisitasCampo(lista);
+        setVisitasCampo((prev) => (prev.length === 0 && lista.length === 0 ? prev : lista));
       })
       .catch(() => {
-        if (activo) setVisitasCampo([]);
+        if (activo) setVisitasCampo((prev) => (prev.length === 0 ? prev : []));
       });
     return () => {
       activo = false;
@@ -1200,17 +1200,30 @@ export default function App() {
       });
 
       // Si hay algún día ya guardado en esa semana para ese modo, priorizar el día inicial o el primero con datos
-      const guardadaInicial = (historial || []).find((h) => {
-        const coincideIng = !h.ingeniero || !ingenieroActivo || h.ingeniero === ingenieroActivo;
-        const tipoRuta = h.tipo || 'comprobacion';
-        return h.fecha === fechaInicial && coincideIng && tipoRuta === nuevoModo;
+      const guardadaInicial = buscarRutaEnHistorial(historial, {
+        fecha: fechaInicial,
+        ingeniero: ingenieroActivo,
+        tipo: nuevoModo,
       });
+      const guardadaSemana =
+        guardadaInicial ||
+        ciclo.dias
+          .map((d) =>
+            buscarRutaEnHistorial(historial, {
+              fecha: d.fecha,
+              ingeniero: ingenieroActivo,
+              tipo: nuevoModo,
+            })
+          )
+          .find(Boolean) ||
+        null;
+      const fechaDestino = guardadaSemana?.fecha || fechaInicial;
 
-      seleccionarDiaSemana(fechaInicial, guardadaInicial || null, nuevoModo, true);
+      seleccionarDiaSemana(fechaDestino, guardadaSemana, nuevoModo, true);
       toast(
         nuevoModo === 'comprobacion'
-          ? `Comprobación · ${fechaMX(ciclo.dias[0]?.fecha || fechaInicial)}`
-          : `Anticipo · ${fechaMX(fechaInicial)}`
+          ? `Comprobación · ${fechaMX(fechaDestino)}`
+          : `Anticipo · ${fechaMX(fechaDestino)}`
       );
     },
     [modoOperativo, ruta.fecha, historial, ingenieroActivo, seleccionarDiaSemana, toast]
