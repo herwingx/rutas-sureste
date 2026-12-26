@@ -135,12 +135,12 @@ export function RouteBuilderTab({
     }
   });
 
+  // "Lunes actual (olvido)" es una excepción puntual de una semana, nunca debe quedar pegada en localStorage
   const [incluirLunesOlvido, setIncluirLunesOlvido] = useState(() => {
     try {
-      return localStorage.getItem('neto_incluir_lunes_olvido') === 'true';
-    } catch {
-      return false;
-    }
+      localStorage.removeItem('neto_incluir_lunes_olvido');
+    } catch {}
+    return false;
   });
 
   const [fechaSemanaBase, setFechaSemanaBase] = useState(
@@ -164,6 +164,7 @@ export function RouteBuilderTab({
     if (modoOperativo === 'anticipo' && ruta.fecha === cicloInfo.fechaProximoLunes) return;
     const dentroDeCiclo = cicloInfo.dias.some((d) => d.fecha === ruta.fecha);
     if (!dentroDeCiclo) {
+      setIncluirLunesOlvido(false);
       setFechaSemanaBase(ruta.fecha);
     }
   }, [ruta.fecha, modoOperativo, cicloInfo.dias, cicloInfo.fechaProximoLunes]);
@@ -184,13 +185,18 @@ export function RouteBuilderTab({
 
   const handleCambiarVarianteAnticipo = (nueva) => {
     setVarianteAnticipo(nueva);
+    // Al elegir Mar–Lun (ciclo_neto), garantizar inicio limpio en Martes sin arrastrar el Lunes previo
+    const nextOlvido = nueva === 'ciclo_neto' ? false : incluirLunesOlvido;
+    if (nueva === 'ciclo_neto' && incluirLunesOlvido) {
+      setIncluirLunesOlvido(false);
+    }
     try {
       localStorage.setItem('neto_variante_anticipo', nueva);
     } catch {}
     const nuevoCiclo = obtenerCicloOperativoNeto(cicloInfo.fechaLunesActual || fechaSemanaBase, {
       modo: 'anticipo',
       variante: nueva,
-      incluirLunesOlvido,
+      incluirLunesOlvido: nextOlvido,
     });
     if (!nuevoCiclo.dias.some((d) => d.fecha === ruta.fecha) && nuevoCiclo.dias[0]?.fecha) {
       onSelectDay?.(nuevoCiclo.dias[0].fecha);
@@ -200,9 +206,6 @@ export function RouteBuilderTab({
   const handleToggleLunesOlvido = () => {
     const next = !incluirLunesOlvido;
     setIncluirLunesOlvido(next);
-    try {
-      localStorage.setItem('neto_incluir_lunes_olvido', String(next));
-    } catch {}
     const nuevoCiclo = obtenerCicloOperativoNeto(cicloInfo.fechaLunesActual || fechaSemanaBase, {
       modo: 'anticipo',
       variante: varianteAnticipo,
@@ -516,14 +519,34 @@ export function RouteBuilderTab({
                   if (d.getDay() === 0 && varianteComprobacion === 'lun_dom') {
                     handleCambiarVarianteComprobacion('dom_sab');
                   }
-                } else if (modoOperativo === 'anticipo' && varianteAnticipo === 'ciclo_neto') {
-                  if (d.getDay() === 1 && !incluirLunesOlvido) {
-                    setIncluirLunesOlvido(true);
-                    try {
-                      localStorage.setItem('neto_incluir_lunes_olvido', 'true');
-                    } catch {}
+                  setFechaSemanaBase(fecha);
+                  onSelectDay?.(fecha);
+                  return;
+                }
+
+                if (modoOperativo === 'anticipo' && varianteAnticipo === 'ciclo_neto') {
+                  // Si eligió el Lun (+1) que cierra el ciclo actual, solo seleccionarlo sin cambiar de semana
+                  if (fecha === cicloInfo.fechaProximoLunes) {
+                    onSelectDay?.(fecha);
+                    return;
+                  }
+                  // Al cambiar a otra semana, apagar "Lunes actual (olvido)" para no arrastrar el lunes anterior
+                  if (incluirLunesOlvido) {
+                    setIncluirLunesOlvido(false);
+                  }
+                  setFechaSemanaBase(fecha);
+                  // Si eligió un Lunes en modo Mar–Lun, aterrizar en el Martes de esa nueva semana
+                  if (d.getDay() === 1) {
+                    const cicloNuevo = obtenerCicloOperativoNeto(fecha, {
+                      modo: 'anticipo',
+                      variante: 'ciclo_neto',
+                      incluirLunesOlvido: false,
+                    });
+                    onSelectDay?.(cicloNuevo.dias[0]?.fecha || fecha);
+                    return;
                   }
                 }
+
                 setFechaSemanaBase(fecha);
                 onSelectDay?.(fecha);
               }}

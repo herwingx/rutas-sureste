@@ -1175,13 +1175,13 @@ export default function App() {
       setModoOperativo(nuevoModo);
 
       let variante = nuevoModo === 'comprobacion' ? 'lun_dom' : 'ciclo_neto';
-      let incluirLunesOlvido = false;
+      const incluirLunesOlvido = false;
       try {
         if (nuevoModo === 'comprobacion') {
           variante = localStorage.getItem('neto_variante_comprobacion') || 'lun_dom';
         } else {
           variante = localStorage.getItem('neto_variante_anticipo') || 'ciclo_neto';
-          incluirLunesOlvido = localStorage.getItem('neto_incluir_lunes_olvido') === 'true';
+          localStorage.removeItem('neto_incluir_lunes_olvido');
         }
       } catch {}
 
