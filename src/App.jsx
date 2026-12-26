@@ -344,10 +344,15 @@ export default function App() {
         baseFin: guardada.baseFin !== false,
       };
       const baseNombre = guardada.baseNombre || ajustes.base;
+      const ingNormCache = (ingInicial || '').toUpperCase().trim();
       const baseCache =
         (baseNombre ? mapaCache.get(baseNombre) : null) ||
-        tiendasCache.find((t) => t.nombre.includes('RESGUARDO')) ||
-        tiendasCache[0] ||
+        tiendasCache.find(
+          (t) =>
+            t.nombre.toUpperCase().includes('RESGUARDO') &&
+            (t.ingeniero || '').toUpperCase().trim() === ingNormCache
+        ) ||
+        tiendasCache.find((t) => !t.nombre.toUpperCase().includes('RESGUARDO')) ||
         null;
       const ptsCache = construirPuntosParaFirma(rutaHidratada, baseCache, mapaCache);
       const tramosCache = Array.isArray(guardada.tramos) ? guardada.tramos : [];
@@ -461,13 +466,7 @@ export default function App() {
   );
   const porNombre = useMemo(() => new Map(tiendas.map((t) => [t.nombre, t])), [tiendas]);
 
-  useEffect(() => {
-    if (!tiendas.length) return;
-    if (!ajustes.base || !porNombre.has(ajustes.base)) {
-      const def = (tiendas.find((t) => t.nombre.includes('RESGUARDO')) || tiendas[0])?.nombre || '';
-      setAjustes((a) => ({ ...a, base: def }));
-    }
-  }, [tiendas, porNombre, ajustes.base]);
+  // La base (RESGUARDO) se asigna estrictamente según el propietario en el efecto de perfilActivo más abajo.
 
   useEffect(() => {
     localStorage.setItem('ruteo.ajustes', JSON.stringify(ajustes));
@@ -596,6 +595,49 @@ export default function App() {
       ingenieros[0]
     );
   }, [ingenieros, ingenieroActivo, userSession]);
+
+  // Guardián estricto de RESGUARDO por propietario: jamás asignar el RESGUARDO de otro ingeniero
+  useEffect(() => {
+    if (!tiendas.length) return;
+    const ingNorm = (perfilActivo?.nombre || ingenieroActivo || '').toUpperCase().trim();
+    const baseActualObj = ajustes.base ? porNombre.get(ajustes.base) : null;
+    const esResguardoAjeno = Boolean(
+      baseActualObj &&
+        baseActualObj.nombre.toUpperCase().includes('RESGUARDO') &&
+        baseActualObj.ingeniero &&
+        ingNorm &&
+        baseActualObj.ingeniero.toUpperCase().trim() !== ingNorm
+    );
+
+    // 1. Si el perfil tiene base_nombre asignado y existe en catálogo, asegurar que no quede pegado un resguardo ajeno ni vacío
+    if (
+      perfilActivo?.base_nombre &&
+      porNombre.has(perfilActivo.base_nombre) &&
+      (!ajustes.base || !baseActualObj || esResguardoAjeno)
+    ) {
+      setAjustes((a) => ({ ...a, base: perfilActivo.base_nombre }));
+      return;
+    }
+
+    // 2. Si la base actual no existe o pertenece a otro ingeniero, buscar ÚNICAMENTE su propio RESGUARDO o un hub público (CEDIS/CROSS DOCK)
+    if (!ajustes.base || !baseActualObj || (!isAdmin && esResguardoAjeno)) {
+      const miResguardo = tiendas.find(
+        (t) =>
+          t.nombre.toUpperCase().includes('RESGUARDO') &&
+          ingNorm &&
+          (t.ingeniero || '').toUpperCase().trim() === ingNorm
+      );
+      const hubPublico = tiendas.find(
+        (t) =>
+          !t.nombre.toUpperCase().includes('RESGUARDO') &&
+          (t.nombre.toUpperCase().includes('CEDIS') || t.nombre.toUpperCase().includes('CROSS'))
+      );
+      const def = (miResguardo || hubPublico || tiendas.find((t) => !t.nombre.toUpperCase().includes('RESGUARDO')))?.nombre || '';
+      if (def && def !== ajustes.base) {
+        setAjustes((a) => ({ ...a, base: def }));
+      }
+    }
+  }, [tiendas, porNombre, ajustes.base, perfilActivo, ingenieroActivo, isAdmin]);
 
   const perfilCompleto = useMemo(() => {
     return esFichaCompleta(perfilActivo);
@@ -2308,11 +2350,21 @@ export default function App() {
                     <SelectValue placeholder="Selecciona tienda base" />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
-                    {tiendas.map((t) => (
-                      <SelectItem key={t.nombre} value={t.nombre}>
-                        {t.nombre}
-                      </SelectItem>
-                    ))}
+                    {tiendas
+                      .filter((t) => {
+                        if (isAdmin) return true;
+                        if (!t.nombre.toUpperCase().includes('RESGUARDO')) return true;
+                        const dueno = (t.ingeniero || '').toUpperCase().trim();
+                        const ingNorm = (perfilActivo?.nombre || ingenieroActivo || '')
+                          .toUpperCase()
+                          .trim();
+                        return !dueno || (ingNorm && dueno === ingNorm);
+                      })
+                      .map((t) => (
+                        <SelectItem key={t.nombre} value={t.nombre}>
+                          {t.nombre}
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               </div>
