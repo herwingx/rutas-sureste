@@ -8,7 +8,7 @@
  */
 
 import { useMemo } from 'react';
-import { barX, barY, defineChart, dot, group } from '@tanstack/charts';
+import { barX, barY, defineChart, group, ruleY } from '@tanstack/charts';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal';
@@ -210,51 +210,66 @@ export function GraficaRankingEquipo({ equipoEficiencia = [] }) {
 }
 
 /**
- * Gráfica 3: Dispersión de Rutas Reales — Kilómetros (X) vs Gasto Real MXN (Y),
- * tamaño proporcional a paradas atendidas y color por estado de conciliación.
+ * Gráfica 3: Desviación Semanal (Ahorro vs Sobregiro en MXN).
+ * Barras divergentes desde $0: valores positivos (+) en rojo = sobregiro sobre el anticipo;
+ * valores negativos (−) en verde = ahorro / saldo a favor; dentro de ±5% en azul = en presupuesto.
  */
-export function GraficaDispersionEficiencia({ conciliacionDiaria = [] }) {
-  const puntos = useMemo(
+export function GraficaDesviacionSemanal({ serieSemanal = [] }) {
+  const filas = useMemo(
     () =>
-      conciliacionDiaria
-        .filter((d) => d.tieneReal && d.realKm > 0)
-        .slice(0, 120)
-        .map((d) => ({
-          ...d,
-          radio: Math.max(4, Math.min(12, Math.sqrt(Math.max(1, d.realParadas)) * 3.2)),
-          estadoLabel:
-            d.estado === 'sobregiro'
+      serieSemanal
+        .filter((s) => s.realDias > 0 && s.anticipoDias > 0)
+        .map((s) => ({
+          id: s.key,
+          semana: s.etiqueta,
+          semanaLarga: s.etiquetaLarga,
+          varianza: Math.round(Number(s.varianzaCosto) || 0),
+          anticipo: Math.round(Number(s.anticipoCosto) || 0),
+          real: Math.round(Number(s.realCosto) || 0),
+          categoria:
+            s.estado === 'sobregiro'
               ? 'Sobregiro'
-              : d.estado === 'ahorro'
+              : s.estado === 'ahorro'
                 ? 'Ahorro'
-                : d.estado === 'no_planeado'
-                  ? 'No planeado'
-                  : 'En presupuesto',
+                : 'En presupuesto',
         })),
-    [conciliacionDiaria]
+    [serieSemanal]
   );
+
+  const semanasDomain = useMemo(() => filas.map((f) => f.semana), [filas]);
+
+  const formatDelta = (v) => {
+    const n = Number(v) || 0;
+    const sign = n > 0 ? '+' : n < 0 ? '−' : '';
+    const abs = Math.abs(n);
+    if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(1)}k`;
+    return `${sign}$${Math.round(abs)}`;
+  };
 
   const definition = useMemo(
     () =>
       defineChart(({ width }) => ({
         marks: [
-          dot(puntos, {
-            x: 'realKm',
-            y: 'realCosto',
-            r: (d) => d.radio,
-            color: 'estadoLabel',
-            fillOpacity: 0.78,
-            strokeWidth: 1.5,
+          ruleY([0], {
+            stroke: 'currentColor',
+            strokeOpacity: 0.35,
+            strokeDasharray: '4 4',
+          }),
+          barY(filas, {
+            x: 'semana',
+            y1: 0,
+            y2: 'varianza',
+            color: 'categoria',
+            key: 'id',
+            inset: 4,
+            radius: { end: 5 },
           }),
         ],
         scales: {
           x: {
-            scale: scaleLinear,
-            nice: true,
-            grid: true,
+            scale: () => scaleBand().domain(semanasDomain).padding(0.28),
             axis: {
-              label: 'Km Reales por Ruta',
-              ticks: { count: width < 420 ? 4 : 6 },
+              label: width < 420 ? undefined : 'Semana ISO',
             },
           },
           y: {
@@ -262,10 +277,10 @@ export function GraficaDispersionEficiencia({ conciliacionDiaria = [] }) {
             nice: true,
             grid: true,
             axis: {
-              label: 'Gasto Real (MXN)',
+              label: 'Varianza (MXN)',
               ticks: {
                 count: width < 420 ? 4 : 6,
-                format: formatMXNK,
+                format: formatDelta,
               },
             },
           },
@@ -273,19 +288,20 @@ export function GraficaDispersionEficiencia({ conciliacionDiaria = [] }) {
         color: {
           scale: () =>
             scaleOrdinal()
-              .domain(['En presupuesto', 'Ahorro', 'Sobregiro', 'No planeado'])
-              .range(['#3b82f6', '#10b981', '#ef4444', '#a855f7']),
+              .domain(['Ahorro', 'En presupuesto', 'Sobregiro'])
+              .range(['#10b981', '#3b82f6', '#ef4444']),
         },
+        focus: 'nearest-x',
         tooltip,
       })),
-    [puntos]
+    [filas, semanasDomain]
   );
 
-  if (!puntos.length) {
+  if (!filas.length) {
     return (
       <div className="flex h-[240px] items-center justify-center rounded-lg border border-dashed border-border/70">
-        <TypographyMuted className="text-xs">
-          Guarda comprobaciones para analizar eficiencia de km vs gasto.
+        <TypographyMuted className="text-xs text-center px-4">
+          Se necesitan semanas con Anticipo y Comprobación registrados para calcular ahorro o sobregiro.
         </TypographyMuted>
       </div>
     );
@@ -295,25 +311,21 @@ export function GraficaDispersionEficiencia({ conciliacionDiaria = [] }) {
     <div className="w-full min-w-0">
       <div className="mb-2 flex flex-wrap items-center justify-end gap-3 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-          Ahorro
+          <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" />
+          Ahorro (−)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
-          En presupuesto
+          <span className="h-2.5 w-2.5 rounded-xs bg-blue-500" />
+          En presupuesto (±5%)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-          Sobregiro
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-purple-500" />
-          No planeado
+          <span className="h-2.5 w-2.5 rounded-xs bg-red-500" />
+          Sobregiro (+)
         </span>
       </div>
       <div className="w-full min-w-0 text-foreground">
         <Chart
-          ariaLabel="Dispersión de kilómetros reales contra gasto real en combustible por ruta"
+          ariaLabel="Desviación semanal en pesos mexicanos entre gasto real y anticipo"
           definition={definition}
           height={260}
           initialWidth={560}

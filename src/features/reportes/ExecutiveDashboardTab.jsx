@@ -64,7 +64,7 @@ import {
 import {
   GraficaConciliacionSemanal,
   GraficaRankingEquipo,
-  GraficaDispersionEficiencia,
+  GraficaDesviacionSemanal,
 } from '@/features/reportes/ReportesCharts';
 import {
   PERIODOS_REPORTE,
@@ -562,15 +562,15 @@ export function ExecutiveDashboardTab({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <TypographySmall className="font-semibold text-sm">
-                    Dispersión Km vs Gasto Real
+                    Desviación Semanal (Ahorro vs Sobregiro)
                   </TypographySmall>
                   <TypographyMuted className="text-[11px] block">
-                    Cada punto es una ruta comprobada; tamaño = paradas atendidas.
+                    Barras en rojo (+) indican sobregiro sobre el anticipo; en verde (−) indican ahorro.
                   </TypographyMuted>
                 </div>
-                <RoadHorizon weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+                <Scales weight="duotone" className="h-4 w-4 text-primary shrink-0" />
               </div>
-              <GraficaDispersionEficiencia conciliacionDiaria={analitica.conciliacionDiaria} />
+              <GraficaDesviacionSemanal serieSemanal={analitica.serieSemanal} />
             </Card>
           </div>
 

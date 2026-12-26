@@ -137,6 +137,7 @@ curl -sS -o /dev/null -w "HTTP %{http_code} | %{time_total}s\n" https://ruteo-ch
 
 ## 6. Documentación Relacionada
 
-- **[`docs/ROADMAP.md`](docs/ROADMAP.md)** — Lo realizado (`v2.1`), pendientes prioritarios (`Solicitudes de Complemento`, RLS, clonación semanal), visión ERP e ideas futuras.
-- **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)** — Diagrama completo v2.1, los 19 endpoints REST, estrategia de caché multi-usuario, esquemas Supabase y Excel corporativo.
+- **[`docs/ROADMAP.md`](docs/ROADMAP.md)** — Lo realizado (`v2.2`), pendientes prioritarios (`Solicitudes de Complemento`, RLS), visión ERP e ideas futuras.
+- **[`docs/GRAFICAS_TANSTACK.md`](docs/GRAFICAS_TANSTACK.md)** — Guía técnica completa de TanStack Charts (`@tanstack/charts`), guardrails (`color` en raíz) y catálogo de gráficas.
+- **[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)** — Diagrama completo, endpoints REST, estrategia de caché SWR/Serverless y modelo de datos.
 - **[`docs/INTEGRACION_BOT_SLACK.md`](docs/INTEGRACION_BOT_SLACK.md)** — Integración y flujo del bot de Slack.
