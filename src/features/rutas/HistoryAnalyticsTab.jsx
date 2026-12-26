@@ -21,8 +21,6 @@ import {
   FolderOpen,
   User,
   X,
-  CaretLeft,
-  CaretRight,
   MapPin,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
@@ -306,51 +304,8 @@ export function HistoryAnalyticsTab({
 
             <div className="flex items-center gap-2 text-xs text-muted-foreground ml-auto">
               <span className="tabular-nums">
-                {filtrados.length === 0
-                  ? '0 rutas'
-                  : `${rangoInicio}–${rangoFin} de ${filtrados.length}`}
+                {filtrados.length === 1 ? '1 ruta' : `${filtrados.length} rutas`}
               </span>
-              <Select
-                value={String(pageSize)}
-                onValueChange={(v) => setPageSize(Number(v))}
-              >
-                <SelectTrigger
-                  aria-label="Rutas por página"
-                  className="h-8 pointer-coarse:min-h-9 w-[104px] text-xs px-2.5"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="10">10 / pág</SelectItem>
-                  <SelectItem value="20">20 / pág</SelectItem>
-                  <SelectItem value="50">50 / pág</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {totalPages > 1 && (
-                <div className="hidden sm:inline-flex items-center gap-0.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-xs"
-                    aria-label="Página anterior"
-                    disabled={paginaSegura <= 1}
-                    onClick={() => irAPagina(paginaSegura - 1)}
-                  >
-                    <CaretLeft weight="bold" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-xs"
-                    aria-label="Página siguiente"
-                    disabled={paginaSegura >= totalPages}
-                    onClick={() => irAPagina(paginaSegura + 1)}
-                  >
-                    <CaretRight weight="bold" />
-                  </Button>
-                </div>
-              )}
             </div>
           </div>
 
@@ -618,11 +573,30 @@ export function HistoryAnalyticsTab({
             </div>
 
             {/* ================= PIE DE PAGINACIÓN SHADCN/UI ================= */}
-            {totalPages > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2.5 border-t border-border/60 bg-muted/20">
-                <TypographyMuted className="text-xs tabular-nums">
-                  Página {paginaSegura} de {totalPages} · {filtrados.length} rutas
-                </TypographyMuted>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 px-3 py-2.5 border-t border-border/60 bg-muted/20">
+              <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+                <span className="tabular-nums">
+                  Mostrando {rangoInicio}–{rangoFin} de {filtrados.length}
+                </span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(v) => setPageSize(Number(v))}
+                >
+                  <SelectTrigger
+                    aria-label="Rutas por página"
+                    className="h-8 pointer-coarse:min-h-9 w-[104px] text-xs px-2.5 bg-card"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10 / pág</SelectItem>
+                    <SelectItem value="20">20 / pág</SelectItem>
+                    <SelectItem value="50">50 / pág</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {totalPages > 1 && (
                 <Pagination className="w-auto mx-0">
                   <PaginationContent>
                     <PaginationItem>
@@ -657,8 +631,8 @@ export function HistoryAnalyticsTab({
                     </PaginationItem>
                   </PaginationContent>
                 </Pagination>
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </Card>
