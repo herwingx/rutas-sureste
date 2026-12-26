@@ -564,28 +564,68 @@ function construirHojaBitacora(ws, {
     }
   }
 
-  // Incrustar fotografías adjuntas dentro de los 3 recuadros oficiales (con ligero margen interno)
-  if (fotosIds?.odometro != null) {
-    ws.addImage(fotosIds.odometro, {
-      tl: { col: 8.08, row: 18.18 },
-      br: { col: 10.92, row: 30.82 },
+  // Incrustar fotografías adjuntas respetando su relación de aspecto (contain centrado) dentro de cada recuadro
+  const agregarFotoContenida = (fotoObj, { colStart, colEnd, rowStart, rowEnd, boxPxW, boxPxH }) => {
+    if (!fotoObj || fotoObj.id == null) return;
+    const padCol = 0.08;
+    const padRow = 0.18;
+    const availCols = colEnd - colStart - padCol * 2;
+    const availRows = rowEnd - rowStart - padRow * 2;
+    let c1 = colStart + padCol;
+    let c2 = colEnd - padCol;
+    let r1 = rowStart + padRow;
+    let r2 = rowEnd - padRow;
+
+    if (fotoObj.width > 0 && fotoObj.height > 0 && boxPxW > 0 && boxPxH > 0) {
+      const imgAspect = fotoObj.width / fotoObj.height;
+      const boxAspect = boxPxW / boxPxH;
+      if (imgAspect > boxAspect) {
+        // Imagen más ancha que el marco: ajustar alto y centrar verticalmente
+        const usedRows = availRows * (boxAspect / imgAspect);
+        const offsetRows = (availRows - usedRows) / 2;
+        r1 = rowStart + padRow + offsetRows;
+        r2 = r1 + usedRows;
+      } else {
+        // Imagen más alta que el marco: ajustar ancho y centrar horizontalmente
+        const usedCols = availCols * (imgAspect / boxAspect);
+        const offsetCols = (availCols - usedCols) / 2;
+        c1 = colStart + padCol + offsetCols;
+        c2 = c1 + usedCols;
+      }
+    }
+
+    ws.addImage(fotoObj.id, {
+      tl: { col: c1, row: r1 },
+      br: { col: c2, row: r2 },
       editAs: 'oneCell',
     });
-  }
-  if (fotosIds?.rendimiento != null) {
-    ws.addImage(fotosIds.rendimiento, {
-      tl: { col: 8.08, row: 33.18 },
-      br: { col: 10.92, row: 45.82 },
-      editAs: 'oneCell',
-    });
-  }
-  if (fotosIds?.ticket != null) {
-    ws.addImage(fotosIds.ticket, {
-      tl: { col: 12.08, row: 18.18 },
-      br: { col: 14.92, row: 41.82 },
-      editAs: 'oneCell',
-    });
-  }
+  };
+
+  // Medidas aproximadas en px de los 3 marcos según anchos de columna I:K / M:O y alturas de fila
+  agregarFotoContenida(fotosIds?.odometro, {
+    colStart: 8,
+    colEnd: 11,
+    rowStart: 18,
+    rowEnd: 31,
+    boxPxW: 320,
+    boxPxH: 250,
+  });
+  agregarFotoContenida(fotosIds?.rendimiento, {
+    colStart: 8,
+    colEnd: 11,
+    rowStart: 33,
+    rowEnd: 46,
+    boxPxW: 320,
+    boxPxH: 250,
+  });
+  agregarFotoContenida(fotosIds?.ticket, {
+    colStart: 12,
+    colEnd: 15,
+    rowStart: 18,
+    rowEnd: 42,
+    boxPxW: 320,
+    boxPxH: 460,
+  });
 
   // Fila 73: Total
   ws.getRow(73).height = 15.75;
@@ -749,7 +789,12 @@ export async function descargarBitacoraNetoExcel({
       base64 = match[2];
     }
     try {
-      return wb.addImage({ base64, extension: ext === 'png' ? 'png' : 'jpeg' });
+      const id = wb.addImage({ base64, extension: ext === 'png' ? 'png' : 'jpeg' });
+      return {
+        id,
+        width: typeof foto === 'object' ? Number(foto.width) || 0 : 0,
+        height: typeof foto === 'object' ? Number(foto.height) || 0 : 0,
+      };
     } catch {
       return null;
     }
@@ -810,7 +855,7 @@ export async function descargarBitacoraNetoExcel({
       dias: listaDiasAnticipo,
       puntosNuevos,
       logoImageId,
-      fotosIds: modo === 'anticipo' ? fotosIds : null,
+      fotosIds,
     });
   }
 

@@ -94,6 +94,8 @@ function comprimirFotoParaExcel(file, maxDim = 1200) {
         const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
         resolve({
           dataUrl,
+          width: w,
+          height: h,
           extension: 'jpeg',
           name: file.name || 'foto.jpg',
         });
@@ -1472,7 +1474,7 @@ export function BitacoraGeneratorModal({
                 </Badge>
               </div>
               <TypographyMuted className="text-[11px] block">
-                Se comprimen automáticamente y se incrustan en los recuadros oficiales (`Odómetro`, `Rendimiento`, `Ticket`) de la hoja de Comprobación.
+                Se comprimen automáticamente y se incrustan sin deformarse en los recuadros oficiales (`Odómetro`, `Rendimiento`, `Ticket`) de ambas hojas (`Comprobación` y `Anticipo`).
               </TypographyMuted>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
