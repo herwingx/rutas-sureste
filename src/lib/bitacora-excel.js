@@ -255,7 +255,7 @@ function construirHojaBitacora(ws, {
   // Fila 11: *Region
   setAsteriskLabel(ws.getCell('B11'), 'Region:');
   ws.mergeCells('C11:D11');
-  ws.getCell('C11').value = (ingeniero.region || 'TUXTLA').toUpperCase();
+  ws.getCell('C11').value = (ingeniero.region || 'SURESTE').toUpperCase();
   ws.getCell('C11').font = { name: FONT_NAME, size: 9, bold: true };
   ws.getCell('C11').alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getCell('C11').border = BORDER_BOTTOM_ONLY;
@@ -656,8 +656,8 @@ function construirHojaBitacora(ws, {
   obsCell.value = (
     observaciones ||
     (esHojaAnticipo
-      ? `${nombreHoja} PARA LA SEMANA ${semana} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'TUXTLA'}.`
-      : `${nombreHoja} DE RUTA SEMANA ${semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'TUXTLA'}.`)
+      ? `${nombreHoja} PARA LA SEMANA ${semana} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'SURESTE'}.`
+      : `${nombreHoja} DE RUTA SEMANA ${semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'SURESTE'}.`)
   ).toUpperCase();
   obsCell.font = { name: FONT_NAME, size: 12 };
   obsCell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
@@ -764,7 +764,7 @@ export async function descargarBitacoraNetoExcel({
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const nombreIng = (ingeniero?.nombre || 'HERWING EDUARDO VAZQUEZ MACIAS')
+  const nombreIng = (ingeniero?.nombre || 'INGENIERO')
     .trim()
     .replace(/\s+/g, ' ')
     .toUpperCase();

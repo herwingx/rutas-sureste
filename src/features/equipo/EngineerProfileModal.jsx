@@ -76,14 +76,14 @@ export function EngineerProfileModal({
   toast,
 }) {
   const [noEmpleado, setNoEmpleado] = useState('');
-  const [region, setRegion] = useState('TUXTLA');
+  const [region, setRegion] = useState('CHIAPAS');
   const [ceco, setCeco] = useState('108266');
-  const [automovil, setAutomovil] = useState('AVEO');
+  const [automovil, setAutomovil] = useState('');
   const [placas, setPlacas] = useState('');
   const [serie, setSerie] = useState('');
   const [tarjetaGasolina, setTarjetaGasolina] = useState('');
-  const [baseNombre, setBaseNombre] = useState('RESGUARDO TUXTLA');
-  const [kmInicial, setKmInicial] = useState('17374');
+  const [baseNombre, setBaseNombre] = useState('');
+  const [kmInicial, setKmInicial] = useState('');
   const [rendimiento, setRendimiento] = useState('12.5');
   const [costoLitro, setCostoLitro] = useState('23.99');
   const [creandoResguardo, setCreandoResguardo] = useState(false);
@@ -96,12 +96,12 @@ export function EngineerProfileModal({
       setNoEmpleado(perfil.no_empleado || '');
       setRegion(perfil.region || 'CHIAPAS');
       setCeco(perfil.ceco || '108266');
-      setAutomovil(perfil.automovil || 'AVEO');
+      setAutomovil(perfil.automovil || '');
       setPlacas(perfil.placas || '');
       setSerie(perfil.serie || '');
       setTarjetaGasolina(perfil.tarjeta_gasolina || '');
-      setBaseNombre(perfil.base_nombre || 'RESGUARDO TUXTLA');
-      setKmInicial(String(perfil.km_inicial_ultimo || '17374'));
+      setBaseNombre(perfil.base_nombre || '');
+      setKmInicial(perfil.km_inicial_ultimo ? String(perfil.km_inicial_ultimo) : '');
       setRendimiento(String(perfil.rendimiento || '12.5'));
       setCostoLitro(String(perfil.costo_litro || '23.99'));
       setCreandoResguardo(false);
@@ -180,7 +180,7 @@ export function EngineerProfileModal({
         nombre: perfil?.nombre,
         puesto: perfil?.puesto || 'INGENIERO DE SOPORTE TECNICO',
         no_empleado: noEmpleado.trim(),
-        region: region.trim().toUpperCase() || 'TUXTLA',
+        region: region.trim().toUpperCase() || 'SURESTE',
         ceco: ceco.trim() || '108266',
         automovil: automovil.trim().toUpperCase(),
         placas: placas.trim().toUpperCase(),

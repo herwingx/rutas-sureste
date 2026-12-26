@@ -72,7 +72,7 @@ import {
 } from '@/lib/utils';
 
 function construirTramosDeRuta(item, porNombre, baseDefault) {
-  const baseNombre = item.baseNombre || baseDefault || 'RESGUARDO TUXTLA';
+  const baseNombre = item.baseNombre || baseDefault || 'RESGUARDO';
   const baseTienda = porNombre.get(baseNombre);
   const pts = [];
   if (item.baseInicio !== false && baseTienda) {
@@ -131,23 +131,22 @@ export function BitacoraGeneratorModal({
 }) {
   const perfilActual = useMemo(() => {
     return (
-      ingenieros.find((i) => i.nombre === ingenieroActivo) ||
-      ingenieros[0] || {
-        nombre: 'HERWING EDUARDO VAZQUEZ MACIAS',
+      ingenieros.find((i) => i.nombre === ingenieroActivo) || {
+        nombre: ingenieroActivo || '',
         puesto: 'INGENIERO DE SOPORTE TECNICO',
-        no_empleado: '1221362',
-        tarjeta_gasolina: '5064490100458236',
-        automovil: 'AVEO',
-        placas: 'PEB-798-C',
-        serie: 'LZWPRMGN0TF108615',
-        ceco: '108266',
-        region: 'TUXTLA',
+        no_empleado: '',
+        tarjeta_gasolina: '',
+        automovil: '',
+        placas: '',
+        serie: '',
+        ceco: '',
+        region: 'SURESTE',
         rendimiento: ajustes.kmPorLitro || 12.5,
         costo_litro: ajustes.precioLitro || 23.99,
-        base_nombre: baseNombre || 'RESGUARDO TUXTLA',
+        base_nombre: baseNombre || '',
         domicilio_direccion: '',
         domicilio_link: '',
-        km_inicial_ultimo: 17374,
+        km_inicial_ultimo: 0,
       }
     );
   }, [ingenieros, ingenieroActivo, ajustes, baseNombre]);
@@ -170,7 +169,7 @@ export function BitacoraGeneratorModal({
   const [semana, setSemana] = useState(calcDef.semana);
   const [anio, setAnio] = useState(calcDef.anio);
 
-  const [kmInicial, setKmInicial] = useState(perfilActual.km_inicial_ultimo || 17374);
+  const [kmInicial, setKmInicial] = useState(Number(perfilActual.km_inicial_ultimo || 0));
   const [dispersion, setDispersion] = useState(0);
   const [complementos, setComplementos] = useState(0);
 
@@ -209,21 +208,22 @@ export function BitacoraGeneratorModal({
 
   const [obsAnticipo, setObsAnticipo] = useState(
     () =>
-      `ANTICIPO PARA LA SEMANA ${semanaAnticipo} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${perfilActual.region || 'TUXTLA'}.`
+      `ANTICIPO PARA LA SEMANA ${semanaAnticipo} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${perfilActual.region || 'SURESTE'}.`
   );
   const [obsComprobacion, setObsComprobacion] = useState(
     () =>
-      `COMPROBACION DE RUTA SEMANA ${calcDef.semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${perfilActual.region || 'TUXTLA'}.`
+      `COMPROBACION DE RUTA SEMANA ${calcDef.semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${perfilActual.region || 'SURESTE'}.`
   );
 
   useEffect(() => {
+    const regObs = formIng.region || perfilActual.region || 'SURESTE';
     setObsComprobacion(
-      `COMPROBACION DE RUTA SEMANA ${semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${perfilActual.region || 'TUXTLA'}.`
+      `COMPROBACION DE RUTA SEMANA ${semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${regObs}.`
     );
     setObsAnticipo(
-      `ANTICIPO PARA LA SEMANA ${semanaAnticipo} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${perfilActual.region || 'TUXTLA'}.`
+      `ANTICIPO PARA LA SEMANA ${semanaAnticipo} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${regObs}.`
     );
-  }, [semana, semanaAnticipo, perfilActual.region]);
+  }, [semana, semanaAnticipo, formIng.region, perfilActual.region]);
 
   const [incluirRutaActual, setIncluirRutaActual] = useState(true);
   const [mostrarTodasRutas, setMostrarTodasRutas] = useState(false);
@@ -248,9 +248,21 @@ export function BitacoraGeneratorModal({
     );
   }, [formIng]);
 
+  // Historial estrictamente aislado al ingeniero seleccionado en el modal
+  const historialDelIngeniero = useMemo(() => {
+    const ingObj = String(formIng.nombre || '').trim();
+    if (!ingObj) return [];
+    return (historial || []).filter((h) => h.ingeniero === ingObj);
+  }, [historial, formIng.nombre]);
+
+  // Base operativa real del ingeniero seleccionado (nunca usar la base de otro usuario)
+  const baseEfectiva = formIng.base_nombre || baseNombre || 'RESGUARDO';
+  const esMismoIngenieroEnCanvas =
+    Boolean(formIng.nombre) && formIng.nombre === ingenieroActivo;
+
   useEffect(() => {
     setFormIng(perfilActual);
-    setKmInicial(perfilActual.km_inicial_ultimo || 17374);
+    setKmInicial(Number(perfilActual.km_inicial_ultimo || 0));
   }, [perfilActual]);
 
   useEffect(() => {
@@ -272,7 +284,7 @@ export function BitacoraGeneratorModal({
     }
   }, [rutaActual?.fecha, rutaActual?.tipo]);
 
-  // Cargar lista de bitácoras guardadas al abrir el modal y auto-seleccionar días
+  // Cargar lista de bitácoras guardadas al abrir el modal y auto-seleccionar días del ingeniero activo
   useEffect(() => {
     if (open) {
       if (modoInicial) {
@@ -290,47 +302,45 @@ export function BitacoraGeneratorModal({
         ...cicloNetoModal.diasSemanaNatural.map((d) => d.fecha),
         ...(cicloNetoModal.fechaProximoLunes ? [cicloNetoModal.fechaProximoLunes] : []),
       ]);
-      const rutasComp = (historial || []).filter((h) => {
+      const rutasComp = historialDelIngeniero.filter((h) => {
         if (!h.fecha) return false;
-        const mismoIng = !h.ingeniero || !formIng.nombre || h.ingeniero === formIng.nombre;
         const tipoComp = h.tipo === 'comprobacion' || !h.tipo;
-        return mismoIng && tipoComp && fechasCompValidas.has(h.fecha);
+        return tipoComp && fechasCompValidas.has(h.fecha);
       });
       setIdsComprobacionSel(rutasComp.map((h) => h.id));
 
       // 2. Auto-seleccionar rutas para Anticipo (Semana siguiente: Ciclo Neto Mar a Sáb + Lunes próx)
       const fechasAntSiguiente = new Set(cicloNetoAnticipo.dias.map((d) => d.fecha));
       const fechasAntActual = new Set(cicloNetoModal.dias.map((d) => d.fecha));
-      const rutasAntSig = (historial || []).filter((h) => {
+      const rutasAntSig = historialDelIngeniero.filter((h) => {
         if (!h.fecha) return false;
-        const mismoIng = !h.ingeniero || !formIng.nombre || h.ingeniero === formIng.nombre;
-        return mismoIng && h.tipo === 'anticipo' && fechasAntSiguiente.has(h.fecha);
+        return h.tipo === 'anticipo' && fechasAntSiguiente.has(h.fecha);
       });
       const rutasAntFallback =
         rutasAntSig.length > 0
           ? rutasAntSig
-          : (historial || []).filter((h) => {
+          : historialDelIngeniero.filter((h) => {
               if (!h.fecha) return false;
-              const mismoIng = !h.ingeniero || !formIng.nombre || h.ingeniero === formIng.nombre;
-              return mismoIng && h.tipo === 'anticipo' && fechasAntActual.has(h.fecha);
+              return h.tipo === 'anticipo' && fechasAntActual.has(h.fecha);
             });
       setIdsAnticipoSel(rutasAntFallback.map((h) => h.id));
     }
-  }, [open, modoInicial, semana, anio, formIng.nombre, historial, cicloNetoModal, cicloNetoAnticipo]);
+  }, [open, modoInicial, semana, anio, historialDelIngeniero, cicloNetoModal, cicloNetoAnticipo]);
 
   // Días consolidados para COMPROBACION (hasta 7 días por hoja)
   const diasComprobacion = useMemo(() => {
     const lista = [];
 
     if (
+      esMismoIngenieroEnCanvas &&
       incluirRutaActual &&
       rutaActual?.paradas?.length > 0 &&
       rutaActual?.tipo !== 'anticipo'
     ) {
       const tramosAct = construirTramosDeRuta(
-        { ...rutaActual, baseNombre, tramos: tramosActuales },
+        { ...rutaActual, baseNombre: baseEfectiva, tramos: tramosActuales },
         porNombre,
-        baseNombre
+        baseEfectiva
       );
       lista.push({
         id: 'actual_comp',
@@ -342,10 +352,10 @@ export function BitacoraGeneratorModal({
     }
 
     for (const id of idsComprobacionSel) {
-      const h = historial.find((x) => x.id === id);
+      const h = historialDelIngeniero.find((x) => x.id === id);
       if (!h) continue;
-      if (incluirRutaActual && rutaActual?.id && rutaActual.id === h.id) continue;
-      const tramosH = construirTramosDeRuta(h, porNombre, baseNombre);
+      if (esMismoIngenieroEnCanvas && incluirRutaActual && rutaActual?.id && rutaActual.id === h.id) continue;
+      const tramosH = construirTramosDeRuta(h, porNombre, baseEfectiva);
       lista.push({
         id: h.id,
         fecha: h.fecha,
@@ -357,14 +367,14 @@ export function BitacoraGeneratorModal({
 
     return lista.sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 7);
   }, [
+    esMismoIngenieroEnCanvas,
     incluirRutaActual,
     rutaActual,
     tramosActuales,
     idsComprobacionSel,
-    historial,
+    historialDelIngeniero,
     porNombre,
-    baseNombre,
-    cicloNetoModal,
+    baseEfectiva,
   ]);
 
   // Días consolidados para ANTICIPO (Ciclo Neto con próximo lunes incluido)
@@ -372,14 +382,15 @@ export function BitacoraGeneratorModal({
     const lista = [];
 
     if (
+      esMismoIngenieroEnCanvas &&
       incluirRutaActual &&
       rutaActual?.paradas?.length > 0 &&
       rutaActual?.tipo === 'anticipo'
     ) {
       const tramosAct = construirTramosDeRuta(
-        { ...rutaActual, baseNombre, tramos: tramosActuales },
+        { ...rutaActual, baseNombre: baseEfectiva, tramos: tramosActuales },
         porNombre,
-        baseNombre
+        baseEfectiva
       );
       lista.push({
         id: 'actual_ant',
@@ -391,10 +402,10 @@ export function BitacoraGeneratorModal({
     }
 
     for (const id of idsAnticipoSel) {
-      const h = historial.find((x) => x.id === id);
+      const h = historialDelIngeniero.find((x) => x.id === id);
       if (!h) continue;
-      if (incluirRutaActual && rutaActual?.id && rutaActual.id === h.id) continue;
-      const tramosH = construirTramosDeRuta(h, porNombre, baseNombre);
+      if (esMismoIngenieroEnCanvas && incluirRutaActual && rutaActual?.id && rutaActual.id === h.id) continue;
+      const tramosH = construirTramosDeRuta(h, porNombre, baseEfectiva);
       lista.push({
         id: h.id,
         fecha: h.fecha,
@@ -406,15 +417,14 @@ export function BitacoraGeneratorModal({
 
     return lista.sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 7);
   }, [
+    esMismoIngenieroEnCanvas,
     incluirRutaActual,
     rutaActual,
     tramosActuales,
     idsAnticipoSel,
-    historial,
+    historialDelIngeniero,
     porNombre,
-    baseNombre,
-    cicloNetoModal,
-    cicloNetoAnticipo,
+    baseEfectiva,
   ]);
 
   // Detección automática de puntos especiales combinando ambas listas
@@ -824,7 +834,7 @@ export function BitacoraGeneratorModal({
                   <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
                     <span className="text-[11px] text-muted-foreground block truncate">No. Empleado · CECO</span>
                     <TypographyMono className="font-semibold text-xs tabular-nums truncate block mt-0.5">
-                      {formIng.no_empleado || 'S/N'} · {formIng.ceco || '108266'}
+                      {formIng.no_empleado || 'S/N'} · {formIng.ceco || 'S/N'}
                     </TypographyMono>
                   </div>
                   <div className="rounded-lg bg-card/80 px-2.5 py-2 border border-border/60 min-w-0">
@@ -1113,7 +1123,7 @@ export function BitacoraGeneratorModal({
                   </div>
 
                   <Card className="divide-y divide-border max-h-48 overflow-y-auto overflow-x-hidden min-w-0">
-                    {rutaActual?.paradas?.length > 0 && rutaActual?.tipo !== 'anticipo' && (
+                    {esMismoIngenieroEnCanvas && rutaActual?.paradas?.length > 0 && rutaActual?.tipo !== 'anticipo' && (
                       <div className="flex items-center justify-between gap-2 px-3 py-2 bg-primary/5 min-w-0">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Switch
@@ -1138,7 +1148,7 @@ export function BitacoraGeneratorModal({
                       </div>
                     )}
 
-                    {historial
+                    {historialDelIngeniero
                       .filter((h) => {
                         if (mostrarTodasRutas) return true;
                         const fechasCompValidas = new Set([
@@ -1273,7 +1283,7 @@ export function BitacoraGeneratorModal({
                   </div>
 
                   <Card className="divide-y divide-border max-h-48 overflow-y-auto overflow-x-hidden min-w-0">
-                    {rutaActual?.paradas?.length > 0 && rutaActual?.tipo === 'anticipo' && (
+                    {esMismoIngenieroEnCanvas && rutaActual?.paradas?.length > 0 && rutaActual?.tipo === 'anticipo' && (
                       <div className="flex items-center justify-between gap-2 px-3 py-2 bg-amber-500/10 min-w-0">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <Switch
@@ -1298,7 +1308,7 @@ export function BitacoraGeneratorModal({
                       </div>
                     )}
 
-                    {historial
+                    {historialDelIngeniero
                       .filter((h) => {
                         if (mostrarTodasRutas) return true;
                         const fechasAntValidas = new Set([
@@ -1444,91 +1454,106 @@ export function BitacoraGeneratorModal({
 
           {/* ================= PESTAÑA 2: HISTORIAL DE SEMANAS GUARDADAS ================= */}
           <TabsContent value="guardadas" className="space-y-3 pt-2">
-            {bitacorasGuardadas.length === 0 ? (
-              <Card className="p-8 text-center bg-muted/15 border-dashed">
-                <TypographyMuted className="text-xs">
-                  No hay bitácoras semanales archivadas todavía.
-                  Al generar o presionar "Archivar en Servidor" se guardarán aquí para descargarlas cuando quieras.
-                </TypographyMuted>
-              </Card>
-            ) : (
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {bitacorasGuardadas.map((b) => (
-                  <Card key={`${b.ingeniero}-${b.anio}-${b.semana}`} className="p-3 hover:border-primary/40 transition-colors">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <TypographySmall className="font-semibold">
-                            Semana {b.semana} ({b.anio})
-                          </TypographySmall>
-                          <Badge variant="outline" className="text-[11px]">
-                            {b.tipo === 'ambas'
-                              ? 'Anticipo + Comprobación'
-                              : b.tipo.toUpperCase()}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground truncate">
-                            {b.ingeniero.split(' ')[0]}
-                          </span>
-                        </div>
-                        <TypographyMuted className="text-[11px] mt-0.5">
-                          {b.total_km} km recorridos · {pesos(b.total_importe || 0)} · Odómetro ini: {Number(b.km_inicial || 0).toLocaleString()}
-                        </TypographyMuted>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          size="xs"
-                          onClick={() => {
-                            handleDescargarExcel({
-                              modo: b.tipo || 'ambas',
-                              ingeniero: formIng,
-                              semana: b.semana,
-                              kmInicial: b.km_inicial,
-                              rendimiento: b.rendimiento,
-                              costoLitro: b.costo_litro,
-                              dispersion: b.dispersion,
-                              complementos: b.complementos,
-                              observacionesAnticipo: b.observaciones_anticipo,
-                              observacionesComprobacion: b.observaciones_comprobacion,
-                              diasAnticipo: b.dias_anticipo || [],
-                              diasComprobacion: b.dias_comprobacion || [],
-                              puntosNuevos: b.puntos_nuevos || [],
-                            });
-                          }}
-                        >
-                          <DownloadSimple weight="bold" />
-                          Descargar .xlsx
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={async () => {
-                            await api('DELETE', '/api/bitacoras', {
-                              ingeniero: b.ingeniero,
-                              semana: b.semana,
-                              anio: b.anio,
-                            });
-                            setBitacorasGuardadas((prev) =>
-                              prev.filter(
-                                (x) =>
-                                  !(
-                                    x.ingeniero === b.ingeniero &&
-                                    x.semana === b.semana &&
-                                    x.anio === b.anio
-                                  )
-                              )
-                            );
-                            toast(`Bitácora Semana ${b.semana} eliminada`);
-                          }}
-                        >
-                          <Trash className="text-muted-foreground hover:text-destructive" />
-                        </Button>
-                      </div>
-                    </div>
+            {(() => {
+              const bitacorasVisibles = bitacorasGuardadas.filter(
+                (b) => !formIng.nombre || b.ingeniero === formIng.nombre
+              );
+              if (bitacorasVisibles.length === 0) {
+                return (
+                  <Card className="p-8 text-center bg-muted/15 border-dashed">
+                    <TypographyMuted className="text-xs">
+                      No hay bitácoras semanales archivadas todavía para {formIng.nombre || 'este ingeniero'}.
+                      Al generar o presionar "Archivar" se guardarán aquí para descargarlas cuando quieras.
+                    </TypographyMuted>
                   </Card>
-                ))}
-              </div>
-            )}
+                );
+              }
+              return (
+                <div className="space-y-2 max-h-96 overflow-y-auto">
+                  {bitacorasVisibles.map((b) => {
+                    const perfilBitacora =
+                      ingenieros.find((i) => i.nombre === b.ingeniero) || {
+                        ...formIng,
+                        nombre: b.ingeniero,
+                      };
+                    return (
+                      <Card key={`${b.ingeniero}-${b.anio}-${b.semana}`} className="p-3 hover:border-primary/40 transition-colors">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <TypographySmall className="font-semibold">
+                                Semana {b.semana} ({b.anio})
+                              </TypographySmall>
+                              <Badge variant="outline" className="text-[11px]">
+                                {b.tipo === 'ambas'
+                                  ? 'Anticipo + Comprobación'
+                                  : b.tipo.toUpperCase()}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground truncate">
+                                {b.ingeniero.split(' ')[0]}
+                              </span>
+                            </div>
+                            <TypographyMuted className="text-[11px] mt-0.5">
+                              {b.total_km} km recorridos · {pesos(b.total_importe || 0)} · Odómetro ini: {Number(b.km_inicial || 0).toLocaleString()}
+                            </TypographyMuted>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Button
+                              size="xs"
+                              onClick={() => {
+                                handleDescargarExcel({
+                                  modo: b.tipo || 'ambas',
+                                  ingeniero: perfilBitacora,
+                                  semana: b.semana,
+                                  kmInicial: b.km_inicial,
+                                  rendimiento: b.rendimiento,
+                                  costoLitro: b.costo_litro,
+                                  dispersion: b.dispersion,
+                                  complementos: b.complementos,
+                                  observacionesAnticipo: b.observaciones_anticipo,
+                                  observacionesComprobacion: b.observaciones_comprobacion,
+                                  diasAnticipo: b.dias_anticipo || [],
+                                  diasComprobacion: b.dias_comprobacion || [],
+                                  puntosNuevos: b.puntos_nuevos || [],
+                                });
+                              }}
+                            >
+                              <DownloadSimple weight="bold" />
+                              Descargar .xlsx
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={async () => {
+                                await api('DELETE', '/api/bitacoras', {
+                                  ingeniero: b.ingeniero,
+                                  semana: b.semana,
+                                  anio: b.anio,
+                                });
+                                setBitacorasGuardadas((prev) =>
+                                  prev.filter(
+                                    (x) =>
+                                      !(
+                                        x.ingeniero === b.ingeniero &&
+                                        x.semana === b.semana &&
+                                        x.anio === b.anio
+                                      )
+                                  )
+                                );
+                                toast(`Bitácora Semana ${b.semana} eliminada`);
+                              }}
+                            >
+                              <Trash className="text-muted-foreground hover:text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </TabsContent>
         </Tabs>
 

@@ -307,25 +307,28 @@ export function AdminTeamTab({
     try {
       toast?.('Generando Excel corporativo…');
       const ing = ingenieros.find((i) => i.nombre === b.ingeniero) || {
-        nombre: b.ingeniero,
-        automovil: 'AVEO',
-        placas: 'PEB-798-C',
-        serie: 'LZWPRMGN0TF108615',
-        no_empleado: '1221362',
-        ceco: '108266',
-        region: 'TUXTLA',
+        nombre: b.ingeniero || '',
+        automovil: '',
+        placas: '',
+        serie: '',
+        no_empleado: '',
+        ceco: '',
+        region: 'SURESTE',
         puesto: 'INGENIERO DE SOPORTE TECNICO',
-        tarjeta_gasolina: '5064490100458236',
+        tarjeta_gasolina: '',
       };
 
       await descargarBitacoraNetoExcel({
         modo: b.tipo || 'ambas',
+        esComplemento: Boolean(b.es_complemento),
         ingeniero: ing,
         semana: b.semana,
+        semanaComprobacion: b.semana,
+        semanaAnticipo: b.semana_anticipo || undefined,
         anio: b.anio || new Date().getFullYear(),
         kmInicial: b.km_inicial || 0,
-        rendimiento: b.rendimiento || 12.5,
-        costoLitro: b.costo_litro || 23.99,
+        rendimiento: b.rendimiento || ing.rendimiento || 12.5,
+        costoLitro: b.costo_litro || ing.costo_litro || 23.99,
         dispersion: b.dispersion || 0,
         complementos: b.complementos || 0,
         observacionesAnticipo: b.observaciones_anticipo || '',

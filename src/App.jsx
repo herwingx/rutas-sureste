@@ -1955,7 +1955,11 @@ export default function App() {
                   <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
                     <Suspense fallback={<ModuleSkeleton />}>
                       <HistoryAnalyticsTab
-                        historial={historial}
+                        historial={
+                          isAdmin
+                            ? historial
+                            : historial.filter((h) => h.ingeniero === ingenieroActivo)
+                        }
                         onOpenBitacora={abrirBitacoraConModo}
                         onLoadHistory={(h, comoNueva) => {
                           cargarRutaDeHistorial(h, comoNueva ? hoy() : null);
