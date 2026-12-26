@@ -85,12 +85,12 @@ export function GraficaConciliacionSemanal({ serieSemanal = [] }) {
               },
             },
           },
-          color: {
-            scale: () =>
-              scaleOrdinal()
-                .domain(['Anticipo', 'Comprobación'])
-                .range(['#f59e0b', '#10b981']),
-          },
+        },
+        color: {
+          scale: () =>
+            scaleOrdinal()
+              .domain(['Anticipo', 'Comprobación'])
+              .range(['#f59e0b', '#10b981']),
         },
         focus: 'group-x',
         tooltip,
@@ -269,12 +269,12 @@ export function GraficaDispersionEficiencia({ conciliacionDiaria = [] }) {
               },
             },
           },
-          color: {
-            scale: () =>
-              scaleOrdinal()
-                .domain(['En presupuesto', 'Ahorro', 'Sobregiro', 'No planeado'])
-                .range(['#3b82f6', '#10b981', '#ef4444', '#a855f7']),
-          },
+        },
+        color: {
+          scale: () =>
+            scaleOrdinal()
+              .domain(['En presupuesto', 'Ahorro', 'Sobregiro', 'No planeado'])
+              .range(['#3b82f6', '#10b981', '#ef4444', '#a855f7']),
         },
         tooltip,
       })),
