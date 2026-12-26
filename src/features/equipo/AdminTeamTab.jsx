@@ -34,6 +34,8 @@ import {
   ArrowsClockwise,
   Database,
   ArrowSquareOut,
+  MagnifyingGlass,
+  X,
 } from '@phosphor-icons/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -41,6 +43,24 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
 import {
   Dialog,
   DialogContent,
@@ -64,7 +84,17 @@ import {
 import { supabase } from '@/lib/supabase';
 import { ResguardoInlineForm } from '@/features/equipo/ResguardoInlineForm';
 import { descargarBitacoraNetoExcel } from '@/lib/bitacora-excel';
-import { pesos, cn, api } from '@/lib/utils';
+import { pesos, cn, api, norm } from '@/lib/utils';
+
+function obtenerPaginasVisibles(actual, total) {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  const out = [1];
+  if (actual > 3) out.push('el-l');
+  for (let i = Math.max(2, actual - 1); i <= Math.min(total - 1, actual + 1); i++) out.push(i);
+  if (actual < total - 2) out.push('el-r');
+  out.push(total);
+  return out;
+}
 
 export function AdminTeamTab({
   ingenieros,
@@ -85,6 +115,59 @@ export function AdminTeamTab({
   const [bitacorasGlobales, setBitacorasGlobales] = useState([]);
   const [cargandoBitacoras, setCargandoBitacoras] = useState(false);
   const [filtroIngenieroBitacora, setFiltroIngenieroBitacora] = useState('todos');
+  const [filtroAnioBitacora, setFiltroAnioBitacora] = useState('todos');
+  const [filtroTipoBitacora, setFiltroTipoBitacora] = useState('todos'); // 'todos' | 'ambas' | 'comprobacion' | 'anticipo' | 'complemento'
+  const [qBitacora, setQBitacora] = useState('');
+  const [pageBitacora, setPageBitacora] = useState(1);
+  const [pageSizeBitacora, setPageSizeBitacora] = useState(10);
+
+  const aniosBitacoras = useMemo(() => {
+    const set = new Set();
+    bitacorasGlobales.forEach((b) => set.add(String(b.anio || 2026)));
+    return Array.from(set).sort((a, b) => Number(b) - Number(a));
+  }, [bitacorasGlobales]);
+
+  const bitacorasFiltradas = useMemo(() => {
+    const nq = norm(qBitacora);
+    return bitacorasGlobales.filter((b) => {
+      if (filtroIngenieroBitacora !== 'todos' && b.ingeniero !== filtroIngenieroBitacora) {
+        return false;
+      }
+      if (filtroAnioBitacora !== 'todos' && String(b.anio || 2026) !== filtroAnioBitacora) {
+        return false;
+      }
+      if (filtroTipoBitacora === 'complemento') {
+        if (!b.es_complemento) return false;
+      } else if (filtroTipoBitacora !== 'todos' && (b.tipo || 'ambas') !== filtroTipoBitacora) {
+        return false;
+      }
+      if (!nq) return true;
+      return norm(
+        `semana ${b.semana} s${b.semana} ${b.anio || 2026} ${b.ingeniero || ''} ${b.tipo || ''} ${b.es_complemento ? 'complemento' : ''}`
+      ).includes(nq);
+    });
+  }, [
+    bitacorasGlobales,
+    filtroIngenieroBitacora,
+    filtroAnioBitacora,
+    filtroTipoBitacora,
+    qBitacora,
+  ]);
+
+  const totalPagesBitacoras = Math.max(1, Math.ceil(bitacorasFiltradas.length / pageSizeBitacora));
+  const pageBitacoraSegura = Math.min(pageBitacora, totalPagesBitacoras);
+  const bitacorasPaginadas = useMemo(() => {
+    const start = (pageBitacoraSegura - 1) * pageSizeBitacora;
+    return bitacorasFiltradas.slice(start, start + pageSizeBitacora);
+  }, [bitacorasFiltradas, pageBitacoraSegura, pageSizeBitacora]);
+
+  const rangoBitInicio =
+    bitacorasFiltradas.length === 0 ? 0 : (pageBitacoraSegura - 1) * pageSizeBitacora + 1;
+  const rangoBitFin = Math.min(pageBitacoraSegura * pageSizeBitacora, bitacorasFiltradas.length);
+
+  useEffect(() => {
+    setPageBitacora(1);
+  }, [filtroIngenieroBitacora, filtroAnioBitacora, filtroTipoBitacora, qBitacora, pageSizeBitacora]);
 
   // Control de nuevos registros
   const [permitirRegistros, setPermitirRegistros] = useState(true);
@@ -740,44 +823,141 @@ export function AdminTeamTab({
         </div>
       )}
 
-      {/* ================= VISTA 2: BITÁCORAS EN NUBE ================= */}
+      {/* ================= VISTA 2: BITÁCORAS EN NUBE (DATA TABLE + PAGINACIÓN) ================= */}
       {subTab === 'bitacoras' && (
-        <div className="space-y-3 min-w-0">
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <Select
-              value={filtroIngenieroBitacora}
-              onValueChange={setFiltroIngenieroBitacora}
-            >
-              <SelectTrigger size="sm" className="bg-card text-xs flex-1 min-w-0">
-                <SelectValue placeholder="Todos los ingenieros" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos los ingenieros</SelectItem>
-                {ingenieros.map((ing) => (
-                  <SelectItem key={ing.nombre} value={ing.nombre}>
-                    {ing.nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <Card className="overflow-hidden min-w-0">
+          {/* Toolbar de filtros (arriba solo filtros) */}
+          <div className="p-3 space-y-2.5 border-b border-border/60">
+            <div className="flex flex-col sm:flex-row gap-2 min-w-0">
+              <div className="relative flex-1 min-w-0">
+                <MagnifyingGlass
+                  weight="bold"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
+                />
+                <Input
+                  size="sm"
+                  value={qBitacora}
+                  onChange={(e) => setQBitacora(e.target.value)}
+                  placeholder="Buscar por semana (ej. S52), ingeniero o año…"
+                  className="pl-8 pr-8"
+                />
+                {qBitacora && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Limpiar búsqueda"
+                    onClick={() => setQBitacora('')}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground hover:text-foreground"
+                  >
+                    <X weight="bold" className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={cargarBitacorasGlobales}
-              disabled={cargandoBitacoras}
-              className="shrink-0 bg-card"
-            >
-              <ClockCounterClockwise
-                weight="duotone"
-                className={cn('h-3.5 w-3.5', cargandoBitacoras && 'animate-spin')}
-              />
-              <span>Actualizar</span>
-            </Button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Select value={filtroAnioBitacora} onValueChange={setFiltroAnioBitacora}>
+                  <SelectTrigger size="sm" className="w-[122px] bg-background text-xs">
+                    <SelectValue placeholder="Año" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos los años</SelectItem>
+                    {aniosBitacoras.map((anioOpt) => (
+                      <SelectItem key={anioOpt} value={anioOpt}>
+                        Año {anioOpt}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={filtroIngenieroBitacora}
+                  onValueChange={setFiltroIngenieroBitacora}
+                >
+                  <SelectTrigger size="sm" className="bg-background text-xs w-[195px]">
+                    <SelectValue placeholder="Todos los ingenieros" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos los ingenieros</SelectItem>
+                    {ingenieros.map((ing) => (
+                      <SelectItem key={ing.nombre} value={ing.nombre}>
+                        {ing.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={cargarBitacorasGlobales}
+                  disabled={cargandoBitacoras}
+                  className="shrink-0 bg-background"
+                >
+                  <ClockCounterClockwise
+                    weight="duotone"
+                    className={cn('h-3.5 w-3.5', cargandoBitacoras && 'animate-spin')}
+                  />
+                  <span>Actualizar</span>
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Tabs value={filtroTipoBitacora} onValueChange={setFiltroTipoBitacora}>
+                  <TabsList className="h-8 flex-wrap">
+                    <TabsTrigger value="todos" className="text-xs px-2.5">
+                      Todas
+                    </TabsTrigger>
+                    <TabsTrigger value="ambas" className="text-xs px-2.5">
+                      Completa
+                    </TabsTrigger>
+                    <TabsTrigger value="comprobacion" className="text-xs px-2.5">
+                      Comprobación
+                    </TabsTrigger>
+                    <TabsTrigger value="anticipo" className="text-xs px-2.5">
+                      Anticipo
+                    </TabsTrigger>
+                    <TabsTrigger value="complemento" className="text-xs px-2.5">
+                      Complemento
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+
+                {(qBitacora ||
+                  filtroIngenieroBitacora !== 'todos' ||
+                  filtroAnioBitacora !== 'todos' ||
+                  filtroTipoBitacora !== 'todos') && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      setQBitacora('');
+                      setFiltroIngenieroBitacora('todos');
+                      setFiltroAnioBitacora('todos');
+                      setFiltroTipoBitacora('todos');
+                    }}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <X weight="bold" className="h-3 w-3" />
+                    Limpiar
+                  </Button>
+                )}
+              </div>
+
+              <span className="text-xs text-muted-foreground tabular-nums ml-auto">
+                {bitacorasFiltradas.length === 1
+                  ? '1 bitácora'
+                  : `${bitacorasFiltradas.length} bitácoras`}
+              </span>
+            </div>
           </div>
 
           {bitacorasGlobales.length === 0 ? (
-            <Card className="p-6 text-center space-y-3">
+            <div className="p-8 text-center space-y-3">
               <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                 <FileXls weight="duotone" className="h-6 w-6" />
               </div>
@@ -792,55 +972,231 @@ export function AdminTeamTab({
               {onOpenBitacoraModal && (
                 <Button
                   size="sm"
+                  variant="emerald"
                   onClick={() => onOpenBitacoraModal('comprobacion')}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
                   <FileXls weight="bold" className="h-4 w-4" />
                   <span>Generar bitácora semanal (.xlsx)</span>
                 </Button>
               )}
-            </Card>
+            </div>
+          ) : bitacorasFiltradas.length === 0 ? (
+            <div className="p-8 text-center space-y-2">
+              <TypographySmall className="font-semibold block">
+                Sin coincidencias con los filtros actuales
+              </TypographySmall>
+              <TypographyMuted className="text-xs block">
+                Prueba cambiando el año, ingeniero o modalidad.
+              </TypographyMuted>
+            </div>
           ) : (
-            <div className="space-y-2.5">
-              {bitacorasGlobales
-                .filter(
-                  (b) =>
-                    filtroIngenieroBitacora === 'todos' || b.ingeniero === filtroIngenieroBitacora
-                )
-                .map((b) => (
-                  <Card key={`${b.ingeniero}-${b.anio}-${b.semana}`} className="p-3.5">
-                    <div className="flex items-center justify-between gap-2 min-w-0">
+            <>
+              {/* Vista Escritorio (md+): Data Table shadcn/ui */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/30 hover:bg-muted/30">
+                      <TableHead className="w-[155px] text-[11px] uppercase tracking-wider">
+                        Semana / Año
+                      </TableHead>
+                      <TableHead className="text-[11px] uppercase tracking-wider">
+                        Ingeniero
+                      </TableHead>
+                      <TableHead className="w-[175px] text-[11px] uppercase tracking-wider">
+                        Modalidad
+                      </TableHead>
+                      <TableHead className="w-[160px] text-right text-[11px] uppercase tracking-wider">
+                        Km / Importe
+                      </TableHead>
+                      <TableHead className="w-[140px] text-right text-[11px] uppercase tracking-wider">
+                        Archivo
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {bitacorasPaginadas.map((b) => {
+                      const tipo = b.tipo || 'ambas';
+                      const tipoLabel =
+                        tipo === 'ambas'
+                          ? 'Completa'
+                          : tipo === 'anticipo'
+                            ? 'Anticipo'
+                            : 'Comprobación';
+                      const tipoCls =
+                        tipo === 'anticipo'
+                          ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                          : tipo === 'comprobacion'
+                            ? 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                            : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
+
+                      return (
+                        <TableRow
+                          key={`${b.ingeniero}-${b.anio}-${b.semana}-${b.tipo || 'ambas'}-${b.es_complemento ? 'c' : 'n'}`}
+                        >
+                          <TableCell className="py-2.5 font-mono text-xs font-semibold tabular-nums">
+                            Sem. {b.semana} · {b.anio || 2026}
+                          </TableCell>
+                          <TableCell className="py-2.5 text-xs font-medium text-foreground">
+                            {b.ingeniero}
+                          </TableCell>
+                          <TableCell className="py-2.5">
+                            <div className="flex items-center flex-wrap gap-1">
+                              <Badge variant="outline" className={cn('text-[11px] px-1.5 py-0', tipoCls)}>
+                                {tipoLabel}
+                              </Badge>
+                              {b.es_complemento && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px] px-1.5 py-0 border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-400"
+                                >
+                                  Complemento
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-2.5 text-right font-mono tabular-nums">
+                            <div className="text-xs font-semibold text-foreground">
+                              {pesos(b.total_importe || 0)}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {Number(b.total_km || 0).toLocaleString('es-MX')} km
+                              {Number(b.dispersion || 0) > 0 && ` · Disp. ${pesos(b.dispersion)}`}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-2.5 text-right">
+                            <Button
+                              size="xs"
+                              variant="emerald"
+                              className="gap-1 text-[11px] h-7 px-2.5"
+                              onClick={() => handleDescargarBitacora(b)}
+                            >
+                              <DownloadSimple weight="bold" className="h-3.5 w-3.5" />
+                              <span>Excel (.xlsx)</span>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Vista Móvil (< md): Tarjetas compactas táctiles */}
+              <div className="md:hidden divide-y divide-border/60">
+                {bitacorasPaginadas.map((b) => {
+                  const tipo = b.tipo || 'ambas';
+                  const tipoLabel =
+                    tipo === 'ambas'
+                      ? 'Completa'
+                      : tipo === 'anticipo'
+                        ? 'Anticipo'
+                        : 'Comprobación';
+                  return (
+                    <div
+                      key={`${b.ingeniero}-${b.anio}-${b.semana}-${b.tipo || 'ambas'}-${b.es_complemento ? 'c' : 'n'}`}
+                      className="p-3 flex items-center justify-between gap-2 min-w-0"
+                    >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-xs">
-                            Semana {b.semana} ({b.anio || 2026})
+                          <span className="font-mono font-semibold text-xs tabular-nums">
+                            Sem. {b.semana} · {b.anio || 2026}
                           </span>
                           <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
-                            {b.tipo === 'ambas' ? 'Completa' : b.tipo}
+                            {tipoLabel}
                           </Badge>
+                          {b.es_complemento && (
+                            <Badge variant="outline" className="text-[11px] px-1.5 py-0">
+                              Complemento
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-xs font-medium text-foreground truncate mt-1">
                           {b.ingeniero}
                         </p>
-                        <TypographyMuted className="text-[11px]">
-                          {b.total_km} km · {pesos(b.total_importe || 0)}
+                        <TypographyMuted className="text-[11px] font-mono tabular-nums">
+                          {Number(b.total_km || 0).toLocaleString('es-MX')} km · {pesos(b.total_importe || 0)}
                         </TypographyMuted>
                       </div>
 
                       <Button
-                        size="sm"
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-xs shrink-0"
+                        size="xs"
+                        variant="emerald"
+                        className="gap-1 shrink-0"
                         onClick={() => handleDescargarBitacora(b)}
                       >
                         <DownloadSimple weight="bold" className="h-3.5 w-3.5" />
-                        <span>Excel (.xlsx)</span>
+                        <span>.xlsx</span>
                       </Button>
                     </div>
-                  </Card>
-                ))}
-            </div>
+                  );
+                })}
+              </div>
+
+              {/* Pie de tabla: Paginación consolidada shadcn/ui */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 px-3 py-2.5 border-t border-border/60 bg-muted/20">
+                <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+                  <span className="tabular-nums">
+                    Mostrando {rangoBitInicio}–{rangoBitFin} de {bitacorasFiltradas.length}
+                  </span>
+                  <Select
+                    value={String(pageSizeBitacora)}
+                    onValueChange={(v) => setPageSizeBitacora(Number(v))}
+                  >
+                    <SelectTrigger
+                      aria-label="Bitácoras por página"
+                      className="h-8 pointer-coarse:min-h-9 w-[104px] text-xs px-2.5 bg-card"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="10">10 / pág</SelectItem>
+                      <SelectItem value="20">20 / pág</SelectItem>
+                      <SelectItem value="50">50 / pág</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {totalPagesBitacoras > 1 && (
+                  <Pagination className="w-auto mx-0">
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious
+                          disabled={pageBitacoraSegura <= 1}
+                          onClick={() => setPageBitacora(Math.max(1, pageBitacoraSegura - 1))}
+                        />
+                      </PaginationItem>
+                      {obtenerPaginasVisibles(pageBitacoraSegura, totalPagesBitacoras).map(
+                        (item, idx) =>
+                          typeof item === 'string' ? (
+                            <PaginationItem key={`${item}-${idx}`}>
+                              <PaginationEllipsis />
+                            </PaginationItem>
+                          ) : (
+                            <PaginationItem key={item}>
+                              <PaginationLink
+                                isActive={item === pageBitacoraSegura}
+                                onClick={() => setPageBitacora(item)}
+                              >
+                                {item}
+                              </PaginationLink>
+                            </PaginationItem>
+                          )
+                      )}
+                      <PaginationItem>
+                        <PaginationNext
+                          disabled={pageBitacoraSegura >= totalPagesBitacoras}
+                          onClick={() =>
+                            setPageBitacora(Math.min(totalPagesBitacoras, pageBitacoraSegura + 1))
+                          }
+                        />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                )}
+              </div>
+            </>
           )}
-        </div>
+        </Card>
       )}
 
       {/* ================= VISTA 3: COBERTURA GPS POR INGENIERO ================= */}
