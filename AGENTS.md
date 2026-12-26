@@ -104,25 +104,29 @@
    - **NO** agregar `manualChunks` separando `react`/`@radix-ui` en Vite 8 (Rolldown genera dependencias circulares). Mantener el code-splitting automático con `React.lazy` + `await import('exceljs')` y `target: 'es2020'`.
    - Usar **únicamente primitivos shadcn/ui** (`src/components/ui/*`), **0 `<input>/<select>/<textarea>` nativos**, **0 micro-fuentes `< 11px`**, y respetar `pointer-coarse` táctil + `text-base` en inputs móviles (anti-zoom iOS Safari).
    - En `vercel.json`, mantener `Cache-Control: no-cache, no-store, must-revalidate` en `/` y `/*.html`, y excluir `/assets/` e `/icons/` del rewrite SPA para evitar errores MIME `text/html` en módulos ES.
-7. **Flujo de entrega y verificación visual:**
-   - Correr `npm run build` (0 errores), `git commit` + `git push origin main`, desplegar con `npx --yes vercel --prod --yes` y, para cambios visuales, verificar en múltiples viewports (`320px`, `390px`, `768px`, `1440px`) con el MCP **`responsively`** (o `chrome-devtools-mcp`).
+7. **Gestor de paquetes (`pnpm`) y flujo de entrega:**
+   - Usar siempre **`pnpm`** (`pnpm-lock.yaml` es el lockfile único; **NO** usar `npm install` ni generar `package-lock.json`).
+   - Correr `pnpm build` (0 errores), `git commit` + `git push origin main` (auto-despliega en Vercel) y verificar que el deployment quede `READY`.
 
 ---
 
 ## 5. Comandos Esenciales
 
 ```bash
+# Instalar dependencias (gestor oficial: pnpm)
+pnpm install
+
 # Desarrollo local (Vite + API middleware en http://localhost:5173)
-npm run dev
+pnpm dev
 
 # Build de producción (verificación obligatoria)
-npm run build
+pnpm build
 
 # Servidor local de producción (http://localhost:3000)
-npm start
+pnpm start
 
 # Despliegue directo a producción en Vercel
-npx --yes vercel --prod --yes
+pnpm dlx vercel --prod --yes
 
 # Verificar salud de arranque y telemetría en producción
 curl -sS https://ruteo-chiapas.vercel.app/api/usage
