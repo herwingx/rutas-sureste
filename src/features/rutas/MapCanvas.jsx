@@ -1109,9 +1109,12 @@ export const MapCanvas = memo(function MapCanvas({
                 }
 
                 const pos =
-                  esSel && sel.lat != null
+                  esSel && Number.isFinite(sel.lat) && Number.isFinite(sel.lng)
                     ? { lat: sel.lat, lng: sel.lng }
                     : { lat: t.lat, lng: t.lng };
+                if (!Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) {
+                  return null;
+                }
                 const mostrarLbl = showLabels || esSel || Boolean(nums) || esHubLogistico;
 
                 return (
@@ -1300,7 +1303,7 @@ export const MapCanvas = memo(function MapCanvas({
 
               {tab === 'ruta' &&
                 ruta.paradas.map((p, idx) =>
-                  p.temporal ? (
+                  p.temporal && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? (
                     <AdvancedMarker
                       key={`temp-${idx}`}
                       position={{ lat: p.lat, lng: p.lng }}

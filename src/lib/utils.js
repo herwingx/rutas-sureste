@@ -375,7 +375,12 @@ export const duracion = (s) => {
  * @returns {{ lat: number, lng: number }}
  */
 export const parseCoords = (str) => {
-  const [lat, lng] = String(str || '0,0').split(',').map(Number);
+  if (!str) return { lat: null, lng: null };
+  const parts = String(str).split(',');
+  if (parts.length < 2) return { lat: null, lng: null };
+  const lat = Number(parts[0].trim());
+  const lng = Number(parts[1].trim());
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { lat: null, lng: null };
   return { lat, lng };
 };
 
