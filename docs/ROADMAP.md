@@ -1,10 +1,22 @@
 # Roadmap, Backlog y Registro de Evolución — Neto Ops · Sureste
 
-> **Última actualización:** Diciembre 2026 · **Versión en producción:** `v2.1.0` (`https://ruteo-chiapas.vercel.app`)
+> **Última actualización:** Diciembre 2026 · **Versión en producción:** `v2.2.0` (`https://ruteo-chiapas.vercel.app`)
 
 ---
 
-## 1. Lo Realizado (v2.1 — En Producción)
+## 1. Lo Realizado (v2.1 – v2.2 — En Producción)
+
+### Reportes Pro Max + TanStack Charts (`v2.2`)
+- [x] **Motor Contable Puro (`src/lib/reportes-analytics.js`)**: Separación estricta `Comprobación = Gasto Real` vs `Anticipo = Presupuesto` (cero doble conteo), cálculo de varianza (`Δ $`, `Δ km`, `Δ %`), `% de precisión de planeación`, cruce con `bitacoras_semanales` para **Saldo Neto en Tarjeta** (`Dispersión + Complementos − Real`), y alertas de días pendientes de comprobar / rutas no planeadas / sobregiros.
+- [x] **Gráficas Interactivas con TanStack Charts (`@tanstack/charts`)**: `GraficaConciliacionSemanal` (barras agrupadas Anticipo vs Comprobación), `GraficaRankingEquipo` (barras horizontales de gasto real) y `GraficaDispersionEficiencia` (dispersión km vs gasto real por ruta), 100% responsivas, tree-shakeable y adaptativas a modo claro/oscuro.
+- [x] **Filtros Multi-Rango y 4 Vistas**: Presets (`Esta semana`, `Sem. pasada`, `4 sem.`, `Mes`, `Mes pasado`, `90 días`, `Año`, `Todo`) + **rango libre `Desde – Hasta`** + filtro por **Región** e **Ingeniero**, organizadas en `Resumen y Gráficas`, `Conciliación` (Semanal/Diaria paginada), `Equipo y Eficiencia` (`$/tienda`, `km/tienda`, `tiendas/día`) y `Tiendas y Cobertura`.
+- [x] **Excel Ejecutivo Multi-Pestaña (`src/lib/reportes-excel.js`)**: Descarga `.xlsx` gerencial con 4 pestañas formateadas (`Resumen KPIs`, `Conciliacion Semanal`, `Equipo y Eficiencia`, `Detalle Diario`) además de CSV conciliado.
+
+### Multi-Ingeniero, Resguardos Inline, Historial Data Table y Ciclo Anticipo (`v2.2`)
+- [x] **Aislamiento Estricto Multi-Ingeniero**: Historial, bitácoras guardadas, base/resguardo y exportación Excel aislados por propietario en `BitacoraGeneratorModal`, `bitacora-excel.js`, `AdminTeamTab`, `EngineerProfileModal` y `HistoryAnalyticsTab`; eliminados todos los fallbacks personales hardcodeados.
+- [x] **Alta Inline de `RESGUARDO` Personal (`POST /api/mi-resguardo` + `ResguardoInlineForm`)**: Cada ingeniero puede registrar su propio resguardo (link de Google Maps o coordenadas) desde Onboarding, Mi Ficha o AdminTeamTab.
+- [x] **Historial como Data Table shadcn/ui + `Pagination`**: Nuevo primitivo oficial `src/components/ui/pagination.jsx`, tabla escaneable en escritorio + tarjetas compactas en móvil, KPIs reactivos al filtro, sucursales frecuentes clicables y paginación consolidada al pie (`10 / 20 / 50`).
+- [x] **Ciclo Anticipo `Mar–Lun` sin arrastre**: `incluirLunesOlvido` ya no se persiste en `localStorage` ni se activa automáticamente al cambiar de semana, evitando arrastrar el `Lun+1` de la semana anterior.
 
 ### Rendimiento, Arranque Instantáneo y Resiliencia Serverless
 - [x] **Code-Splitting real (Vite 8 / Rolldown, `es2020`)**: `exceljs` (`930 kB`) cargado dinámicamente solo al exportar + 9 módulos/modales en `React.lazy` con `<Suspense>` (reducción >57% del bundle inicial).
@@ -14,16 +26,16 @@
 
 ### UX/UI Mobile-First Nativo iOS/Android 2026 + 100% shadcn/ui
 - [x] **Navegación ERP Adaptativa**: `AppRail.jsx` colapsable + `BottomNav.jsx` nativo con glassmorphism (`backdrop-blur-xl`), indicador pill activo y `pb-safe`.
-- [x] **Estandarización Total shadcn/ui**: `0` inputs/selects/textareas nativos fuera de `src/components/ui/`, `0` micro-tipografías `< 11px`, todos los primitivos (`button`, `input`, `textarea`, `select`, `typography`, `tabs`, `date-picker`, `skeleton`) con objetivos táctiles `pointer-coarse:min-h-11` y prevención de auto-zoom en iOS Safari (`text-base`).
-- [x] **Auditado visualmente con Responsively App MCP** en `320px`, `344px`, `390px`, `768px` y `1440px`: HUD del mapa unificado sin solapamientos en móvil, selector `Comprobación / Anticipo` y `DatePicker` adaptativos sin recortes.
+- [x] **Estandarización Total shadcn/ui**: `0` botones/tablas/inputs/selects/textareas nativos fuera de `src/components/ui/`, `0` micro-tipografías `< 11px`, todos los primitivos con objetivos táctiles `pointer-coarse:min-h-11` y prevención de auto-zoom en iOS Safari (`text-base`).
+- [x] **Auditado visualmente** en `320px`, `344px`, `390px`, `768px` y `1440px`: HUD del mapa unificado sin solapamientos en móvil, selector `Comprobación / Anticipo` y `DatePicker` adaptativos sin recortes.
 - [x] **Estados de Carga 2026**: App-Shell Skeleton en arranque (`0 CLS`), `ModuleSkeleton` en pestañas lazy y barra de progreso + shimmers en el dock de cálculo de rutas.
 
 ### Ruteo, Fechas Operativas, Mapas PLUS y Bitácora Excel
 - [x] **Fechas 100% Locales (Cero bugs UTC `-06:00`)**: Eliminados todos los `toISOString().slice(0, 10)` del cliente; soporte completo de Domingo en `obtenerFechaInicialModo` y `guardarYPasarSiguienteDia`; preservación de semana y variante al cambiar `Comprobación ↔ Anticipo` y protección de `Lun (+1)`.
 - [x] **Rangos Flexibles de Semana**: `Lun–Dom` (7d), `Dom–Sáb` (7d) y `Sáb–Sáb` (8d) en Comprobación; `Mar–Dom + Lun (+1)` y `Lun–Dom` en Anticipo.
 - [x] **Bitácora Excel Normal + Complemento Jueves**: Semana libre (`1–53`), botón `Mostrar todas las fechas`, campo `Complemento ($)` en `G75` y switch **`Normal` | `Complemento (Jue)`** que genera pestañas `COMPROBACION COMPLEMENTO` y `ANTICIPO COMPLEMENTO`.
-- [x] **Google Maps PLUS `$0` + Monitor de Consumo Real**: Caché central (`620+` tramos), optimización local `2-Opt`, navegación 1-tap, Places API (New) + Nominatim fallback y telemetría mensual `await incrementApiUsageBatch` en **Equipo y Admin → Consumo APIs**.
-- [x] **Catálogo Semana 49 (`395` registros) + Módulo de Aperturas + Dashboard Ejecutivo**: Permisos estrictos `isAdmin`, preservación de coordenadas verificadas, Hub-and-Spoke en Aperturas con borrado Admin (`neto_delete_checklist`) y exportación CSV en Reportes.
+- [x] **Google Maps PLUS `$0` + Monitor de Consumo Real**: Caché central (`620+` tramos), optimización local `2-Opt`, navegación 1-tap, filtro `Mías (N)` / `Todas`, flechas direccionales + tramo de regreso verde, Places API (New) + Nominatim fallback y telemetría mensual `await incrementApiUsageBatch` en **Equipo y Admin → Consumo APIs**.
+- [x] **Catálogo + Regiones/Zonas Dinámicas (`GET/POST /api/regiones-zonas`) + Aperturas + Bot Slack/Telegram**: Permisos estrictos `isAdmin`, preservación de coordenadas verificadas, `RegionZonaSelects` compartido entre Catálogo y Aperturas, Hub-and-Spoke en Aperturas con borrado Admin (`neto_delete_checklist`) y `rutas_sureste.visitas_campo` + `bot_credenciales`.
 
 ---
 

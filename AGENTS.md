@@ -24,13 +24,14 @@
 | Capa | Tecnología | Notas clave |
 | :--- | :--- | :--- |
 | **Frontend** | React 19 + Vite 8 (Rolldown, `target: 'es2020'`) + Tailwind CSS v4 (`@tailwindcss/vite`) | Sin TypeScript; JSX moderno; CSS v4 nativo sin PostCSS. |
-| **UI / Iconos** | **100% shadcn/ui** (`src/components/ui/*` sobre `@radix-ui/*`) + `@phosphor-icons/react` | Mobile-First nativo iOS/Android 2026, `pointer-coarse` táctil, 0 scroll horizontal, 0 micro-fuentes `< 11px`. |
-| **Code-Splitting** | `React.lazy` + `<Suspense fallback={<ModuleSkeleton />}>` + `await import('exceljs')` | `exceljs` (`930 kB`) se carga solo al descargar Excel; 9 módulos/modales en lazy-load. |
+| **UI / Iconos** | **100% shadcn/ui** (`src/components/ui/*` sobre `@radix-ui/*`) + `@phosphor-icons/react` | Mobile-First nativo iOS/Android 2026, `pointer-coarse` táctil, 0 scroll horizontal, 0 micro-fuentes `< 11px`, Data Tables + `Pagination` oficial. |
+| **Gráficas** | **TanStack Charts** (`@tanstack/charts` + `@tanstack/charts/react` + escalas compactas `/scales/*` + `/tooltip`) | Tree-shakeable, SVG accesible, definiciones responsivas `defineChart(({ width }) => ...)` en `useMemo`, modo claro/oscuro nativo (`currentColor`). |
+| **Code-Splitting** | `React.lazy` + `<Suspense fallback={<ModuleSkeleton />}>` + `await import('exceljs')` | `exceljs` (`930 kB`) y `@tanstack/charts` (`58 kB` gzip en `ExecutiveDashboardTab`) cargan solo al abrirse/exportar. |
 | **Arranque `0 ms`** | Sesión cacheada síncrona (`localStorage`) + hidratación 0 ms de ruta del día (con `tramos`/`polyline`) + caché SWR `ruteo.bootstrap.v1` + `GET /api/bootstrap` | 1 sola llamada de arranque; revalida en caliente sin pisar ediciones del usuario y omite `POST /api/ruta` cuando los polylines coinciden por firma (`firmaPuntosRuta`). |
-| **Mapas** | `@vis.gl/react-google-maps` + Google Routes API v2 + Places API (New) | HUD superior unificado sin solapamientos en móvil + fallback gratuito a OSM Nominatim (`/api/places-search`). |
-| **Excel Corporativo** | `exceljs` dinámico (`src/lib/bitacora-excel.js`) | Soporta modo **Normal** (`COMPROBACION` + `ANTICIPO`) y **Complemento Jueves** (`COMPROBACION COMPLEMENTO` + `ANTICIPO COMPLEMENTO`) con fórmulas vivas (`fullCalcOnLoad: true`). |
-| **Backend** | Node.js ESM nativo (`server/`) + Vercel Serverless (`api/index.js`) | Sin Express. Caché caliente en memoria (`30s`) + timeout `4.5s`–`6s` + sanitización de tokens + polylines conservados en ventana activa (`<= 21d`) y compactados en historial antiguo. |
-| **Persistencia** | Supabase (`@supabase/supabase-js`) + respaldo JSON local (`data/`) | Caché de tramos compartida en `rutas_sureste.cache_distancias` (`620+` tramos). |
+| **Mapas** | `@vis.gl/react-google-maps` + Google Routes API v2 + Places API (New) | HUD superior unificado sin solapamientos en móvil + filtro `Mías (N)` / `Todas` + flechas direccionales + fallback OSM Nominatim (`/api/places-search`). |
+| **Excel Corporativo** | `exceljs` dinámico (`bitacora-excel.js` + `reportes-excel.js`) | Bitácora Oficial (**Normal** + **Complemento Jueves** con fórmulas vivas) y **Reporte Ejecutivo Multi-Pestaña** (`Resumen KPIs`, `Conciliación`, `Equipo`, `Detalle Diario`). |
+| **Backend** | Node.js ESM nativo (`server/`) + Vercel Serverless (`api/index.js`) | Sin Express. Caché caliente en memoria (`30s`) + timeout `4.5s`–`6s` + sanitización de tokens + `POST /api/mi-resguardo` + `GET/POST /api/regiones-zonas` + `GET/POST /api/visitas-campo`. |
+| **Persistencia** | Supabase (`@supabase/supabase-js`) + respaldo JSON local (`data/`) | Caché de tramos compartida en `rutas_sureste.cache_distancias` (`620+` tramos) + `bot_credenciales` (service_role) + `visitas_campo`. |
 
 ---
 
@@ -39,7 +40,7 @@
 ```text
 ├── api/index.js                           # Entrypoint Vercel Serverless para /api/*
 ├── server/
-│   ├── api.js                             # Router REST (19 endpoints /api/*, incluye GET /api/bootstrap)
+│   ├── api.js                             # Router REST (/api/bootstrap, /api/mi-resguardo, /api/regiones-zonas, /api/visitas-campo, etc.)
 │   ├── config.js                          # Variables de entorno + cliente supabaseServer
 │   ├── db.js                              # Lectura/escritura dual Supabase + JSON local + backups
 │   ├── distancias.js                      # Google Routes API v2 + caché central + 2-Opt local + deduplicación enVuelo
@@ -48,22 +49,24 @@
 │   └── index.js                           # Servidor HTTP nativo para producción local (npm start)
 ├── src/
 │   ├── main.jsx                           # Mount React 19 + ErrorBoundary + auto-reload vite:preloadError
-│   ├── App.jsx                            # Estado global, sesión 0ms, SWR bootstrap, App-Shell Skeleton, lazy tabs/modals
+│   ├── App.jsx                            # Estado global, sesión 0ms, SWR bootstrap, App-Shell Skeleton, aislamiento multi-ingeniero
 │   ├── app/
 │   │   ├── AppRail.jsx                    # Barra lateral colapsable de escritorio (Suite ERP)
 │   │   ├── BottomNav.jsx                  # Navegación inferior móvil glassmorphism nativa (pb-safe, ≥48px)
 │   │   ├── AccountMenu.jsx                # Menú de perfil, tema oscuro/claro y cierre de sesión
 │   │   └── nav.js                         # Definición de módulos y permisos
-│   ├── components/ui/                     # Primitivos oficiales shadcn/ui (button, input, textarea, select, typography, tabs, date-picker, dialog, card, badge, switch, skeleton, etc.)
+│   ├── components/ui/                     # Primitivos oficiales shadcn/ui (button, input, textarea, select, table, pagination, tabs, date-picker, dialog, card, badge, switch, skeleton, etc.)
 │   ├── features/
-│   │   ├── rutas/                         # RouteBuilderTab, MapCanvas, BitacoraGeneratorModal, HistoryAnalyticsTab
+│   │   ├── rutas/                         # RouteBuilderTab, MapCanvas, BitacoraGeneratorModal, HistoryAnalyticsTab (Data Table + Pagination)
 │   │   ├── aperturas/                     # AperturasModule (Hub-and-Spoke Master-Detail) + aperturas-data.js
-│   │   ├── catalogo/                      # CoordinateAuditTab, NewStoreModal, EditStoreModal
-│   │   ├── reportes/                      # ExecutiveDashboardTab (KPIs gasolina/km por semana/mes + CSV)
-│   │   ├── equipo/                        # AdminTeamTab (Equipo, Bitácoras, Cobertura GPS, Consumo APIs) + EngineerProfileModal
+│   │   ├── catalogo/                      # CoordinateAuditTab, NewStoreModal, EditStoreModal, RegionZonaSelects
+│   │   ├── reportes/                      # ExecutiveDashboardTab (Reportes Pro Max) + ReportesCharts (@tanstack/charts)
+│   │   ├── equipo/                        # AdminTeamTab, EngineerProfileModal, ResguardoInlineForm
 │   │   └── auth/                          # AuthScreen (@soyneto.com)
 │   └── lib/
 │       ├── bitacora-excel.js              # Generador ExcelJS dinámico (Normal + Complemento Jueves + G75)
+│       ├── reportes-analytics.js          # Motor contable puro (Comprobación = Gasto Real, 0 doble conteo, conciliación y eficiencia)
+│       ├── reportes-excel.js              # Exportador Excel Ejecutivo multi-pestaña (4 hojas)
 │       ├── brand.js                       # Identidad de marca (`Neto Ops · Sureste`) y catálogo regional
 │       ├── supabase.js                    # Cliente browser de Supabase
 │       └── utils.js                       # `api()`, `hoy()` local, `calcularSemanaISO()`, `esFichaCompleta()`, ciclos Neto (`Lun–Dom`, `Dom–Sáb`, `Sáb–Sáb`, `Mar–Lun+1`)

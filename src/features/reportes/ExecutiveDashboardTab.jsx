@@ -1,30 +1,45 @@
 /**
- * @fileoverview Dashboard Ejecutivo de Combustible y Kilometraje (`ExecutiveDashboardTab.jsx`).
+ * @fileoverview Dashboard Ejecutivo Pro Max de Combustible y Operación (`ExecutiveDashboardTab.jsx`).
  *
- * Diseñado para Administración, Coordinación y Dirección de Tiendas Neto:
- * - Filtros por periodo (Semana ISO actual, Últimas 4 semanas, Mes actual, Todo el historial),
- *   modalidad (Comprobación / Anticipo) y usuario/ingeniero.
- * - Ranking en tiempo real de quién consume más combustible y recorre más kilómetros.
- * - Desglose por Semana ISO (ciclo estándar de Tiendas Neto).
- * - Exportación directa de resumen administrativo en CSV y acceso rápido a Bitácora Oficial.
+ * Arquitectura analítica y contable (0 doble conteo):
+ * - Comprobación = Gasto REAL ejecutado (única fuente de verdad).
+ * - Anticipo     = Presupuesto / Proyección (solo para conciliación y desviación).
+ * - Cruce con `bitacoras_semanales` para saldo neto de tarjeta (`Dispersión + Complementos - Real`).
+ * - Visualizaciones con TanStack Charts (`@tanstack/charts`) + tablas paginadas shadcn/ui.
+ * - Exportación ejecutiva multi-pestaña en Excel (`.xlsx`) y CSV conciliado.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  ChartBar,
   GasPump,
   RoadHorizon,
-  Trophy,
   CalendarBlank,
   DownloadSimple,
   FileXls,
   UsersThree,
   TrendUp,
+  TrendDown,
   Funnel,
+  Scales,
+  Target,
+  WarningCircle,
+  Storefront,
+  Wallet,
+  ChartBar,
 } from '@phosphor-icons/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   Select,
   SelectTrigger,
@@ -33,18 +48,69 @@ import {
   SelectItem,
 } from '@/components/ui/select';
 import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
+import {
   TypographySmall,
   TypographyMuted,
   TypographyMono,
 } from '@/components/ui/typography';
-import { cn, pesos, fechaMX, calcularSemanaISO } from '@/lib/utils';
+import {
+  GraficaConciliacionSemanal,
+  GraficaRankingEquipo,
+  GraficaDispersionEficiencia,
+} from '@/features/reportes/ReportesCharts';
+import {
+  PERIODOS_REPORTE,
+  calcularAnaliticaReportes,
+} from '@/lib/reportes-analytics';
+import { exportarReporteEjecutivoExcel } from '@/lib/reportes-excel';
+import { cn, pesos, fechaMX, calcularSemanaISO, hoy, api } from '@/lib/utils';
 
-const PERIODOS = [
-  { id: 'semana', label: 'Semana actual' },
-  { id: '4semanas', label: 'Últimas 4 semanas' },
-  { id: 'mes', label: 'Mes actual' },
-  { id: 'todo', label: 'Todo el historial' },
-];
+const ESTADO_BADGE = {
+  en_presupuesto: {
+    label: 'En presupuesto',
+    cls: 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400',
+  },
+  ahorro: {
+    label: 'Ahorro',
+    cls: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  },
+  sobregiro: {
+    label: 'Sobregiro',
+    cls: 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400',
+  },
+  pendiente: {
+    label: 'Pendiente',
+    cls: 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  },
+  no_planeado: {
+    label: 'No planeado',
+    cls: 'border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-400',
+  },
+};
+
+function paginasVisibles(actual, total) {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  const out = [1];
+  if (actual > 3) out.push('el-l');
+  for (let i = Math.max(2, actual - 1); i <= Math.min(total - 1, actual + 1); i++) out.push(i);
+  if (actual < total - 2) out.push('el-r');
+  out.push(total);
+  return out;
+}
+
+function formatDeltaPesos(n) {
+  const num = Number(n) || 0;
+  const sign = num > 0 ? '+' : num < 0 ? '−' : '';
+  return `${sign}${pesos(Math.abs(num))}`;
+}
 
 export function ExecutiveDashboardTab({
   historial = [],
@@ -52,14 +118,43 @@ export function ExecutiveDashboardTab({
   onOpenBitacora,
   toast,
 }) {
-  const [periodo, setPeriodo] = useState('4semanas');
-  const [tipoFiltro, setTipoFiltro] = useState('todos'); // 'todos' | 'comprobacion' | 'anticipo'
-  const [ingenieroFiltro, setIngenieroFiltro] = useState('todos');
-
-  const hoyISO = useMemo(() => new Date().toLocaleDateString('en-CA'), []);
+  const hoyISO = useMemo(() => hoy(), []);
   const semActual = useMemo(() => calcularSemanaISO(hoyISO), [hoyISO]);
 
-  // Lista única de ingenieros presentes en historial o directorio
+  const [periodo, setPeriodo] = useState('4semanas');
+  const [fechaDesde, setFechaDesde] = useState(() => {
+    const d = new Date(hoyISO + 'T12:00:00');
+    d.setDate(d.getDate() - 30);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const [fechaHasta, setFechaHasta] = useState(hoyISO);
+  const [ingenieroFiltro, setIngenieroFiltro] = useState('todos');
+  const [regionFiltro, setRegionFiltro] = useState('todas');
+
+  const [subTab, setSubTab] = useState('resumen'); // 'resumen' | 'conciliacion' | 'equipo' | 'tiendas'
+  const [vistaConciliacion, setVistaConciliacion] = useState('semanal'); // 'semanal' | 'diaria'
+  const [bitacoras, setBitacoras] = useState([]);
+  const [exportandoXlsx, setExportandoXlsx] = useState(false);
+
+  // Paginación para tablas largas (Conciliación Diaria y Tiendas)
+  const [pageDia, setPageDia] = useState(1);
+  const [pageTiendas, setPageTiendas] = useState(1);
+  const PAGE_SIZE = 12;
+
+  useEffect(() => {
+    let cancelado = false;
+    api('GET', '/api/bitacoras')
+      .then((res) => {
+        if (!cancelado && Array.isArray(res?.bitacoras)) {
+          setBitacoras(res.bitacoras);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
   const listaIngenieros = useMemo(() => {
     const set = new Set();
     ingenieros.forEach((i) => i.nombre && set.add(i.nombre));
@@ -67,480 +162,886 @@ export function ExecutiveDashboardTab({
     return Array.from(set).sort();
   }, [ingenieros, historial]);
 
-  // Mapa rápido de región por ingeniero
-  const regionPorIng = useMemo(() => {
-    const m = new Map();
-    ingenieros.forEach((i) => m.set(i.nombre, i.region || 'SURESTE'));
-    return m;
+  const listaRegiones = useMemo(() => {
+    const set = new Set();
+    ingenieros.forEach((i) => i.region && set.add(i.region.toUpperCase()));
+    return Array.from(set).sort();
   }, [ingenieros]);
 
-  // Filtrar historial según periodo, modalidad e ingeniero
-  const rutasFiltradas = useMemo(() => {
-    const ahora = new Date(hoyISO + 'T12:00:00');
-    const mesActual = hoyISO.slice(0, 7); // YYYY-MM
-
-    return (historial || []).filter((h) => {
-      if (!h.fecha) return false;
-      const tipo = h.tipo || 'comprobacion';
-      if (tipoFiltro !== 'todos' && tipo !== tipoFiltro) return false;
-      if (ingenieroFiltro !== 'todos' && (h.ingeniero || 'SIN ASIGNAR') !== ingenieroFiltro) {
-        return false;
-      }
-
-      if (periodo === 'semana') {
-        const s = calcularSemanaISO(h.fecha);
-        return s.semana === semActual.semana && s.anio === semActual.anio;
-      }
-      if (periodo === '4semanas') {
-        const d = new Date(h.fecha + 'T12:00:00');
-        const diffDias = (ahora - d) / (1000 * 60 * 60 * 24);
-        return diffDias >= -14 && diffDias <= 28;
-      }
-      if (periodo === 'mes') {
-        return h.fecha.startsWith(mesActual);
-      }
-      return true;
-    });
-  }, [historial, periodo, tipoFiltro, ingenieroFiltro, hoyISO, semActual]);
-
-  // KPIs globales del periodo
-  const kpis = useMemo(() => {
-    let totalKm = 0;
-    let totalLitros = 0;
-    let totalCosto = 0;
-    let countComp = 0;
-    let countAnt = 0;
-
-    rutasFiltradas.forEach((r) => {
-      totalKm += Number(r.totalKm || 0);
-      totalLitros += Number(r.litros || 0);
-      totalCosto += Number(r.costo || 0);
-      if ((r.tipo || 'comprobacion') === 'anticipo') countAnt++;
-      else countComp++;
-    });
-
-    const totalRutas = rutasFiltradas.length;
-    const promedioRuta = totalRutas > 0 ? totalCosto / totalRutas : 0;
-
-    return {
-      totalKm: Math.round(totalKm),
-      totalLitros: Math.round(totalLitros * 10) / 10,
-      totalCosto,
-      totalRutas,
-      countComp,
-      countAnt,
-      promedioRuta,
-    };
-  }, [rutasFiltradas]);
-
-  // Ranking por usuario / ingeniero ("Quién gasta más gasolina")
-  const rankingIngenieros = useMemo(() => {
-    const mapa = new Map();
-    rutasFiltradas.forEach((r) => {
-      const nombre = r.ingeniero || 'SIN ASIGNAR';
-      const prev = mapa.get(nombre) || {
-        nombre,
-        region: regionPorIng.get(nombre) || 'SURESTE',
-        km: 0,
-        litros: 0,
-        costo: 0,
-        rutas: 0,
-      };
-      prev.km += Number(r.totalKm || 0);
-      prev.litros += Number(r.litros || 0);
-      prev.costo += Number(r.costo || 0);
-      prev.rutas += 1;
-      mapa.set(nombre, prev);
-    });
-
-    return Array.from(mapa.values())
-      .map((item) => ({
-        ...item,
-        km: Math.round(item.km),
-        litros: Math.round(item.litros * 10) / 10,
-        pctCosto: kpis.totalCosto > 0 ? (item.costo / kpis.totalCosto) * 100 : 0,
-      }))
-      .sort((a, b) => b.costo - a.costo);
-  }, [rutasFiltradas, regionPorIng, kpis.totalCosto]);
-
-  const topConsumidor = rankingIngenieros[0] || null;
-  const maxCostoRanking = topConsumidor?.costo || 1;
-
-  // Evolución agrupada por Semana ISO (estándar Tiendas Neto)
-  const resumenSemanal = useMemo(() => {
-    const mapa = new Map();
-    rutasFiltradas.forEach((r) => {
-      const { semana, anio } = calcularSemanaISO(r.fecha);
-      const key = `${anio}-S${String(semana).padStart(2, '0')}`;
-      const prev = mapa.get(key) || {
-        key,
-        semana,
-        anio,
-        km: 0,
-        litros: 0,
-        costo: 0,
-        rutas: 0,
-      };
-      prev.km += Number(r.totalKm || 0);
-      prev.litros += Number(r.litros || 0);
-      prev.costo += Number(r.costo || 0);
-      prev.rutas += 1;
-      mapa.set(key, prev);
-    });
-
-    return Array.from(mapa.values())
-      .map((s) => ({
-        ...s,
-        km: Math.round(s.km),
-        litros: Math.round(s.litros * 10) / 10,
-      }))
-      .sort((a, b) => b.key.localeCompare(a.key))
-      .slice(0, 12);
-  }, [rutasFiltradas]);
-
-  const maxCostoSemanal = useMemo(
-    () => Math.max(1, ...resumenSemanal.map((s) => s.costo)),
-    [resumenSemanal]
+  const analitica = useMemo(
+    () =>
+      calcularAnaliticaReportes({
+        historial,
+        ingenieros,
+        bitacoras,
+        periodo,
+        fechaDesde,
+        fechaHasta,
+        ingenieroFiltro,
+        regionFiltro,
+        hoyISO,
+      }),
+    [historial, ingenieros, bitacoras, periodo, fechaDesde, fechaHasta, ingenieroFiltro, regionFiltro, hoyISO]
   );
 
-  // Exportar reporte administrativo CSV
-  const exportarCSV = () => {
-    if (!rutasFiltradas.length) {
+  useEffect(() => {
+    setPageDia(1);
+    setPageTiendas(1);
+  }, [periodo, fechaDesde, fechaHasta, ingenieroFiltro, regionFiltro]);
+
+  // Paginación Conciliación Diaria
+  const totalPagesDia = Math.max(1, Math.ceil(analitica.conciliacionDiaria.length / PAGE_SIZE));
+  const pageDiaSegura = Math.min(pageDia, totalPagesDia);
+  const filasDiaPaginadas = useMemo(() => {
+    const s = (pageDiaSegura - 1) * PAGE_SIZE;
+    return analitica.conciliacionDiaria.slice(s, s + PAGE_SIZE);
+  }, [analitica.conciliacionDiaria, pageDiaSegura]);
+
+  // Paginación Tiendas y Cobertura
+  const totalPagesTiendas = Math.max(1, Math.ceil(analitica.tiendasCobertura.length / PAGE_SIZE));
+  const pageTiendasSegura = Math.min(pageTiendas, totalPagesTiendas);
+  const filasTiendasPaginadas = useMemo(() => {
+    const s = (pageTiendasSegura - 1) * PAGE_SIZE;
+    return analitica.tiendasCobertura.slice(s, s + PAGE_SIZE);
+  }, [analitica.tiendasCobertura, pageTiendasSegura]);
+
+  const handleExportarExcel = async () => {
+    if (!analitica.rutasEnRango.length) {
+      toast?.('No hay registros en este periodo para exportar', 'err');
+      return;
+    }
+    setExportandoXlsx(true);
+    try {
+      const filtrosTxt = [
+        ingenieroFiltro !== 'todos' ? `Ing: ${ingenieroFiltro}` : 'Todos los ingenieros',
+        regionFiltro !== 'todas' ? `Región: ${regionFiltro}` : 'Todas las regiones',
+      ].join(' · ');
+      await exportarReporteEjecutivoExcel({ analitica, filtrosLabel: filtrosTxt });
+      toast?.('Reporte Ejecutivo (.xlsx) descargado');
+    } catch (err) {
+      toast?.('Error al generar Excel: ' + err.message, 'err');
+    } finally {
+      setExportandoXlsx(false);
+    }
+  };
+
+  const handleExportarCSV = () => {
+    if (!analitica.conciliacionDiaria.length) {
       toast?.('No hay registros en este periodo para exportar', 'err');
       return;
     }
     const headers = [
       'Fecha',
       'Semana ISO',
-      'Año',
-      'Ingeniero / Usuario',
+      'Ingeniero',
       'Región',
-      'Modalidad',
-      'Paradas',
-      'Km Recorridos',
-      'Litros',
-      'Gasto Combustible (MXN)',
+      'Anticipo (MXN)',
+      'Real Comprobado (MXN)',
+      'Varianza (MXN)',
+      'Anticipo (km)',
+      'Real (km)',
+      'Estado',
+      'Recorrido',
     ];
-    const rows = rutasFiltradas.map((r) => {
-      const { semana, anio } = calcularSemanaISO(r.fecha);
-      const ing = r.ingeniero || 'SIN ASIGNAR';
-      const reg = regionPorIng.get(ing) || 'SURESTE';
-      const paradasTxt = (r.paradas || []).map((p) => p.nombre).join(' -> ');
-      return [
-        fechaMX(r.fecha),
-        semana,
-        anio,
-        `"${ing}"`,
-        `"${reg}"`,
-        (r.tipo || 'comprobacion').toUpperCase(),
-        `"${paradasTxt.replace(/"/g, '""')}"`,
-        Math.round(Number(r.totalKm || 0)),
-        Number(r.litros || 0).toFixed(2),
-        Number(r.costo || 0).toFixed(2),
-      ].join(',');
-    });
+    const rows = analitica.conciliacionDiaria.map((d) =>
+      [
+        fechaMX(d.fecha),
+        `S${d.semana}`,
+        `"${d.ingeniero}"`,
+        `"${d.region}"`,
+        d.anticipoCosto.toFixed(2),
+        d.realCosto.toFixed(2),
+        d.varianzaCosto.toFixed(2),
+        d.anticipoKm,
+        d.realKm,
+        `"${ESTADO_BADGE[d.estado]?.label || d.estado}"`,
+        `"${(d.paradasTexto || '').replace(/"/g, '""')}"`,
+      ].join(',')
+    );
     const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `reporte-combustible-${periodo}-${hoyISO}.csv`;
+    a.download = `conciliacion-combustible-${periodo}-${hoyISO}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast?.('Reporte administrativo CSV descargado');
+    toast?.('CSV de conciliación descargado');
   };
 
+  const esSobregiroGlobal = analitica.varianza.costo > 0;
+  const tieneAlertas =
+    analitica.alertas.pendientesComprobar > 0 ||
+    analitica.alertas.emergenciasSinAnticipo > 0 ||
+    analitica.alertas.semanasSobregiro > 0;
+
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 p-4 sm:p-6 min-w-0">
-      {/* Cabecera ejecutiva */}
+    <div className="mx-auto w-full max-w-7xl space-y-4 p-4 sm:p-6 min-w-0">
+      {/* ================= CABECERA EJECUTIVA ================= */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-              Reportes de Combustible y Operación
+              Reportes y Conciliación de Combustible
             </h2>
             <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
-              Semana {semActual.semana} · {semActual.anio}
+              Sem. {semActual.semana} · {semActual.anio}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="text-[11px] border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+            >
+              Comprobación = Gasto Real
             </Badge>
           </div>
           <TypographyMuted className="text-xs mt-0.5">
-            Control semanal y mensual de gastos de gasolina, kilometraje y consumo por usuario.
+            Conciliación pura Anticipo vs Comprobación real (sin doble conteo), eficiencia por ingeniero y cobertura de tiendas.
           </TypographyMuted>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={exportarCSV} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={handleExportarCSV} className="gap-1.5">
             <DownloadSimple weight="bold" className="h-4 w-4" />
-            <span>Exportar CSV</span>
+            <span>CSV</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="emerald"
+            disabled={exportandoXlsx}
+            onClick={handleExportarExcel}
+            className="gap-1.5"
+          >
+            <FileXls weight="duotone" className="h-4 w-4" />
+            <span>{exportandoXlsx ? 'Generando…' : 'Excel Ejecutivo (.xlsx)'}</span>
           </Button>
           {onOpenBitacora && (
-            <Button
-              size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
-              onClick={() => onOpenBitacora('ambas')}
-            >
-              <FileXls weight="duotone" className="h-4 w-4" />
-              <span>Bitácora Oficial</span>
+            <Button variant="secondary" size="sm" onClick={() => onOpenBitacora('ambas')}>
+              Bitácora Semanal
             </Button>
           )}
         </div>
       </div>
 
-      {/* Barra de filtros */}
-      <Card className="p-3 bg-card/90 border-border/80 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-0.5 border border-border/60">
-          {PERIODOS.map((p) => (
-            <Button
-              key={p.id}
-              type="button"
-              variant={periodo === p.id ? 'default' : 'ghost'}
-              size="xs"
-              onClick={() => setPeriodo(p.id)}
-              className="text-xs h-7 px-2.5"
-            >
-              {p.label}
-            </Button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-0.5 border border-border/60">
-            {[
-              { id: 'todos', label: 'Todos' },
-              { id: 'comprobacion', label: 'Comprobación' },
-              { id: 'anticipo', label: 'Anticipo' },
-            ].map((t) => (
+      {/* ================= BARRA DE FILTROS PRO ================= */}
+      <Card className="p-3 bg-card/90 border-border/80 space-y-2.5 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-0.5 border border-border/60">
+            {PERIODOS_REPORTE.map((p) => (
               <Button
-                key={t.id}
+                key={p.id}
                 type="button"
-                variant={tipoFiltro === t.id ? 'secondary' : 'ghost'}
+                variant={periodo === p.id ? 'default' : 'ghost'}
                 size="xs"
-                onClick={() => setTipoFiltro(t.id)}
-                className="text-[11px] h-7 px-2"
+                onClick={() => setPeriodo(p.id)}
+                className="text-[11px] h-7 px-2.5"
               >
-                {t.label}
+                {p.label}
               </Button>
             ))}
           </div>
 
-          <Select value={ingenieroFiltro} onValueChange={setIngenieroFiltro}>
-            <SelectTrigger size="sm" className="w-[210px] bg-background text-xs">
-              <Funnel weight="duotone" className="h-3.5 w-3.5 text-muted-foreground mr-1 shrink-0" />
-              <SelectValue placeholder="Todos los usuarios" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Todos los usuarios</SelectItem>
-              {listaIngenieros.map((ing) => (
-                <SelectItem key={ing} value={ing}>
-                  {ing}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {listaRegiones.length > 1 && (
+              <Select value={regionFiltro} onValueChange={setRegionFiltro}>
+                <SelectTrigger size="sm" className="w-[155px] bg-background text-xs">
+                  <SelectValue placeholder="Todas las regiones" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas">Todas las regiones</SelectItem>
+                  {listaRegiones.map((reg) => (
+                    <SelectItem key={reg} value={reg}>
+                      {reg}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            <Select value={ingenieroFiltro} onValueChange={setIngenieroFiltro}>
+              <SelectTrigger size="sm" className="w-[210px] bg-background text-xs">
+                <Funnel weight="duotone" className="h-3.5 w-3.5 text-muted-foreground mr-1 shrink-0" />
+                <SelectValue placeholder="Todos los ingenieros" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos los ingenieros</SelectItem>
+                {listaIngenieros.map((ing) => (
+                  <SelectItem key={ing} value={ing}>
+                    {ing}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
+
+        {periodo === 'personalizado' && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60 text-xs">
+            <span className="text-muted-foreground font-medium">Rango personalizado:</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Desde</span>
+              <DatePicker value={fechaDesde} onChange={setFechaDesde} className="h-8" />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Hasta</span>
+              <DatePicker value={fechaHasta} onChange={setFechaHasta} className="h-8" />
+            </div>
+          </div>
+        )}
       </Card>
 
-      {/* 4 KPIs Principales */}
+      {/* ================= 4 KPIS CONTABLES PUROS ================= */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
-        <Card className="p-4 border-border/80 bg-card/90 space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="truncate">Gasto Combustible</span>
+        {/* KPI 1: Gasto Real (Comprobación) */}
+        <Card className="p-4 border-emerald-500/30 bg-emerald-500/5 space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300">
+            <span className="truncate font-medium">Gasto Real (Comprobación)</span>
             <GasPump weight="duotone" className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
           <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-foreground truncate">
-            {pesos(kpis.totalCosto)}
+            {pesos(analitica.real.costo)}
           </div>
           <TypographyMuted className="text-[11px] tabular-nums block truncate">
-            Prom. {pesos(kpis.promedioRuta)} por ruta
+            {analitica.real.km.toLocaleString('es-MX')} km · {analitica.real.rutas} días · {analitica.real.visitas} tiendas
           </TypographyMuted>
         </Card>
 
+        {/* KPI 2: Presupuesto (Anticipo) */}
         <Card className="p-4 border-border/80 bg-card/90 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="truncate">Kilometraje Total</span>
-            <RoadHorizon weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+            <span className="truncate">Presupuesto (Anticipo)</span>
+            <CalendarBlank weight="duotone" className="h-4 w-4 text-amber-500 shrink-0" />
           </div>
           <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-foreground truncate">
-            {kpis.totalKm.toLocaleString('es-MX')} km
+            {pesos(analitica.anticipo.costo)}
           </div>
           <TypographyMuted className="text-[11px] tabular-nums block truncate">
-            {kpis.totalLitros.toLocaleString('es-MX')} L estimados
+            {analitica.anticipo.km.toLocaleString('es-MX')} km · {analitica.anticipo.rutas} días planeados
           </TypographyMuted>
         </Card>
 
+        {/* KPI 3: Varianza Real vs Anticipo */}
         <Card className="p-4 border-border/80 bg-card/90 space-y-1.5 min-w-0">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="truncate">Rutas Registradas</span>
-            <CalendarBlank weight="duotone" className="h-4 w-4 text-sky-500 shrink-0" />
+            <span className="truncate">Varianza (Real vs Anticipo)</span>
+            <Scales weight="duotone" className="h-4 w-4 text-primary shrink-0" />
           </div>
-          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-foreground">
-            {kpis.totalRutas}
+          <div
+            className={cn(
+              'text-xl sm:text-2xl font-bold font-mono tabular-nums truncate flex items-center gap-1.5',
+              analitica.anticipo.costo === 0
+                ? 'text-foreground'
+                : esSobregiroGlobal
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+            )}
+          >
+            {esSobregiroGlobal ? (
+              <TrendUp weight="bold" className="h-4 w-4 shrink-0" />
+            ) : (
+              <TrendDown weight="bold" className="h-4 w-4 shrink-0" />
+            )}
+            <span>{formatDeltaPesos(analitica.varianza.costo)}</span>
           </div>
           <TypographyMuted className="text-[11px] tabular-nums block truncate">
-            {kpis.countComp} comp. · {kpis.countAnt} anticipo
+            {analitica.varianza.pct != null
+              ? `${analitica.varianza.pct > 0 ? '+' : ''}${analitica.varianza.pct.toFixed(1)}% · ${analitica.varianza.km > 0 ? '+' : ''}${analitica.varianza.km} km`
+              : 'Sin anticipos en el periodo'}
           </TypographyMuted>
         </Card>
 
-        <Card className="p-4 border-amber-500/30 bg-amber-500/5 space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-xs text-amber-700 dark:text-amber-300">
-            <span className="truncate font-medium">Mayor Consumo</span>
-            <Trophy weight="duotone" className="h-4 w-4 text-amber-500 shrink-0" />
+        {/* KPI 4: Eficiencia y Precisión */}
+        <Card className="p-4 border-border/80 bg-card/90 space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span className="truncate">Eficiencia y Precisión</span>
+            <Target weight="duotone" className="h-4 w-4 text-sky-500 shrink-0" />
           </div>
-          <div className="text-sm sm:text-base font-bold text-foreground truncate">
-            {topConsumidor ? topConsumidor.nombre.split(' ').slice(0, 2).join(' ') : 'Sin datos'}
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-foreground truncate">
+            {analitica.real.visitas > 0 ? `${pesos(analitica.real.costoPorTienda)}/tda` : '—'}
           </div>
           <TypographyMuted className="text-[11px] tabular-nums block truncate">
-            {topConsumidor
-              ? `${pesos(topConsumidor.costo)} (${topConsumidor.pctCosto.toFixed(0)}% del total)`
-              : 'Guarda rutas para analizar'}
+            {analitica.precisionGlobal != null
+              ? `Precisión ${analitica.precisionGlobal}% · ${analitica.real.kmPorTienda.toFixed(1)} km/tda`
+              : `${analitica.real.litros} L estimados`}
           </TypographyMuted>
         </Card>
       </div>
 
-      {/* Grid Principal: Ranking por Usuario + Evolución Semanal ISO */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
-        {/* Ranking: Quién gasta más gasolina */}
-        <Card className="lg:col-span-7 p-4 border-border/80 bg-card/90 space-y-3.5 min-w-0">
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <UsersThree weight="duotone" className="h-4 w-4 text-primary shrink-0" />
-              <TypographySmall className="font-semibold text-sm truncate">
-                Ranking de Gasto por Ingeniero / Usuario
-              </TypographySmall>
-            </div>
-            <Badge variant="outline" className="text-[11px] shrink-0">
-              {rankingIngenieros.length} activos
+      {/* ================= ALERTAS OPERATIVAS ================= */}
+      {tieneAlertas && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs">
+          <WarningCircle weight="duotone" className="h-4 w-4 text-amber-500 shrink-0" />
+          <span className="font-medium text-foreground">Hallazgos del periodo:</span>
+          {analitica.alertas.pendientesComprobar > 0 && (
+            <Badge
+              variant="outline"
+              className="text-[11px] border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+            >
+              {analitica.alertas.pendientesComprobar} días con anticipo pendientes de comprobar
             </Badge>
-          </div>
-
-          {rankingIngenieros.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border p-8 text-center">
-              <ChartBar weight="duotone" className="mx-auto h-8 w-8 text-muted-foreground/50 mb-2" />
-              <TypographyMuted className="text-xs">
-                No hay rutas registradas en el periodo seleccionado.
-              </TypographyMuted>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {rankingIngenieros.map((ing, idx) => {
-                const anchoPct = Math.max(4, Math.round((ing.costo / maxCostoRanking) * 100));
-                return (
-                  <div key={ing.nombre} className="space-y-1.5 min-w-0">
-                    <div className="flex items-center justify-between gap-2 text-xs min-w-0">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <span
-                          className={cn(
-                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold font-mono',
-                            idx === 0
-                              ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300 ring-1 ring-amber-500/40'
-                              : 'bg-muted text-muted-foreground'
-                          )}
-                        >
-                          {idx + 1}
-                        </span>
-                        <span className="font-semibold text-foreground truncate">{ing.nombre}</span>
-                        <Badge variant="secondary" className="text-[11px] px-1.5 py-0 shrink-0 hidden sm:inline-flex">
-                          {ing.region}
-                        </Badge>
-                      </div>
-                      <div className="text-right shrink-0 flex items-center gap-2">
-                        <TypographyMono className="text-xs font-bold text-foreground tabular-nums">
-                          {pesos(ing.costo)}
-                        </TypographyMono>
-                        <span className="text-[11px] text-muted-foreground font-mono tabular-nums w-9 text-right">
-                          {ing.pctCosto.toFixed(0)}%
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                      <div
-                        className={cn(
-                          'h-full rounded-full transition-all duration-300',
-                          idx === 0 ? 'bg-amber-500' : 'bg-primary'
-                        )}
-                        style={{ width: `${anchoPct}%` }}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono tabular-nums">
-                      <span>{ing.km.toLocaleString('es-MX')} km · {ing.litros} L</span>
-                      <span>{ing.rutas} {ing.rutas === 1 ? 'ruta' : 'rutas'}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           )}
-        </Card>
-
-        {/* Evolución Semanal (Semanas ISO Tiendas Neto) */}
-        <Card className="lg:col-span-5 p-4 border-border/80 bg-card/90 space-y-3.5 min-w-0">
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <TrendUp weight="duotone" className="h-4 w-4 text-emerald-500 shrink-0" />
-              <TypographySmall className="font-semibold text-sm truncate">
-                Gasto por Semana ISO
-              </TypographySmall>
-            </div>
-            <Badge variant="outline" className="text-[11px] shrink-0">
-              Ciclo Neto
+          {analitica.alertas.emergenciasSinAnticipo > 0 && (
+            <Badge
+              variant="outline"
+              className="text-[11px] border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300"
+            >
+              {analitica.alertas.emergenciasSinAnticipo} rutas comprobadas sin anticipo previo
             </Badge>
+          )}
+          {analitica.alertas.semanasSobregiro > 0 && (
+            <Badge
+              variant="outline"
+              className="text-[11px] border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+            >
+              {analitica.alertas.semanasSobregiro} sem. con sobregiro (&gt;5%)
+            </Badge>
+          )}
+        </div>
+      )}
+
+      {/* ================= TABS PRINCIPALES PRO MAX ================= */}
+      <Tabs value={subTab} onValueChange={setSubTab} className="space-y-4">
+        <TabsList className="w-full sm:w-auto flex flex-wrap h-auto p-1 gap-1">
+          <TabsTrigger value="resumen" className="text-xs gap-1.5">
+            <ChartBar weight="duotone" className="h-3.5 w-3.5" />
+            Resumen y Gráficas
+          </TabsTrigger>
+          <TabsTrigger value="conciliacion" className="text-xs gap-1.5">
+            <Scales weight="duotone" className="h-3.5 w-3.5" />
+            Conciliación
+          </TabsTrigger>
+          <TabsTrigger value="equipo" className="text-xs gap-1.5">
+            <UsersThree weight="duotone" className="h-3.5 w-3.5" />
+            Equipo y Eficiencia
+          </TabsTrigger>
+          <TabsTrigger value="tiendas" className="text-xs gap-1.5">
+            <Storefront weight="duotone" className="h-3.5 w-3.5" />
+            Tiendas y Cobertura
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ==================== TAB 1: RESUMEN Y GRÁFICAS (TANSTACK CHARTS) ==================== */}
+        <TabsContent value="resumen" className="space-y-4 mt-0">
+          {/* Gráfica principal: Anticipo vs Comprobación por Semana ISO */}
+          <Card className="p-4 border-border/80 bg-card/90 space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <TypographySmall className="font-semibold text-sm">
+                  Anticipo vs Comprobación Real por Semana ISO
+                </TypographySmall>
+                <TypographyMuted className="text-[11px] block">
+                  Comparativa directa de presupuesto solicitado contra gasto comprobado (últimas 12 semanas del rango).
+                </TypographyMuted>
+              </div>
+              <Badge variant="outline" className="text-[11px] font-mono">
+                {analitica.serieSemanal.length} semanas
+              </Badge>
+            </div>
+            <GraficaConciliacionSemanal serieSemanal={analitica.serieSemanal} />
+          </Card>
+
+          {/* Grid 2 columnas: Ranking Equipo + Dispersión Eficiencia */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-w-0">
+            <Card className="lg:col-span-6 p-4 border-border/80 bg-card/90 space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <TypographySmall className="font-semibold text-sm">
+                    Gasto Real por Ingeniero
+                  </TypographySmall>
+                  <TypographyMuted className="text-[11px] block">
+                    Solo comprobaciones ejecutadas (MXN).
+                  </TypographyMuted>
+                </div>
+                <Badge variant="outline" className="text-[11px]">
+                  {analitica.equipoEficiencia.length} activos
+                </Badge>
+              </div>
+              <GraficaRankingEquipo equipoEficiencia={analitica.equipoEficiencia} />
+            </Card>
+
+            <Card className="lg:col-span-6 p-4 border-border/80 bg-card/90 space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <TypographySmall className="font-semibold text-sm">
+                    Dispersión Km vs Gasto Real
+                  </TypographySmall>
+                  <TypographyMuted className="text-[11px] block">
+                    Cada punto es una ruta comprobada; tamaño = paradas atendidas.
+                  </TypographyMuted>
+                </div>
+                <RoadHorizon weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+              </div>
+              <GraficaDispersionEficiencia conciliacionDiaria={analitica.conciliacionDiaria} />
+            </Card>
           </div>
 
-          {resumenSemanal.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border p-8 text-center">
-              <TypographyMuted className="text-xs">
-                Sin semanas registradas en este rango.
-              </TypographyMuted>
+          {/* Conciliación de Tarjeta (Cruce con bitacoras_semanales) */}
+          <Card className="p-4 border-border/80 bg-card/90">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <Wallet weight="duotone" className="h-4 w-4 text-primary" />
+                <TypographySmall className="font-semibold text-sm">
+                  Conciliación de Tarjeta de Gasolina (Bitácoras Guardadas)
+                </TypographySmall>
+              </div>
+              <Badge variant="secondary" className="text-[11px] tabular-nums">
+                {analitica.tarjeta.bitacorasCount} bitácoras en periodo
+              </Badge>
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {resumenSemanal.map((s) => {
-                const anchoPct = Math.max(5, Math.round((s.costo / maxCostoSemanal) * 100));
-                const esActual = s.semana === semActual.semana && s.anio === semActual.anio;
-                return (
-                  <div
-                    key={s.key}
-                    className={cn(
-                      'rounded-lg border p-2.5 space-y-1.5 transition-colors',
-                      esActual
-                        ? 'border-primary/40 bg-primary/5'
-                        : 'border-border/60 bg-background/50'
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <span className="text-[11px] text-muted-foreground block">Dispersión</span>
+                <TypographyMono className="text-sm font-bold tabular-nums mt-0.5 block">
+                  {pesos(analitica.tarjeta.dispersion)}
+                </TypographyMono>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <span className="text-[11px] text-muted-foreground block">Complementos</span>
+                <TypographyMono className="text-sm font-bold tabular-nums mt-0.5 block">
+                  {pesos(analitica.tarjeta.complementos)}
+                </TypographyMono>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <span className="text-[11px] text-muted-foreground block">Gasto Real Comprobado</span>
+                <TypographyMono className="text-sm font-bold tabular-nums mt-0.5 block">
+                  {pesos(analitica.real.costo)}
+                </TypographyMono>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <span className="text-[11px] text-muted-foreground block">Saldo Neto en Tarjeta</span>
+                <TypographyMono
+                  className={cn(
+                    'text-sm font-bold tabular-nums mt-0.5 block',
+                    analitica.tarjeta.saldoNeto == null
+                      ? 'text-muted-foreground'
+                      : analitica.tarjeta.saldoNeto >= 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-red-600 dark:text-red-400'
+                  )}
+                >
+                  {analitica.tarjeta.saldoNeto != null
+                    ? formatDeltaPesos(analitica.tarjeta.saldoNeto)
+                    : 'Sin dispersión'}
+                </TypographyMono>
+              </div>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* ==================== TAB 2: CONCILIACIÓN (SEMANAL / DIARIA) ==================== */}
+        <TabsContent value="conciliacion" className="mt-0">
+          <Card className="overflow-hidden border-border/80 bg-card/90">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-border/60">
+              <div>
+                <TypographySmall className="font-semibold text-sm">
+                  Conciliación Anticipo vs Comprobación Real
+                </TypographySmall>
+                <TypographyMuted className="text-[11px] block">
+                  Diferencia positiva (+) indica sobregiro; negativa (−) indica ahorro sobre el presupuesto.
+                </TypographyMuted>
+              </div>
+              <div className="inline-flex items-center gap-1 rounded-lg bg-muted/60 p-0.5 border border-border/60">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={vistaConciliacion === 'semanal' ? 'default' : 'ghost'}
+                  onClick={() => setVistaConciliacion('semanal')}
+                >
+                  Por Semana ISO ({analitica.conciliacionSemanal.length})
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={vistaConciliacion === 'diaria' ? 'default' : 'ghost'}
+                  onClick={() => setVistaConciliacion('diaria')}
+                >
+                  Por Día ({analitica.conciliacionDiaria.length})
+                </Button>
+              </div>
+            </div>
+
+            {vistaConciliacion === 'semanal' ? (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/30 hover:bg-muted/30">
+                      <TableHead className="text-[11px] uppercase">Semana ISO</TableHead>
+                      <TableHead className="text-right text-[11px] uppercase">Anticipo</TableHead>
+                      <TableHead className="text-right text-[11px] uppercase">Real</TableHead>
+                      <TableHead className="text-right text-[11px] uppercase">Varianza</TableHead>
+                      <TableHead className="text-right text-[11px] uppercase">Km Real / Ant.</TableHead>
+                      <TableHead className="text-right text-[11px] uppercase">Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {analitica.conciliacionSemanal.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
+                          Sin datos en el rango seleccionado.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      analitica.conciliacionSemanal.map((s) => {
+                        const badge = ESTADO_BADGE[s.estado] || ESTADO_BADGE.en_presupuesto;
+                        return (
+                          <TableRow key={s.key}>
+                            <TableCell className="font-mono text-xs font-semibold">
+                              {s.etiquetaLarga}
+                              <span className="block text-[11px] font-normal text-muted-foreground">
+                                {s.realDias}d real · {s.anticipoDias}d ant. · {s.realVisitas} tiendas
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              {pesos(s.anticipoCosto)}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs font-semibold tabular-nums">
+                              {pesos(s.realCosto)}
+                            </TableCell>
+                            <TableCell
+                              className={cn(
+                                'text-right font-mono text-xs font-semibold tabular-nums',
+                                s.varianzaCosto > 0
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : s.varianzaCosto < 0
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-muted-foreground'
+                              )}
+                            >
+                              {formatDeltaPesos(s.varianzaCosto)}
+                              {s.varianzaPct != null && (
+                                <span className="block text-[11px] font-normal opacity-80">
+                                  {s.varianzaPct > 0 ? '+' : ''}
+                                  {s.varianzaPct.toFixed(1)}%
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                              {s.realKm.toLocaleString('es-MX')} / {s.anticipoKm.toLocaleString('es-MX')} km
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Badge variant="outline" className={cn('text-[11px]', badge.cls)}>
+                                {badge.label}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
                     )}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold font-mono tabular-nums">
-                          Sem {s.semana} ({s.anio})
-                        </span>
-                        {esActual && (
-                          <Badge variant="default" className="text-[11px] px-1.5 py-0 h-4">
-                            Actual
-                          </Badge>
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/30 hover:bg-muted/30">
+                        <TableHead className="text-[11px] uppercase">Fecha / Ing.</TableHead>
+                        <TableHead className="text-right text-[11px] uppercase">Anticipo</TableHead>
+                        <TableHead className="text-right text-[11px] uppercase">Real</TableHead>
+                        <TableHead className="text-right text-[11px] uppercase">Varianza</TableHead>
+                        <TableHead className="text-right text-[11px] uppercase">Km Real</TableHead>
+                        <TableHead className="text-right text-[11px] uppercase">Estado</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filasDiaPaginadas.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
+                            Sin días registrados en este rango.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filasDiaPaginadas.map((d) => {
+                          const badge = ESTADO_BADGE[d.estado] || ESTADO_BADGE.en_presupuesto;
+                          return (
+                            <TableRow key={d.key}>
+                              <TableCell className="text-xs">
+                                <div className="font-semibold font-mono tabular-nums">
+                                  {fechaMX(d.fecha)} · S{d.semana}
+                                </div>
+                                <div className="text-[11px] text-muted-foreground truncate max-w-52">
+                                  {d.ingeniero.split(' ').slice(0, 2).join(' ')}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs tabular-nums">
+                                {d.tieneAnticipo ? pesos(d.anticipoCosto) : '—'}
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs font-semibold tabular-nums">
+                                {d.tieneReal ? pesos(d.realCosto) : '—'}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  'text-right font-mono text-xs font-semibold tabular-nums',
+                                  d.varianzaCosto > 0
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : d.varianzaCosto < 0
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-muted-foreground'
+                                )}
+                              >
+                                {d.tieneReal && d.tieneAnticipo ? formatDeltaPesos(d.varianzaCosto) : '—'}
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                                {d.tieneReal ? `${d.realKm} km` : `${d.anticipoKm} km (est.)`}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Badge variant="outline" className={cn('text-[11px]', badge.cls)}>
+                                  {badge.label}
+                                </Badge>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {totalPagesDia > 1 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2.5 border-t border-border/60 bg-muted/20">
+                    <TypographyMuted className="text-xs tabular-nums">
+                      Página {pageDiaSegura} de {totalPagesDia} · {analitica.conciliacionDiaria.length} días
+                    </TypographyMuted>
+                    <Pagination className="w-auto mx-0">
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            disabled={pageDiaSegura <= 1}
+                            onClick={() => setPageDia(Math.max(1, pageDiaSegura - 1))}
+                          />
+                        </PaginationItem>
+                        {paginasVisibles(pageDiaSegura, totalPagesDia).map((p, idx) =>
+                          typeof p === 'string' ? (
+                            <PaginationItem key={`${p}-${idx}`}>
+                              <PaginationEllipsis />
+                            </PaginationItem>
+                          ) : (
+                            <PaginationItem key={p}>
+                              <PaginationLink
+                                isActive={p === pageDiaSegura}
+                                onClick={() => setPageDia(p)}
+                              >
+                                {p}
+                              </PaginationLink>
+                            </PaginationItem>
+                          )
                         )}
-                      </div>
-                      <TypographyMono className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                        {pesos(s.costo)}
-                      </TypographyMono>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                        style={{ width: `${anchoPct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono tabular-nums">
-                      <span>{s.km.toLocaleString('es-MX')} km · {s.litros} L</span>
-                      <span>{s.rutas} {s.rutas === 1 ? 'día' : 'días'}</span>
-                    </div>
+                        <PaginationItem>
+                          <PaginationNext
+                            disabled={pageDiaSegura >= totalPagesDia}
+                            onClick={() => setPageDia(Math.min(totalPagesDia, pageDiaSegura + 1))}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
                   </div>
-                );
-              })}
+                )}
+              </>
+            )}
+          </Card>
+        </TabsContent>
+
+        {/* ==================== TAB 3: EQUIPO Y EFICIENCIA ==================== */}
+        <TabsContent value="equipo" className="mt-0">
+          <Card className="overflow-hidden border-border/80 bg-card/90">
+            <div className="p-3 border-b border-border/60">
+              <TypographySmall className="font-semibold text-sm">
+                Desempeño, Eficiencia y Precisión por Ingeniero
+              </TypographySmall>
+              <TypographyMuted className="text-[11px] block">
+                Métricas reales basadas exclusivamente en comprobaciones, comparadas contra su presupuesto de anticipos.
+              </TypographyMuted>
             </div>
-          )}
-        </Card>
-      </div>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/30 hover:bg-muted/30">
+                    <TableHead className="text-[11px] uppercase">Ingeniero</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Gasto Real</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Anticipo</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Precisión</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Km Reales</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Tiendas</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">$/Tienda</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Km/Tienda</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {analitica.equipoEficiencia.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">
+                        Sin actividad registrada en este periodo.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    analitica.equipoEficiencia.map((e, idx) => (
+                      <TableRow key={e.nombre}>
+                        <TableCell className="text-xs">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted font-mono text-[11px] font-bold">
+                              {idx + 1}
+                            </span>
+                            <div>
+                              <div className="font-semibold text-foreground">{e.nombre}</div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {e.region} · {e.realDias}d real · {e.tiendasPorDia.toFixed(1)} tda/día
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs font-semibold tabular-nums">
+                          {pesos(e.realCosto)}
+                          <span className="block text-[11px] font-normal text-muted-foreground">
+                            {e.pctGastoTotal.toFixed(0)}% del total
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                          {pesos(e.anticipoCosto)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {e.precisionPct != null ? (
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'font-mono text-[11px] tabular-nums',
+                                e.precisionPct >= 85
+                                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                  : e.precisionPct >= 65
+                                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                    : 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400'
+                              )}
+                            >
+                              {e.precisionPct}%
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                          {e.realKm.toLocaleString('es-MX')} km
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                          {e.visitas}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                          {e.visitas > 0 ? pesos(e.costoPorTienda) : '—'}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                          {e.visitas > 0 ? `${e.kmPorTienda.toFixed(1)} km` : '—'}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* ==================== TAB 4: TIENDAS Y COBERTURA ==================== */}
+        <TabsContent value="tiendas" className="mt-0">
+          <Card className="overflow-hidden border-border/80 bg-card/90">
+            <div className="p-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <TypographySmall className="font-semibold text-sm">
+                  Cobertura y Costo de Soporte por Sucursal
+                </TypographySmall>
+                <TypographyMuted className="text-[11px] block">
+                  Sucursales ordenadas por reincidencia de visitas reales y combustible prorrateado por parada.
+                </TypographyMuted>
+              </div>
+              <Badge variant="secondary" className="text-[11px] tabular-nums">
+                {analitica.tiendasCobertura.length} sucursales atendidas
+              </Badge>
+            </div>
+
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/30 hover:bg-muted/30">
+                    <TableHead className="text-[11px] uppercase">Sucursal</TableHead>
+                    <TableHead className="text-[11px] uppercase">Región</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Visitas Reales</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Costo Atribuido</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Km Atribuido</TableHead>
+                    <TableHead className="text-right text-[11px] uppercase">Última Visita</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filasTiendasPaginadas.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
+                        Sin visitas comprobadas en este rango.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filasTiendasPaginadas.map((t) => (
+                      <TableRow key={t.nombre}>
+                        <TableCell className="text-xs font-semibold">{t.nombre}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{t.region}</TableCell>
+                        <TableCell className="text-right font-mono text-xs font-bold tabular-nums">
+                          {t.visitas}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                          {pesos(t.costoAtribuido)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                          {t.kmAtribuido.toLocaleString('es-MX')} km
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                          {fechaMX(t.ultimaVisita)}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            {totalPagesTiendas > 1 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2.5 border-t border-border/60 bg-muted/20">
+                <TypographyMuted className="text-xs tabular-nums">
+                  Página {pageTiendasSegura} de {totalPagesTiendas} · {analitica.tiendasCobertura.length} sucursales
+                </TypographyMuted>
+                <Pagination className="w-auto mx-0">
+                  <PaginationContent>
+                    <PaginationItem>
+                      <PaginationPrevious
+                        disabled={pageTiendasSegura <= 1}
+                        onClick={() => setPageTiendas(Math.max(1, pageTiendasSegura - 1))}
+                      />
+                    </PaginationItem>
+                    {paginasVisibles(pageTiendasSegura, totalPagesTiendas).map((p, idx) =>
+                      typeof p === 'string' ? (
+                        <PaginationItem key={`${p}-${idx}`}>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      ) : (
+                        <PaginationItem key={p}>
+                          <PaginationLink
+                            isActive={p === pageTiendasSegura}
+                            onClick={() => setPageTiendas(p)}
+                          >
+                            {p}
+                          </PaginationLink>
+                        </PaginationItem>
+                      )
+                    )}
+                    <PaginationItem>
+                      <PaginationNext
+                        disabled={pageTiendasSegura >= totalPagesTiendas}
+                        onClick={() =>
+                          setPageTiendas(Math.min(totalPagesTiendas, pageTiendasSegura + 1))
+                        }
+                      />
+                    </PaginationItem>
+                  </PaginationContent>
+                </Pagination>
+              </div>
+            )}
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
