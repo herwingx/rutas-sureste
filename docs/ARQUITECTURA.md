@@ -106,6 +106,7 @@ flowchart LR
 | `POST` | `/api/visitas-campo` | Registra una visita de campo (llegada/mantenimiento/apertura con GPS y enlace de Slack). |
 | `GET` | `/api/regiones-zonas` | Devuelve el catálogo oficial de regiones y sus zonas desde `rutas_sureste.regiones`/`zonas`. |
 | `POST` | `/api/regiones-zonas` | Da de alta una nueva región y/o zona en `rutas_sureste.regiones`/`zonas` desde Aperturas o Tiendas. |
+| `POST` | `/api/mi-resguardo` | Crea o actualiza el `RESGUARDO` personal (ECO `0`) de un ingeniero con link de Google Maps, coordenadas o GPS y actualiza su `base_nombre`. |
 
 ---
 

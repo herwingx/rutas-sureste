@@ -873,6 +873,108 @@ const rutas = {
     const catalogo = await rutas['GET /api/regiones-zonas']();
     return { ok: true, region: regionNombre, zona: zonaNombre, ...catalogo };
   },
+
+  /**
+   * Crea o actualiza el RESGUARDO personal (ECO 0) de un ingeniero sin requerir permisos
+   * de edición sobre tiendas públicas. Resuelve enlaces cortos de Google Maps, coordenadas o GPS.
+   */
+  'POST /api/mi-resguardo': async (body) => {
+    const ingeniero = db.normalizarNombre(body.ingeniero);
+    if (!ingeniero) throw httpError(400, 'Se requiere el nombre del ingeniero');
+
+    const c = puntoValido(body)
+      ? punto(body)
+      : await extraerCoordenadas(String(body.texto || '').trim());
+
+    let nombreRaw = db.normalizarNombre(body.nombre || '');
+    if (!nombreRaw) {
+      const primerNombre = ingeniero.split(/\s+/)[0] || 'BASE';
+      nombreRaw = `RESGUARDO ${primerNombre}`;
+    } else if (!nombreRaw.startsWith('RESGUARDO')) {
+      nombreRaw = `RESGUARDO ${nombreRaw}`;
+    }
+
+    const region = String(body.region || 'CHIAPAS').trim().toUpperCase();
+    const estado = String(body.estado || 'Chiapas').trim();
+    const coords = `${c.lat.toFixed(7)},${c.lng.toFixed(7)}`;
+    const linkOrig = String(body.texto || '').trim();
+
+    invalidarCacheCatalogo('tiendas');
+    invalidarCacheCatalogo('ingenieros');
+
+    let tiendas = db.cargar();
+    if (cfg.supabaseServer) {
+      try {
+        const { data: rows } = await conTimeout(
+          cfg.supabaseServer.from('tiendas').select('*').order('nombre', { ascending: true }),
+          5000
+        );
+        if (Array.isArray(rows) && rows.length > 0) tiendas = rows;
+      } catch {}
+    }
+
+    const existenteIdx = tiendas.findIndex((t) => db.normalizarNombre(t.nombre) === nombreRaw);
+    const existente = existenteIdx >= 0 ? tiendas[existenteIdx] : null;
+    if (existente && existente.eco && String(existente.eco) !== '0' && !existente.nombre.includes('RESGUARDO')) {
+      throw httpError(409, `Ya existe una tienda pública llamada "${nombreRaw}"`);
+    }
+
+    const resguardoObj = {
+      ...(existente || {}),
+      eco: '0',
+      ceco: '0',
+      nombre: nombreRaw,
+      coords,
+      coords_anteriores: existente?.coords || null,
+      lat: c.lat,
+      lng: c.lng,
+      estado,
+      region,
+      empresa: 'SURESTE',
+      zona: String(body.zona || region).trim().toUpperCase(),
+      ingeniero,
+      verificada: true,
+      fecha_verificacion: new Date().toISOString().slice(0, 10),
+    };
+
+    if (existenteIdx >= 0) tiendas[existenteIdx] = resguardoObj;
+    else tiendas.push(resguardoObj);
+
+    db.guardar(tiendas);
+    await db.syncTiendaUpsert(resguardoObj);
+
+    if (existente?.lat && existente?.lng) {
+      dist.invalidarPunto({ lat: existente.lat, lng: existente.lng });
+    }
+
+    // Actualizar base_nombre y domicilio_link en ingenieros
+    if (cfg.supabaseServer) {
+      try {
+        await cfg.supabaseServer
+          .from('ingenieros')
+          .update({
+            base_nombre: nombreRaw,
+            ...(linkOrig ? { domicilio_link: linkOrig } : {}),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('nombre', ingeniero);
+      } catch (err) {
+        console.warn('[Mi Resguardo] Aviso actualizando base_nombre en ingenieros:', err.message);
+      }
+    }
+
+    const [tiendasFresh, ingenierosFresh] = await Promise.all([
+      rutas['GET /api/tiendas']().catch(() => tiendas),
+      rutas['GET /api/ingenieros']().catch(() => []),
+    ]);
+
+    return {
+      ok: true,
+      resguardo: resguardoObj,
+      tiendas: tiendasFresh,
+      ingenieros: ingenierosFresh,
+    };
+  },
 };
 
 /**

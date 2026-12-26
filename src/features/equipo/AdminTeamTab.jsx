@@ -62,12 +62,14 @@ import {
   TypographyMuted,
 } from '@/components/ui/typography';
 import { supabase } from '@/lib/supabase';
+import { ResguardoInlineForm } from '@/features/equipo/ResguardoInlineForm';
 import { descargarBitacoraNetoExcel } from '@/lib/bitacora-excel';
 import { pesos, cn, api } from '@/lib/utils';
 
 export function AdminTeamTab({
   ingenieros,
   onUpdateIngeniero,
+  onResguardoCreated,
   tiendas,
   toast,
   onOpenBitacoraModal,
@@ -76,6 +78,7 @@ export function AdminTeamTab({
   const [filtroEquipo, setFiltroEquipo] = useState('todos'); // 'todos' | 'activos' | 'pendientes'
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [ingenieroAEditar, setIngenieroAEditar] = useState(null);
+  const [creandoResguardoAdmin, setCreandoResguardoAdmin] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
   // Bitácoras globales en Supabase
@@ -1135,7 +1138,20 @@ export function AdminTeamTab({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-medium">Base Operativa</Label>
+                  <div className="flex items-center justify-between gap-1">
+                    <Label className="text-[11px] font-medium">Base Operativa</Label>
+                    {!creandoResguardoAdmin && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => setCreandoResguardoAdmin(true)}
+                        className="h-5 px-1.5 text-[11px] text-primary hover:bg-primary/10"
+                      >
+                        + Nuevo resguardo
+                      </Button>
+                    )}
+                  </div>
                   <Select
                     value={ingenieroAEditar.base_nombre}
                     onValueChange={(val) =>
@@ -1163,6 +1179,25 @@ export function AdminTeamTab({
                   </Select>
                 </div>
               </div>
+
+              {creandoResguardoAdmin && (
+                <ResguardoInlineForm
+                  ingenieroNombre={ingenieroAEditar.nombre}
+                  region={ingenieroAEditar.region}
+                  onCancel={() => setCreandoResguardoAdmin(false)}
+                  onCreated={(res) => {
+                    if (res?.resguardo?.nombre) {
+                      setIngenieroAEditar((prev) => ({
+                        ...prev,
+                        base_nombre: res.resguardo.nombre,
+                      }));
+                    }
+                    onResguardoCreated?.(res);
+                    setCreandoResguardoAdmin(false);
+                  }}
+                  toast={toast}
+                />
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="space-y-1">

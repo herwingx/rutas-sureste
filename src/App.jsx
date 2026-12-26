@@ -1998,6 +1998,20 @@ export default function App() {
                             prev.map((i) => (i.nombre === actualizado.nombre ? actualizado : i))
                           );
                         }}
+                        onResguardoCreated={(res) => {
+                          if (Array.isArray(res?.tiendas) && res.tiendas.length) {
+                            setTiendasRaw(res.tiendas);
+                          }
+                          if (Array.isArray(res?.ingenieros) && res.ingenieros.length) {
+                            setIngenieros(res.ingenieros);
+                          }
+                          if (
+                            res?.resguardo?.nombre &&
+                            res?.resguardo?.ingeniero === ingenieroActivo
+                          ) {
+                            setAjustes((a) => ({ ...a, base: res.resguardo.nombre }));
+                          }
+                        }}
                         tiendas={tiendas}
                         toast={toast}
                         onOpenBitacoraModal={() => setBitacoraOpen(true)}
@@ -2127,6 +2141,17 @@ export default function App() {
               isOnboarding={isOnboardingMode}
               tiendas={tiendas}
               toast={toast}
+              onResguardoCreated={(res) => {
+                if (Array.isArray(res?.tiendas) && res.tiendas.length) {
+                  setTiendasRaw(res.tiendas);
+                }
+                if (Array.isArray(res?.ingenieros) && res.ingenieros.length) {
+                  setIngenieros(res.ingenieros);
+                }
+                if (res?.resguardo?.nombre) {
+                  setAjustes((a) => ({ ...a, base: res.resguardo.nombre }));
+                }
+              }}
               onSaveSuccess={(nuevoPerfil) => {
                 setIngenieros((prev) => {
                   const idx = prev.findIndex((i) => i.nombre === nuevoPerfil.nombre);
@@ -2141,10 +2166,7 @@ export default function App() {
                   ...a,
                   kmPorLitro: Number(nuevoPerfil.rendimiento) || a.kmPorLitro,
                   precioLitro: Number(nuevoPerfil.costo_litro) || a.precioLitro,
-                  base:
-                    nuevoPerfil.base_nombre && porNombre.has(nuevoPerfil.base_nombre)
-                      ? nuevoPerfil.base_nombre
-                      : a.base,
+                  base: nuevoPerfil.base_nombre || a.base,
                 }));
               }}
             />

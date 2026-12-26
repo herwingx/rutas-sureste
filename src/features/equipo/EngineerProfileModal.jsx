@@ -16,6 +16,7 @@ import {
   WarningCircle,
   FloppyDiskBack,
   Speedometer,
+  Plus,
 } from '@phosphor-icons/react';
 import {
   Dialog,
@@ -36,6 +37,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select';
+import { ResguardoInlineForm } from '@/features/equipo/ResguardoInlineForm';
 import { supabase } from '@/lib/supabase';
 import { api } from '@/lib/utils';
 
@@ -68,6 +70,7 @@ export function EngineerProfileModal({
   onOpenChange,
   perfil,
   onSaveSuccess,
+  onResguardoCreated,
   isOnboarding = false,
   tiendas = [],
   toast,
@@ -83,6 +86,7 @@ export function EngineerProfileModal({
   const [kmInicial, setKmInicial] = useState('17374');
   const [rendimiento, setRendimiento] = useState('12.5');
   const [costoLitro, setCostoLitro] = useState('23.99');
+  const [creandoResguardo, setCreandoResguardo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -100,13 +104,23 @@ export function EngineerProfileModal({
       setKmInicial(String(perfil.km_inicial_ultimo || '17374'));
       setRendimiento(String(perfil.rendimiento || '12.5'));
       setCostoLitro(String(perfil.costo_litro || '23.99'));
+      setCreandoResguardo(false);
     }
   }, [perfil, open]);
 
   const tiendasDeRegion = useMemo(() => {
     if (!tiendas.length) return [];
     const normReg = (region || '').toUpperCase().trim();
-    const deRegion = tiendas.filter(
+    const ingNombre = (perfil?.nombre || '').toUpperCase().trim();
+    const permitidas = tiendas.filter((t) => {
+      const esResguardo = t.nombre.toUpperCase().includes('RESGUARDO');
+      if (esResguardo) {
+        const dueno = (t.ingeniero || '').toUpperCase().trim();
+        return !dueno || !ingNombre || dueno === ingNombre || t.nombre === baseNombre;
+      }
+      return true;
+    });
+    const deRegion = permitidas.filter(
       (t) =>
         (t.region && t.region.toUpperCase().trim() === normReg) ||
         t.nombre.includes('RESGUARDO') ||
@@ -114,8 +128,8 @@ export function EngineerProfileModal({
         t.nombre.includes('CROSS') ||
         t.nombre.includes('DOCK')
     );
-    return deRegion.length > 0 ? deRegion : tiendas;
-  }, [tiendas, region]);
+    return deRegion.length > 0 ? deRegion : permitidas;
+  }, [tiendas, region, perfil?.nombre, baseNombre]);
 
   const handleRegionChange = (nuevaRegion) => {
     setRegion(nuevaRegion);
@@ -296,25 +310,53 @@ export function EngineerProfileModal({
                 />
               </div>
 
-              <div className="space-y-1 sm:col-span-3">
-                <Label className="text-[11px] font-medium flex items-center justify-between">
-                  <span>Punto Base / Resguardo Operativo (Salida y Retorno) *</span>
-                  <span className="text-[11px] text-muted-foreground font-normal">
-                    Centra el mapa y calcula distancias
-                  </span>
-                </Label>
-                <Select value={baseNombre} onValueChange={setBaseNombre}>
-                  <SelectTrigger className="text-xs h-9 bg-card font-medium">
-                    <SelectValue placeholder="Selecciona resguardo o tienda base" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {tiendasDeRegion.map((t) => (
-                      <SelectItem key={t.nombre} value={t.nombre}>
-                        {t.nombre} {t.zona ? `(${t.zona})` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="space-y-2 sm:col-span-3">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <Label className="text-[11px] font-medium">
+                    Punto Base / Resguardo Operativo (Salida y Retorno) *
+                  </Label>
+                  {!creandoResguardo && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setCreandoResguardo(true)}
+                      className="h-6 px-2 text-[11px] gap-1 text-primary border-primary/40 hover:bg-primary/10"
+                    >
+                      <Plus weight="bold" className="h-3 w-3" aria-hidden="true" />
+                      <span>Registrar mi resguardo</span>
+                    </Button>
+                  )}
+                </div>
+
+                {creandoResguardo ? (
+                  <ResguardoInlineForm
+                    ingenieroNombre={perfil?.nombre || ''}
+                    region={region}
+                    onCancel={() => setCreandoResguardo(false)}
+                    onCreated={(res) => {
+                      if (res?.resguardo?.nombre) {
+                        setBaseNombre(res.resguardo.nombre);
+                      }
+                      onResguardoCreated?.(res);
+                      setCreandoResguardo(false);
+                    }}
+                    toast={toast}
+                  />
+                ) : (
+                  <Select value={baseNombre} onValueChange={setBaseNombre}>
+                    <SelectTrigger className="text-xs h-9 bg-card font-medium">
+                      <SelectValue placeholder="Selecciona resguardo o tienda base" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60">
+                      {tiendasDeRegion.map((t) => (
+                        <SelectItem key={t.nombre} value={t.nombre}>
+                          {t.nombre} {t.zona ? `(${t.zona})` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </div>
           </div>
