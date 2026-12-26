@@ -1104,6 +1104,35 @@ export function RouteBuilderTab({
             </div>
           </Card>
         )}
+        {/* Banner de pernocta heredada del día anterior (1 clic para quitar y volver a Resguardo) */}
+        {!ruta.baseInicio && ruta.paradas[0]?.desdePernocta && (
+          <Card className="px-2.5 py-2 border-indigo-500/35 bg-indigo-500/10 flex items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <TypographySmall className="text-xs font-semibold text-indigo-700 dark:text-indigo-300 truncate block">
+                Salida desde {ruta.paradas[0].nombre}
+              </TypographySmall>
+              <TypographyMuted className="text-[11px] truncate block">
+                Pernocta del día anterior · Resguardo apagado automáticamente
+              </TypographyMuted>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() =>
+                onMutateRuta((r) => ({
+                  ...r,
+                  baseInicio: true,
+                  paradas: r.paradas.filter((_, idx) => !(idx === 0 && r.paradas[0]?.desdePernocta)),
+                }))
+              }
+              className="shrink-0 h-7 px-2 text-[11px] border-indigo-500/40 hover:bg-indigo-500/15"
+            >
+              Quitar y salir de Resguardo
+            </Button>
+          </Card>
+        )}
+
         {ruta.paradas.length === 0 ? (
           <Card className="h-full min-h-36 flex flex-col items-center justify-center border-dashed bg-card/40 px-4 py-6 text-center">
             <Path weight="duotone" className="mb-1.5 h-7 w-7 text-muted-foreground/50" />
@@ -1167,9 +1196,11 @@ export function RouteBuilderTab({
                 <span
                   className={cn(
                     'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
-                    p.temporal
-                      ? 'bg-secondary text-secondary-foreground'
-                      : 'bg-primary text-primary-foreground'
+                    p.desdePernocta
+                      ? 'bg-indigo-600 text-white'
+                      : p.temporal
+                        ? 'bg-secondary text-secondary-foreground'
+                        : 'bg-primary text-primary-foreground'
                   )}
                 >
                   {k + 1}
@@ -1188,13 +1219,23 @@ export function RouteBuilderTab({
                         />
                       </ActionTooltip>
                     )}
-                    {p.temporal && (
+                    {p.desdePernocta ? (
+                      <Badge
+                        variant="outline"
+                        className="text-[11px] px-1.5 py-0 shrink-0 border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
+                      >
+                        pernocta
+                      </Badge>
+                    ) : p.temporal ? (
                       <Badge variant="secondary" className="text-[11px] px-1.5 py-0 shrink-0">
                         desvío
                       </Badge>
-                    )}
+                    ) : null}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground min-w-0">
+                    {p.desdePernocta && idxTramo < 0 && (
+                      <span className="truncate">Punto de salida (pernocta)</span>
+                    )}
                     {zona && <span className="truncate max-w-28">{zona.nombre}</span>}
                     {zona && (tramo || (calculando && idxTramo >= 0)) && <span>·</span>}
                     {tramo ? (

@@ -917,19 +917,43 @@ export default function App() {
   }, [detourDialog, mutarRuta, toast]);
 
   const optimizarRuta = useCallback(async () => {
-    if (ruta.paradas.length < 3) return toast('Agrega al menos 3 paradas para optimizar');
-    const origen = ruta.baseInicio && baseTienda ? { lat: baseTienda.lat, lng: baseTienda.lng } : null;
+    const tieneOrigenPernocta = !ruta.baseInicio && Boolean(ruta.paradas[0]?.desdePernocta);
+    const paradasAOptimizar = tieneOrigenPernocta ? ruta.paradas.slice(1) : ruta.paradas;
+
+    if (paradasAOptimizar.length < (tieneOrigenPernocta ? 2 : 3)) {
+      return toast(
+        tieneOrigenPernocta
+          ? 'Agrega al menos 2 paradas después del hotel para optimizar'
+          : 'Agrega al menos 3 paradas para optimizar'
+      );
+    }
+
+    const origen = tieneOrigenPernocta
+      ? { lat: ruta.paradas[0].lat, lng: ruta.paradas[0].lng }
+      : ruta.baseInicio && baseTienda
+        ? { lat: baseTienda.lat, lng: baseTienda.lng }
+        : null;
     const destino = ruta.baseFin && baseTienda ? { lat: baseTienda.lat, lng: baseTienda.lng } : null;
     try {
       const { orden } = await api('POST', '/api/optimizar', {
         origen,
         destino,
-        paradas: ruta.paradas,
+        paradas: paradasAOptimizar,
       });
-      mutarRuta((r) => ({
-        ...r,
-        paradas: orden.map((i) => r.paradas[i]),
-      }));
+      mutarRuta((r) => {
+        if (tieneOrigenPernocta) {
+          const basePernocta = r.paradas[0];
+          const resto = r.paradas.slice(1);
+          return {
+            ...r,
+            paradas: [basePernocta, ...orden.map((i) => resto[i])],
+          };
+        }
+        return {
+          ...r,
+          paradas: orden.map((i) => r.paradas[i]),
+        };
+      });
       toast('Orden optimizado');
     } catch (e) {
       toast(e.message, 'err');
@@ -1128,8 +1152,64 @@ export default function App() {
     [ruta, tramos, totales, ingenieroActivo, ajustes.base, userSession, modoOperativo, toast]
   );
 
+  const detectarPernoctaDiaAnterior = useCallback(
+    (fechaTarget, modoTarget, rutaRecienGuardada = null) => {
+      if (!fechaTarget) return null;
+      const d = new Date(fechaTarget + 'T12:00:00');
+      if (Number.isNaN(d.getTime())) return null;
+      d.setDate(d.getDate() - 1);
+      const fechaAnterior = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`;
+
+      let rutaPrev = null;
+      if (
+        rutaRecienGuardada &&
+        rutaRecienGuardada.fecha === fechaAnterior &&
+        (rutaRecienGuardada.tipo || 'comprobacion') === modoTarget
+      ) {
+        rutaPrev = rutaRecienGuardada;
+      } else {
+        rutaPrev = buscarRutaEnHistorial(historial, {
+          fecha: fechaAnterior,
+          ingeniero: ingenieroActivo,
+          tipo: modoTarget,
+        });
+      }
+
+      // Solo si el día anterior NO regresó a su Resguardo (baseFin === false)
+      if (!rutaPrev || rutaPrev.baseFin !== false) return null;
+      const paradasPrev = rutaPrev.paradas || [];
+      if (!paradasPrev.length) return null;
+      const ultima = paradasPrev[paradasPrev.length - 1];
+      if (!ultima || ultima.lat == null || ultima.lng == null) return null;
+
+      const regexHospedaje =
+        /hotel|motel|posada|hostal|hospedaje|cabana|cabaña|suites?|inn|resort|airbnb|pernocta/i;
+      const esPernocta = Boolean(ultima.temporal) || regexHospedaje.test(ultima.nombre || '');
+      if (!esPernocta) return null;
+
+      return {
+        nombre: ultima.nombre,
+        lat: ultima.lat,
+        lng: ultima.lng,
+        temporal: true,
+        desdePernocta: true,
+        fechaPernocta: fechaAnterior,
+        ...(ultima.link ? { link: ultima.link } : {}),
+      };
+    },
+    [historial, ingenieroActivo]
+  );
+
   const seleccionarDiaSemana = useCallback(
-    (fechaTarget, guardadoDirecto = null, modoOverride = null, silencioso = false) => {
+    (
+      fechaTarget,
+      guardadoDirecto = null,
+      modoOverride = null,
+      silencioso = false,
+      rutaRecienGuardada = null
+    ) => {
       const modoTarget = modoOverride || modoOperativo;
       if (guardadoDirecto) {
         cargarRutaDeHistorial(guardadoDirecto);
@@ -1149,24 +1229,37 @@ export default function App() {
       } else {
         tramosFirmaRef.current = '';
         setTramos([]);
+        const pernocta = detectarPernoctaDiaAnterior(fechaTarget, modoTarget, rutaRecienGuardada);
         mutarRuta({
           id: null,
           fecha: fechaTarget,
           tipo: modoTarget,
           nombre: '',
-          paradas: [],
-          baseInicio: true,
+          paradas: pernocta ? [pernocta] : [],
+          baseInicio: !pernocta,
           baseFin: true,
         });
         if (!silencioso) {
-          toast(`Iniciando ruta para ${fechaMX(fechaTarget)}`);
+          toast(
+            pernocta
+              ? `Pernocta detectada: saliendo desde ${pernocta.nombre}`
+              : `Iniciando ruta para ${fechaMX(fechaTarget)}`
+          );
           if (window.matchMedia?.('(pointer: fine)').matches) {
             setTimeout(() => searchInputRef.current?.focus(), 40);
           }
         }
       }
     },
-    [historial, ingenieroActivo, modoOperativo, cargarRutaDeHistorial, mutarRuta, toast]
+    [
+      historial,
+      ingenieroActivo,
+      modoOperativo,
+      cargarRutaDeHistorial,
+      detectarPernoctaDiaAnterior,
+      mutarRuta,
+      toast,
+    ]
   );
 
   const cambiarModoOperativo = useCallback(
@@ -1236,6 +1329,10 @@ export default function App() {
 
   const guardarYPasarSiguienteDia = useCallback(
     async (modo = modoOperativo) => {
+      const rutaSnapshot = {
+        ...ruta,
+        tipo: modo || modoOperativo,
+      };
       await guardarDia(modo);
       const d = new Date(ruta.fecha + 'T12:00:00');
       d.setDate(d.getDate() + 1);
@@ -1244,9 +1341,9 @@ export default function App() {
       const diaNum = String(d.getDate()).padStart(2, '0');
       const siguienteFecha = `${y}-${m}-${diaNum}`;
 
-      seleccionarDiaSemana(siguienteFecha, null, modo);
+      seleccionarDiaSemana(siguienteFecha, null, modo, false, rutaSnapshot);
     },
-    [guardarDia, ruta.fecha, seleccionarDiaSemana, modoOperativo]
+    [guardarDia, ruta, seleccionarDiaSemana, modoOperativo]
   );
 
   const copiarAnticipoAComprobacion = useCallback(
