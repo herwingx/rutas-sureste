@@ -97,6 +97,7 @@ function construirHojaBitacora(ws, {
   dias = [],
   puntosNuevos = [],
   logoImageId = null,
+  fotosIds = null,
 }) {
   ws.views = [{ showGridLines: true, zoomScale: 90 }];
   ws.pageSetup = {
@@ -563,6 +564,29 @@ function construirHojaBitacora(ws, {
     }
   }
 
+  // Incrustar fotografías adjuntas dentro de los 3 recuadros oficiales (con ligero margen interno)
+  if (fotosIds?.odometro != null) {
+    ws.addImage(fotosIds.odometro, {
+      tl: { col: 8.08, row: 18.18 },
+      br: { col: 10.92, row: 30.82 },
+      editAs: 'oneCell',
+    });
+  }
+  if (fotosIds?.rendimiento != null) {
+    ws.addImage(fotosIds.rendimiento, {
+      tl: { col: 8.08, row: 33.18 },
+      br: { col: 10.92, row: 45.82 },
+      editAs: 'oneCell',
+    });
+  }
+  if (fotosIds?.ticket != null) {
+    ws.addImage(fotosIds.ticket, {
+      tl: { col: 12.08, row: 18.18 },
+      br: { col: 14.92, row: 41.82 },
+      editAs: 'oneCell',
+    });
+  }
+
   // Fila 73: Total
   ws.getRow(73).height = 15.75;
   ws.mergeCells('B73:D73');
@@ -694,6 +718,7 @@ export async function descargarBitacoraNetoExcel({
   diasAnticipo = [],
   diasComprobacion = [],
   puntosNuevos = [],
+  fotos = null,
   filename: customFilename = null,
 }) {
   const { default: ExcelJS } = await import('exceljs');
@@ -710,6 +735,33 @@ export async function descargarBitacoraNetoExcel({
       extension: 'png',
     });
   }
+
+  // Registrar fotografías adjuntas (base64 / data URL) una sola vez en el libro
+  const registrarFoto = (foto) => {
+    if (!foto) return null;
+    const raw = typeof foto === 'string' ? foto : foto.base64 || foto.dataUrl;
+    if (!raw) return null;
+    let ext = (typeof foto === 'object' && foto.extension) || 'jpeg';
+    let base64 = raw;
+    const match = String(raw).match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i);
+    if (match) {
+      ext = match[1].toLowerCase() === 'png' ? 'png' : 'jpeg';
+      base64 = match[2];
+    }
+    try {
+      return wb.addImage({ base64, extension: ext === 'png' ? 'png' : 'jpeg' });
+    } catch {
+      return null;
+    }
+  };
+
+  const fotosIds = fotos
+    ? {
+        odometro: registrarFoto(fotos.odometro),
+        rendimiento: registrarFoto(fotos.rendimiento),
+        ticket: registrarFoto(fotos.ticket),
+      }
+    : null;
 
   const listaDiasAnticipo = diasAnticipo.length ? diasAnticipo : dias;
   const listaDiasComprobacion = diasComprobacion.length ? diasComprobacion : dias;
@@ -736,6 +788,7 @@ export async function descargarBitacoraNetoExcel({
       dias: listaDiasComprobacion,
       puntosNuevos,
       logoImageId,
+      fotosIds,
     });
     if (modo === 'ambas') {
       kmInicialAnticipo = (Math.round(Number(kmInicial) || 0)) + (resComp?.totalKmAcumulado || 0);
@@ -757,6 +810,7 @@ export async function descargarBitacoraNetoExcel({
       dias: listaDiasAnticipo,
       puntosNuevos,
       logoImageId,
+      fotosIds: modo === 'anticipo' ? fotosIds : null,
     });
   }
 

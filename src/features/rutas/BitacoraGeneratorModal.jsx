@@ -32,6 +32,8 @@ import {
   CheckCircle,
   Info,
   Sparkle,
+  Camera,
+  X,
 } from '@phosphor-icons/react';
 import {
   Dialog,
@@ -70,6 +72,37 @@ import {
   obtenerLunesDeSemanaISO,
   obtenerCicloOperativoNeto,
 } from '@/lib/utils';
+
+function comprimirFotoParaExcel(file, maxDim = 1200) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Formato de imagen no soportado'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        resolve({
+          dataUrl,
+          extension: 'jpeg',
+          name: file.name || 'foto.jpg',
+        });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function construirTramosDeRuta(item, porNombre, baseDefault) {
   const baseNombre = item.baseNombre || baseDefault || 'RESGUARDO';
@@ -234,6 +267,22 @@ export function BitacoraGeneratorModal({
   const [puntosNuevosExtra, setPuntosNuevosExtra] = useState([]);
   const [descargando, setDescargando] = useState(false);
   const [guardandoSupabase, setGuardandoSupabase] = useState(false);
+  const [fotosEvidencia, setFotosEvidencia] = useState({
+    odometro: null,
+    rendimiento: null,
+    ticket: null,
+  });
+
+  const handleSubirFoto = async (clave, file) => {
+    if (!file) return;
+    try {
+      const comprimida = await comprimirFotoParaExcel(file);
+      setFotosEvidencia((prev) => ({ ...prev, [clave]: comprimida }));
+      toast?.('Foto lista para incrustar en el Excel');
+    } catch (err) {
+      toast?.(err.message || 'No se pudo procesar la foto', 'err');
+    }
+  };
 
   // Lista de bitácoras guardadas en Supabase / local
   const [bitacorasGuardadas, setBitacorasGuardadas] = useState([]);
@@ -588,6 +637,7 @@ export function BitacoraGeneratorModal({
       diasAnticipo,
       dias: modoHojas === 'anticipo' ? diasAnticipo : diasComprobacion,
       puntosNuevos: puntosNuevosDetectados,
+      fotos: fotosEvidencia,
     };
 
     const tieneDias =
@@ -1407,6 +1457,98 @@ export function BitacoraGeneratorModal({
                 </div>
               )}
             </div>
+
+            {/* 5.5 EVIDENCIAS FOTOGRÁFICAS (OPCIONAL — SE INCRUSTAN EN LOS RECUADROS DEL EXCEL) */}
+            <Card className="p-3 bg-muted/20 border-border/70 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Camera weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+                  <TypographySmall className="font-semibold text-xs">
+                    Evidencias fotográficas para el Excel (opcional)
+                  </TypographySmall>
+                </div>
+                <Badge variant="outline" className="text-[11px] font-mono">
+                  {[fotosEvidencia.odometro, fotosEvidencia.rendimiento, fotosEvidencia.ticket].filter(Boolean).length}/3 listas
+                </Badge>
+              </div>
+              <TypographyMuted className="text-[11px] block">
+                Se comprimen automáticamente y se incrustan en los recuadros oficiales (`Odómetro`, `Rendimiento`, `Ticket`) de la hoja de Comprobación.
+              </TypographyMuted>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
+                {[
+                  { key: 'odometro', label: 'Foto Odómetro', celda: 'I19:K31' },
+                  { key: 'rendimiento', label: 'Foto Rendimiento', celda: 'I34:K46' },
+                  { key: 'ticket', label: 'Foto Ticket', celda: 'M19:O42' },
+                ].map((slot) => {
+                  const foto = fotosEvidencia[slot.key];
+                  const inputId = `bitacora-foto-${slot.key}`;
+                  return (
+                    <div
+                      key={slot.key}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const f = e.dataTransfer?.files?.[0];
+                        if (f) handleSubirFoto(slot.key, f);
+                      }}
+                      className="rounded-lg border border-dashed border-border/80 bg-card/70 p-2 flex flex-col gap-1.5 min-w-0"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-semibold truncate">{slot.label}</span>
+                        <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                          {slot.celda}
+                        </span>
+                      </div>
+
+                      {foto ? (
+                        <div className="relative rounded-md overflow-hidden border border-border/60 bg-background h-24">
+                          <img
+                            src={foto.dataUrl}
+                            alt={slot.label}
+                            className="h-full w-full object-contain"
+                          />
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="icon-xs"
+                            aria-label={`Quitar ${slot.label}`}
+                            onClick={() =>
+                              setFotosEvidencia((prev) => ({ ...prev, [slot.key]: null }))
+                            }
+                            className="absolute top-1 right-1 h-6 w-6"
+                          >
+                            <X weight="bold" className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <label
+                          htmlFor={inputId}
+                          className="h-24 rounded-md bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer flex flex-col items-center justify-center gap-1 text-center px-2"
+                        >
+                          <Camera weight="duotone" className="h-5 w-5 text-muted-foreground" />
+                          <span className="text-[11px] text-muted-foreground">
+                            Subir o tomar foto
+                          </span>
+                        </label>
+                      )}
+
+                      <Input
+                        id={inputId}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleSubirFoto(slot.key, f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
 
             {/* 6. RESUMEN Y BOTONES DE ACCIÓN */}
             <Card className="p-3 bg-primary/5 border-primary/25 flex flex-wrap items-center justify-between gap-3 min-w-0">
