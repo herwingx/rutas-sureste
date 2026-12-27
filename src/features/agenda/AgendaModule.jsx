@@ -1333,10 +1333,10 @@ export function AgendaModule({
       <Card className="p-3 sm:p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
           {/* Selector de semana */}
-          <div className="md:col-span-4 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-xs text-muted-foreground">Semana operativa</Label>
-              <span className="text-[11px] text-muted-foreground tabular-nums">
+          <div className="md:col-span-4 flex flex-col gap-1.5">
+            <div className="flex h-4 items-center justify-between gap-2">
+              <Label className="text-xs leading-none text-muted-foreground">Semana operativa</Label>
+              <span className="text-[11px] leading-none text-muted-foreground tabular-nums">
                 {formatearFechaCorta(semanaInfo.lunesIso)} — {formatearFechaCorta(incluirDomingo ? semanaInfo.domingoIso : semanaInfo.sabadoIso)} {semanaInfo.anio}
               </span>
             </div>
@@ -1366,8 +1366,10 @@ export function AgendaModule({
           </div>
 
           {/* Ingeniero */}
-          <div className="md:col-span-3 space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Ingeniero · Región {regionSoporte}</Label>
+          <div className="md:col-span-3 flex flex-col gap-1.5">
+            <div className="flex h-4 items-center">
+              <Label className="text-xs leading-none text-muted-foreground">Ingeniero · Región {regionSoporte}</Label>
+            </div>
             {isAdmin && ingenieros.length > 1 ? (
               <Select value={ingenieroSel} onValueChange={setIngenieroSel}>
                 <SelectTrigger className="h-9 text-xs">
@@ -1391,8 +1393,10 @@ export function AgendaModule({
           </div>
 
           {/* Fuente de bitácora */}
-          <div className="md:col-span-3 space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Fuente de Bitácora</Label>
+          <div className="md:col-span-3 flex flex-col gap-1.5">
+            <div className="flex h-4 items-center">
+              <Label className="text-xs leading-none text-muted-foreground">Fuente de Bitácora</Label>
+            </div>
             <Select value={fuente} onValueChange={setFuente}>
               <SelectTrigger className="h-9 text-xs">
                 <SelectValue />
