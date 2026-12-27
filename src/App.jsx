@@ -2275,8 +2275,22 @@ export default function App() {
                 dark={dark}
                 isAdmin={isAdmin}
                 ingenieroActivo={ingenieroActivo}
+                historial={historial}
                 hoveredLegIdx={hoveredLegIdx}
                 onToggleStop={toggleParadaMapa}
+                onAddMultipleStops={(nombres) => {
+                  if (!Array.isArray(nombres) || !nombres.length) return;
+                  mutarRuta((r) => {
+                    const existentes = new Set(r.paradas.map((p) => p.nombre));
+                    const nuevas = nombres
+                      .filter((n) => !existentes.has(n))
+                      .map((n) => porNombre.get(n))
+                      .filter(Boolean);
+                    if (!nuevas.length) return r;
+                    return { ...r, paradas: [...r.paradas, ...nuevas] };
+                  });
+                  toast(`${nombres.length} tiendas en radio agregadas a la ruta`);
+                }}
                 onAddDetour={agregarDesvio}
                 onAddPoiStop={agregarParadaPoi}
                 onSelectStore={seleccionarTiendaAudit}

@@ -37,13 +37,37 @@ import {
   PencilSimple,
   SpinnerGap,
   MagnifyingGlass,
+  Stack,
+  TrafficSignal,
+  Mountains,
+  Target,
+  Path,
+  Cube,
+  CirclesThreePlus,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ActionTooltip } from '@/components/ui/tooltip';
+import {
+  TrafficLayerOverlay,
+  TiltController,
+  RouteLegBadges,
+  RadiusSelectionOverlay,
+  ClusterMarker,
+} from '@/features/rutas/MapLayers';
+import {
+  construirMapaUltimaVisita,
+  clasificarSemaforoVisita,
+  encontrarTiendasDePaso,
+  encontrarTiendasEnRadio,
+  agruparTiendasEnClusters,
+} from '@/lib/map-analytics';
 import {
   TypographySmall,
   TypographyMuted,
@@ -272,8 +296,10 @@ export const MapCanvas = memo(function MapCanvas({
   dark,
   isAdmin = false,
   ingenieroActivo = '',
+  historial = [],
   hoveredLegIdx = null,
   onToggleStop,
+  onAddMultipleStops,
   onAddDetour,
   onAddPoiStop,
   onSelectStore,
@@ -285,6 +311,17 @@ export const MapCanvas = memo(function MapCanvas({
   const [bannerOpen, setBannerOpen] = useState(true);
   const [mapType, setMapType] = useState('roadmap');
   const [showLabels, setShowLabels] = useState(false);
+  const [showTraffic, setShowTraffic] = useState(false);
+  const [showSemaforo, setShowSemaforo] = useState(false);
+  const [showDePaso, setShowDePaso] = useState(false);
+  const [dePasoRadioKm, setDePasoRadioKm] = useState(5);
+  const [showLegBadges, setShowLegBadges] = useState(true);
+  const [enableClustering, setEnableClustering] = useState(true);
+  const [tilt3D, setTilt3D] = useState(false);
+  const [radiusMode, setRadiusMode] = useState(false);
+  const [radiusCenter, setRadiusCenter] = useState(null);
+  const [radiusKm, setRadiusKm] = useState(15);
+  const [liveZoom, setLiveZoom] = useState(12);
   const [soloMisTiendas, setSoloMisTiendas] = useState(() => {
     try {
       const saved = localStorage.getItem('ruteo.mapaSoloMisTiendas');
@@ -320,14 +357,42 @@ export const MapCanvas = memo(function MapCanvas({
     }
   }, [mapsKey, authError]);
 
-  // Limpiar selección de negocio al cambiar de pestaña
+  // Limpiar selección de negocio y modo radio al cambiar de pestaña
   useEffect(() => {
     if (tab !== 'ruta') {
       setSelectedPoi(null);
       setPoiSearchOpen(false);
       setPoiSuggestions([]);
+      setRadiusMode(false);
+      setRadiusCenter(null);
     }
   }, [tab]);
+
+  // Analítica local ($0 Google API): semáforo de última visita, tiendas de paso y selección por radio
+  const mapaUltimaVisita = useMemo(
+    () => (showSemaforo ? construirMapaUltimaVisita(historial) : new globalThis.Map()),
+    [showSemaforo, historial]
+  );
+
+  const tiendasDePasoMap = useMemo(
+    () => (showDePaso && tab === 'ruta' ? encontrarTiendasDePaso(tiendas, tramos, puntos, dePasoRadioKm) : new globalThis.Map()),
+    [showDePaso, tab, tiendas, tramos, puntos, dePasoRadioKm]
+  );
+
+  const tiendasEnRadio = useMemo(() => {
+    if (!radiusMode || !radiusCenter || tab !== 'ruta') return [];
+    const baseList = filtroMisTiendasActivo
+      ? tiendas.filter((t) => t.ingeniero === ingenieroActivo)
+      : tiendas;
+    return encontrarTiendasEnRadio(baseList, radiusCenter, radiusKm);
+  }, [radiusMode, radiusCenter, tab, filtroMisTiendasActivo, tiendas, ingenieroActivo, radiusKm]);
+
+  const capasActivasCount =
+    (showTraffic ? 1 : 0) +
+    (showSemaforo ? 1 : 0) +
+    (showDePaso ? 1 : 0) +
+    (radiusMode ? 1 : 0) +
+    (tilt3D ? 1 : 0);
 
   // Autocompletado de lugares: Places API (New) con fallback automático gratuito (OSM Nominatim)
   useEffect(() => {
@@ -568,6 +633,17 @@ export const MapCanvas = memo(function MapCanvas({
               <span>Satélite</span>
             </Button>
           </ActionTooltip>
+          <ActionTooltip label="Vista topográfica de relieve y sierra">
+            <Button
+              variant={mapType === 'terrain' ? 'default' : 'ghost'}
+              size="xs"
+              className="h-7 pointer-coarse:min-h-8 shrink-0 hidden sm:inline-flex"
+              onClick={() => setMapType('terrain')}
+            >
+              <Mountains weight={mapType === 'terrain' ? 'duotone' : 'regular'} />
+              <span>Relieve</span>
+            </Button>
+          </ActionTooltip>
           <ActionTooltip label={isDarkMap ? 'Cambiar mapa a modo claro' : 'Cambiar mapa a modo oscuro (noche)'}>
             <Button
               variant={isDarkMap ? 'secondary' : 'ghost'}
@@ -625,6 +701,142 @@ export const MapCanvas = memo(function MapCanvas({
                   <span className="hidden min-[380px]:inline">Nombres</span>
                 </Button>
               </ActionTooltip>
+
+              {/* Menú unificado de Capas Inteligentes ($0 Google Maps API) */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={capasActivasCount > 0 ? 'secondary' : 'ghost'}
+                    size="xs"
+                    className="h-7 pointer-coarse:min-h-8 shrink-0 gap-1"
+                  >
+                    <Stack weight={capasActivasCount > 0 ? 'duotone' : 'regular'} className="h-3.5 w-3.5" />
+                    <span className="hidden min-[380px]:inline">Capas</span>
+                    {capasActivasCount > 0 && (
+                      <Badge variant="default" className="h-4 px-1 text-[11px] leading-none tabular-nums">
+                        {capasActivasCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-76 p-3 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">Capas del mapa</span>
+                    <Badge variant="outline" className="text-[11px] font-mono">
+                      Costo $0
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="layer-traffic" className="flex items-center gap-2 text-xs cursor-pointer">
+                        <TrafficSignal weight="duotone" className="h-4 w-4 text-amber-500 shrink-0" />
+                        <span>Tráfico en vivo</span>
+                      </Label>
+                      <Switch id="layer-traffic" checked={showTraffic} onCheckedChange={setShowTraffic} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="layer-semaforo" className="flex items-center gap-2 text-xs cursor-pointer">
+                        <Target weight="duotone" className="h-4 w-4 text-emerald-500 shrink-0" />
+                        <span>Semáforo última visita</span>
+                      </Label>
+                      <Switch id="layer-semaforo" checked={showSemaforo} onCheckedChange={setShowSemaforo} />
+                    </div>
+
+                    {tab === 'ruta' && (
+                      <>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <Label htmlFor="layer-depaso" className="flex items-center gap-2 text-xs cursor-pointer">
+                              <Path weight="duotone" className="h-4 w-4 text-sky-500 shrink-0" />
+                              <span>Tiendas de paso</span>
+                            </Label>
+                            <Switch id="layer-depaso" checked={showDePaso} onCheckedChange={setShowDePaso} />
+                          </div>
+                          {showDePaso && (
+                            <div className="flex items-center gap-1 pl-6">
+                              {[5, 10].map((km) => (
+                                <Button
+                                  key={km}
+                                  type="button"
+                                  size="xs"
+                                  variant={dePasoRadioKm === km ? 'default' : 'outline'}
+                                  onClick={() => setDePasoRadioKm(km)}
+                                  className="h-6 text-[11px]"
+                                >
+                                  ≤ {km} km
+                                </Button>
+                              ))}
+                              <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
+                                {tiendasDePasoMap.size} cerca
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="layer-radio" className="flex items-center gap-2 text-xs cursor-pointer">
+                            <CirclesThreePlus weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+                            <span>Selección por radio</span>
+                          </Label>
+                          <Switch
+                            id="layer-radio"
+                            checked={radiusMode}
+                            onCheckedChange={(v) => {
+                              setRadiusMode(v);
+                              if (v && !radiusCenter) {
+                                setRadiusCenter(cameraCenterRef.current || { lat: 16.7528, lng: -93.1147 });
+                              } else if (!v) {
+                                setRadiusCenter(null);
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor="layer-badges" className="flex items-center gap-2 text-xs cursor-pointer">
+                            <TagSimple weight="duotone" className="h-4 w-4 text-blue-500 shrink-0" />
+                            <span>Badges km/min por tramo</span>
+                          </Label>
+                          <Switch id="layer-badges" checked={showLegBadges} onCheckedChange={setShowLegBadges} />
+                        </div>
+                      </>
+                    )}
+
+                    <Separator />
+
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="layer-cluster" className="flex items-center gap-2 text-xs cursor-pointer">
+                        <Storefront weight="duotone" className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <span>Agrupar pines (zoom bajo)</span>
+                      </Label>
+                      <Switch id="layer-cluster" checked={enableClustering} onCheckedChange={setEnableClustering} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="layer-3d" className="flex items-center gap-2 text-xs cursor-pointer">
+                        <Cube weight="duotone" className="h-4 w-4 text-purple-500 shrink-0" />
+                        <span>Vista inclinada 3D</span>
+                      </Label>
+                      <Switch id="layer-3d" checked={tilt3D} onCheckedChange={setTilt3D} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 sm:hidden">
+                      <Label htmlFor="layer-terrain-m" className="flex items-center gap-2 text-xs cursor-pointer">
+                        <Mountains weight="duotone" className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span>Mapa relieve (sierra)</span>
+                      </Label>
+                      <Switch
+                        id="layer-terrain-m"
+                        checked={mapType === 'terrain'}
+                        onCheckedChange={(v) => setMapType(v ? 'terrain' : 'roadmap')}
+                      />
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
               <ActionTooltip label="Encuadrar mapa">
                 <Button
                   variant="ghost"
@@ -987,12 +1199,17 @@ export const MapCanvas = memo(function MapCanvas({
                 }
                 if (e.detail?.zoom) {
                   cameraZoomRef.current = e.detail.zoom;
+                  setLiveZoom((prev) => (Math.round(prev) === Math.round(e.detail.zoom) ? prev : Math.round(e.detail.zoom)));
                   hasUserMovedCameraRef.current = true;
                 }
               }}
               onClick={async (e) => {
                 if (tab === 'corregir' && sel && !selBloqueada && e.detail?.latLng) {
                   onMoveSelected(e.detail.latLng.lat, e.detail.latLng.lng);
+                  return;
+                }
+                if (tab === 'ruta' && radiusMode && e.detail?.latLng) {
+                  setRadiusCenter({ lat: e.detail.latLng.lat, lng: e.detail.latLng.lng });
                   return;
                 }
                 if (tab === 'ruta') {
@@ -1073,116 +1290,185 @@ export const MapCanvas = memo(function MapCanvas({
                 dark={isDarkMap}
                 hoveredLegIdx={hoveredLegIdx}
               />
+              <TrafficLayerOverlay active={showTraffic} />
+              <TiltController enabled={tilt3D} />
+              <RouteLegBadges
+                puntos={puntos}
+                tramos={tramos}
+                visible={tab === 'ruta' && showLegBadges}
+                dark={isDarkMap}
+              />
+              <RadiusSelectionOverlay
+                active={tab === 'ruta' && radiusMode}
+                center={radiusCenter}
+                radiusKm={radiusKm}
+                dark={isDarkMap}
+                onMoveCenter={setRadiusCenter}
+              />
 
-              {/* Marcadores de tiendas */}
-              {tiendas.map((t) => {
-                const esSel = tab === 'corregir' && sel?.nombre === t.nombre;
-                const nums = tab !== 'corregir' ? paradasPorNombre.get(t.nombre) : null;
-                const esBase = tab !== 'corregir' && t.nombre === baseNombre;
-                const esCedis = Boolean(
-                  t.nombre?.toUpperCase().includes('CEDIS') ||
-                  t.nombre?.toUpperCase().includes('ALMACEN')
-                );
-                const esCrossDock = Boolean(
-                  t.nombre?.toUpperCase().includes('CROSS') ||
-                  t.nombre?.toUpperCase().includes('DOCK')
-                );
-                const esResguardo = Boolean(
-                  t.nombre?.toUpperCase().includes('RESGUARDO')
-                );
+              {/* Marcadores de tiendas (con clustering inteligente en zoom bajo y semáforo de última visita) */}
+              {(() => {
+                const visibles = [];
+                const siempreIndividuales = [];
 
-                // En modo ruta, los resguardos personales de otros ingenieros no se muestran en el mapa
-                if (tab !== 'corregir' && esResguardo && !esBase) {
-                  return null;
+                for (const t of tiendas) {
+                  const esSel = tab === 'corregir' && sel?.nombre === t.nombre;
+                  const nums = tab !== 'corregir' ? paradasPorNombre.get(t.nombre) : null;
+                  const esBase = tab !== 'corregir' && t.nombre === baseNombre;
+                  const esCedis = Boolean(
+                    t.nombre?.toUpperCase().includes('CEDIS') ||
+                    t.nombre?.toUpperCase().includes('ALMACEN')
+                  );
+                  const esCrossDock = Boolean(
+                    t.nombre?.toUpperCase().includes('CROSS') ||
+                    t.nombre?.toUpperCase().includes('DOCK')
+                  );
+                  const esResguardo = Boolean(t.nombre?.toUpperCase().includes('RESGUARDO'));
+                  if (tab !== 'corregir' && esResguardo && !esBase) continue;
+
+                  const esHubLogistico = esCedis || esCrossDock || esResguardo || esBase;
+                  if (
+                    filtroMisTiendasActivo &&
+                    !nums &&
+                    !esHubLogistico &&
+                    t.ingeniero !== ingenieroActivo
+                  ) {
+                    continue;
+                  }
+
+                  const pos =
+                    esSel && Number.isFinite(sel.lat) && Number.isFinite(sel.lng)
+                      ? { lat: sel.lat, lng: sel.lng }
+                      : { lat: t.lat, lng: t.lng };
+                  if (!Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) continue;
+
+                  const dePasoInfo = tiendasDePasoMap.get(t.nombre);
+                  if (esSel || nums || esHubLogistico || dePasoInfo) {
+                    siempreIndividuales.push(t);
+                  } else {
+                    visibles.push(t);
+                  }
                 }
 
-                const esHubLogistico = esCedis || esCrossDock || esResguardo || esBase;
+                const { singles, clusters } = enableClustering
+                  ? agruparTiendasEnClusters(visibles, liveZoom)
+                  : { singles: visibles, clusters: [] };
 
-                // Si el filtro "Mis tiendas" está activo en modo ruta, mostrar solo tiendas del ingeniero, paradas activas y hubs logísticos
-                if (
-                  filtroMisTiendasActivo &&
-                  !nums &&
-                  !esHubLogistico &&
-                  t.ingeniero !== ingenieroActivo
-                ) {
-                  return null;
-                }
-
-                const pos =
-                  esSel && Number.isFinite(sel.lat) && Number.isFinite(sel.lng)
-                    ? { lat: sel.lat, lng: sel.lng }
-                    : { lat: t.lat, lng: t.lng };
-                if (!Number.isFinite(pos.lat) || !Number.isFinite(pos.lng)) {
-                  return null;
-                }
-                const mostrarLbl = showLabels || esSel || Boolean(nums) || esHubLogistico;
+                const todosIndividuales = [...singles, ...siempreIndividuales];
 
                 return (
-                  <AdvancedMarker
-                    key={t.nombre}
-                    position={pos}
-                    title={t.nombre}
-                    draggable={esSel && !selBloqueada}
-                    zIndex={esSel ? 1000 : nums ? 500 : esBase ? 450 : esCedis ? 440 : esCrossDock ? 435 : esResguardo ? 430 : 25}
-                    onClick={() => {
-                      if (tab === 'corregir') {
-                        if (!sel?.nueva) onSelectStore(t.nombre);
-                      } else {
-                        onToggleStop(t.nombre);
-                      }
-                    }}
-                    onDragEnd={(e) => {
-                      if (esSel && !selBloqueada && e.latLng) {
-                        onMoveSelected(e.latLng.lat(), e.latLng.lng());
-                      }
-                    }}
-                  >
-                    <div
-                      className={cn(
-                        'group relative flex items-center cursor-pointer transition-transform',
-                        tab === 'corregir' && sel && !esSel && 'opacity-50 hover:opacity-100'
-                      )}
-                    >
-                      {/* Marcador Visual del Pin */}
-                      <div
-                        className={cn(
-                          'flex items-center justify-center rounded-full font-semibold shadow-md transition-all',
-                          esSel
-                            ? 'h-7.5 w-7.5 bg-blue-600 text-white border-2 border-white ring-4 ring-blue-500/40 scale-110 shadow-lg'
-                            : nums
-                              ? isDarkMap
-                                ? 'h-6.5 min-w-6.5 px-1.5 bg-sky-500 text-slate-950 border-2 border-slate-950 ring-2 ring-sky-400/40 shadow-lg text-[11px] font-bold'
-                                : 'h-6.5 min-w-6.5 px-1.5 bg-blue-600 text-white border-2 border-white ring-2 ring-blue-500/35 shadow-lg text-[11px] font-bold'
-                              : esCedis
-                                ? isDarkMap
-                                  ? 'h-7 w-7 bg-orange-500 text-white border-2 border-slate-950 ring-4 ring-orange-500/40 shadow-orange-500/40'
-                                  : 'h-7 w-7 bg-orange-600 text-white border-2 border-white ring-4 ring-orange-500/35 shadow-orange-600/30'
-                                : esCrossDock
-                                  ? isDarkMap
-                                    ? 'h-7 w-7 bg-purple-500 text-white border-2 border-slate-950 ring-4 ring-purple-500/40 shadow-purple-500/40'
-                                    : 'h-7 w-7 bg-purple-600 text-white border-2 border-white ring-4 ring-purple-500/35 shadow-purple-600/30'
-                                  : esBase || esResguardo
-                                    ? isDarkMap
-                                      ? 'h-7 w-7 bg-amber-500 text-white border-2 border-slate-950 ring-4 ring-amber-500/40 shadow-amber-500/40'
-                                      : 'h-7 w-7 bg-amber-600 text-white border-2 border-white ring-4 ring-amber-500/35 shadow-amber-600/30'
-                                    : isDarkMap
-                                      ? 'h-4 w-4 bg-rose-500 border-2 border-slate-950 ring-2 ring-rose-400/35 shadow-md hover:bg-rose-400 group-hover:scale-135'
-                                      : 'h-4 w-4 bg-rose-600 border-2 border-white ring-2 ring-rose-500/30 shadow-md hover:bg-rose-500 group-hover:scale-135'
-                        )}
-                      >
-                        {nums ? (
-                          nums.join(',')
-                        ) : esSel ? (
-                          <Crosshair weight="bold" className="h-4 w-4 text-white" />
-                        ) : esCedis || esCrossDock || esResguardo || esBase ? (
-                          <Warehouse weight="fill" className="h-4 w-4 text-white" />
-                        ) : null}
-                      </div>
+                  <>
+                    {clusters.map((cl) => (
+                      <ClusterMarker key={cl.id} cluster={cl} dark={isDarkMap} />
+                    ))}
 
-                      {/* Píldora de Nombre y Badge Adaptada al Tema del Mapa */}
-                      <span
-                        className={cn(
-                          'pointer-events-none absolute left-full ml-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] shadow-md border flex items-center gap-1.5 transition-all max-w-55',
+                    {todosIndividuales.map((t) => {
+                      const esSel = tab === 'corregir' && sel?.nombre === t.nombre;
+                      const nums = tab !== 'corregir' ? paradasPorNombre.get(t.nombre) : null;
+                      const esBase = tab !== 'corregir' && t.nombre === baseNombre;
+                      const esCedis = Boolean(
+                        t.nombre?.toUpperCase().includes('CEDIS') ||
+                        t.nombre?.toUpperCase().includes('ALMACEN')
+                      );
+                      const esCrossDock = Boolean(
+                        t.nombre?.toUpperCase().includes('CROSS') ||
+                        t.nombre?.toUpperCase().includes('DOCK')
+                      );
+                      const esResguardo = Boolean(t.nombre?.toUpperCase().includes('RESGUARDO'));
+                      const esHubLogistico = esCedis || esCrossDock || esResguardo || esBase;
+                      const dePasoInfo = tiendasDePasoMap.get(t.nombre);
+                      const visitaInfo = showSemaforo ? mapaUltimaVisita.get(t.nombre) : null;
+                      const sem = showSemaforo && !esHubLogistico && !nums ? clasificarSemaforoVisita(visitaInfo) : null;
+
+                      const pos =
+                        esSel && Number.isFinite(sel.lat) && Number.isFinite(sel.lng)
+                          ? { lat: sel.lat, lng: sel.lng }
+                          : { lat: t.lat, lng: t.lng };
+                      const mostrarLbl = showLabels || esSel || Boolean(nums) || esHubLogistico || Boolean(dePasoInfo);
+                      const titleExtra = dePasoInfo
+                        ? ` · De paso (+${dePasoInfo.kmDesvio} km)`
+                        : showSemaforo && !esHubLogistico
+                          ? visitaInfo
+                            ? ` · Última visita: ${visitaInfo.fecha} (hace ${visitaInfo.diasDesde}d)`
+                            : ' · Sin visitas registradas'
+                          : '';
+
+                      return (
+                        <AdvancedMarker
+                          key={t.nombre}
+                          position={pos}
+                          title={`${t.nombre}${titleExtra}`}
+                          draggable={esSel && !selBloqueada}
+                          zIndex={esSel ? 1000 : nums ? 500 : dePasoInfo ? 460 : esBase ? 450 : esCedis ? 440 : esCrossDock ? 435 : esResguardo ? 430 : 25}
+                          onClick={() => {
+                            if (tab === 'corregir') {
+                              if (!sel?.nueva) onSelectStore(t.nombre);
+                            } else {
+                              onToggleStop(t.nombre);
+                            }
+                          }}
+                          onDragEnd={(e) => {
+                            if (esSel && !selBloqueada && e.latLng) {
+                              onMoveSelected(e.latLng.lat(), e.latLng.lng());
+                            }
+                          }}
+                        >
+                          <div
+                            className={cn(
+                              'group relative flex items-center cursor-pointer transition-transform',
+                              tab === 'corregir' && sel && !esSel && 'opacity-50 hover:opacity-100'
+                            )}
+                          >
+                            {/* Marcador Visual del Pin */}
+                            <div
+                              className={cn(
+                                'flex items-center justify-center rounded-full font-semibold shadow-md transition-all',
+                                esSel
+                                  ? 'h-7.5 w-7.5 bg-blue-600 text-white border-2 border-white ring-4 ring-blue-500/40 scale-110 shadow-lg'
+                                  : nums
+                                    ? isDarkMap
+                                      ? 'h-6.5 min-w-6.5 px-1.5 bg-sky-500 text-slate-950 border-2 border-slate-950 ring-2 ring-sky-400/40 shadow-lg text-[11px] font-bold'
+                                      : 'h-6.5 min-w-6.5 px-1.5 bg-blue-600 text-white border-2 border-white ring-2 ring-blue-500/35 shadow-lg text-[11px] font-bold'
+                                    : dePasoInfo
+                                      ? 'h-5.5 w-5.5 bg-cyan-500 text-slate-950 border-2 border-white ring-4 ring-cyan-400/45 shadow-lg scale-110'
+                                      : esCedis
+                                        ? isDarkMap
+                                          ? 'h-7 w-7 bg-orange-500 text-white border-2 border-slate-950 ring-4 ring-orange-500/40 shadow-orange-500/40'
+                                          : 'h-7 w-7 bg-orange-600 text-white border-2 border-white ring-4 ring-orange-500/35 shadow-orange-600/30'
+                                        : esCrossDock
+                                          ? isDarkMap
+                                            ? 'h-7 w-7 bg-purple-500 text-white border-2 border-slate-950 ring-4 ring-purple-500/40 shadow-purple-500/40'
+                                            : 'h-7 w-7 bg-purple-600 text-white border-2 border-white ring-4 ring-purple-500/35 shadow-purple-600/30'
+                                          : esBase || esResguardo
+                                            ? isDarkMap
+                                              ? 'h-7 w-7 bg-amber-500 text-white border-2 border-slate-950 ring-4 ring-amber-500/40 shadow-amber-500/40'
+                                              : 'h-7 w-7 bg-amber-600 text-white border-2 border-white ring-4 ring-amber-500/35 shadow-amber-600/30'
+                                            : sem === 'reciente'
+                                              ? 'h-4.5 w-4.5 bg-emerald-500 border-2 border-white ring-2 ring-emerald-500/40 shadow-md group-hover:scale-135'
+                                              : sem === 'atencion'
+                                                ? 'h-4.5 w-4.5 bg-amber-500 border-2 border-white ring-2 ring-amber-500/40 shadow-md group-hover:scale-135'
+                                                : sem === 'urgente'
+                                                  ? 'h-4.5 w-4.5 bg-rose-600 border-2 border-white ring-2 ring-rose-500/50 shadow-md group-hover:scale-135'
+                                                  : isDarkMap
+                                                    ? 'h-4 w-4 bg-rose-500 border-2 border-slate-950 ring-2 ring-rose-400/35 shadow-md hover:bg-rose-400 group-hover:scale-135'
+                                                    : 'h-4 w-4 bg-rose-600 border-2 border-white ring-2 ring-rose-500/30 shadow-md hover:bg-rose-500 group-hover:scale-135'
+                              )}
+                            >
+                              {nums ? (
+                                nums.join(',')
+                              ) : esSel ? (
+                                <Crosshair weight="bold" className="h-4 w-4 text-white" />
+                              ) : dePasoInfo ? (
+                                <Plus weight="bold" className="h-3 w-3 text-slate-950" />
+                              ) : esCedis || esCrossDock || esResguardo || esBase ? (
+                                <Warehouse weight="fill" className="h-4 w-4 text-white" />
+                              ) : null}
+                            </div>
+
+                            {/* Píldora de Nombre y Badge Adaptada al Tema del Mapa */}
+                            <span
+                              className={cn(
+                                'pointer-events-none absolute left-full ml-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] shadow-md border flex items-center gap-1.5 transition-all max-w-55',
                           mostrarLbl ? 'inline-flex' : 'hidden group-hover:inline-flex group-hover:z-50',
                           (esSel || nums)
                             ? isDarkMap
@@ -1247,12 +1533,20 @@ export const MapCanvas = memo(function MapCanvas({
                             BASE
                           </span>
                         )}
+                        {dePasoInfo && (
+                          <span className="rounded bg-cyan-500 px-1 py-0.5 text-[11px] font-bold text-slate-950 shrink-0 tabular-nums">
+                            +{dePasoInfo.kmDesvio} km
+                          </span>
+                        )}
                         <span className="truncate tracking-tight">{t.nombre}</span>
                       </span>
                     </div>
                   </AdvancedMarker>
+                      );
+                    })}
+                  </>
                 );
-              })}
+              })()}
 
               {tab === 'corregir' &&
                 sel?.orig &&
@@ -1323,6 +1617,81 @@ export const MapCanvas = memo(function MapCanvas({
             </Map>
           </div>
         </APIProvider>
+      )}
+
+      {/* ================= HUD INFERIOR: LEYENDA SEMÁFORO Y SELECCIÓN POR RADIO ================= */}
+      {!authError && (showSemaforo || (tab === 'ruta' && radiusMode)) && (
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-3 sm:inset-x-3 z-20 flex flex-col items-start gap-2 sm:flex-row sm:items-end sm:justify-between">
+          {showSemaforo && (
+            <Card className="pointer-events-auto flex flex-wrap items-center gap-2.5 border-border/80 bg-card/95 px-3 py-1.5 shadow-md backdrop-blur-md text-[11px]">
+              <span className="font-semibold text-foreground">Última visita:</span>
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> ≤30d
+              </span>
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> 31–60d
+              </span>
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-600" /> &gt;60d / sin visita
+              </span>
+            </Card>
+          )}
+
+          {tab === 'ruta' && radiusMode && (
+            <Card className="pointer-events-auto ml-auto flex flex-wrap items-center gap-2 border-border/80 bg-card/95 px-3 py-2 shadow-lg backdrop-blur-md">
+              <div className="flex items-center gap-1">
+                {[5, 10, 15, 25].map((km) => (
+                  <Button
+                    key={km}
+                    type="button"
+                    size="xs"
+                    variant={radiusKm === km ? 'default' : 'outline'}
+                    onClick={() => setRadiusKm(km)}
+                    className="h-7 px-2 text-[11px] tabular-nums"
+                  >
+                    {km} km
+                  </Button>
+                ))}
+              </div>
+              <Separator orientation="vertical" className="h-5" />
+              <span className="text-xs font-medium text-foreground tabular-nums">
+                {tiendasEnRadio.length} tiendas
+              </span>
+              <Button
+                type="button"
+                size="xs"
+                disabled={tiendasEnRadio.length === 0}
+                onClick={() => {
+                  const nombres = tiendasEnRadio.map((x) => x.tienda.nombre);
+                  if (onAddMultipleStops) {
+                    onAddMultipleStops(nombres);
+                  } else {
+                    nombres.forEach((n) => onToggleStop?.(n));
+                  }
+                  setRadiusMode(false);
+                  setRadiusCenter(null);
+                }}
+                className="h-7 text-[11px] font-semibold gap-1"
+              >
+                <Plus weight="bold" className="h-3.5 w-3.5" />
+                Agregar ({tiendasEnRadio.length})
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Cerrar selección por radio"
+                onClick={() => {
+                  setRadiusMode(false);
+                  setRadiusCenter(null);
+                }}
+                className="h-7 w-7 text-muted-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </Card>
+          )}
+        </div>
       )}
     </div>
   );
