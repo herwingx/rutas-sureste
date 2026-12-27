@@ -10,7 +10,7 @@
 El módulo **Agenda Semanal** enlaza las rutas registradas en la Bitácora de Gasolina (`rutas_sureste.rutas_historial`) con el plan de actividades diarias de cada ingeniero de Soporte Geografía:
 
 - **Operación Web-First:** cada ingeniero planea su semana, sincroniza sus tiendas/km desde la Bitácora (`Anticipo`, `Comprobación` o `Combinado`), captura `ACTIVIDAD PROGRAMADA`, `DETALLE`, semáforo (`STATUS`) y `COMENTARIOS`, agrega `ADICIONALES Y DESVIOS` en campo y gestiona el bloque de 12 tareas administrativas de sábado.
-- **Auto-guardado en la nube:** cualquier cambio se guarda localmente al instante y se sincroniza automáticamente con Supabase tras `1.5 s` de inactividad (con botón manual **Guardar en nube** y guardado automático previo a descargar Excel).
+- **Auto-guardado inteligente y ligero en la nube:** cada cambio se respalda en `localStorage` en `0 ms` y se sincroniza con Supabase tras `5 s` de inactividad (debounce) para minimizar escrituras en el plan gratuito; además, los cambios individuales de semáforo disparan un `PATCH /api/agendas/actividad` de una sola fila (con botón manual **Guardar en nube** y guardado previo a descargar Excel).
 - **Tablero "Agenda del Equipo":** vista semanal consolidada para coordinación y administradores con `% de cumplimiento`, filtro por estatus (`Incompleto`, `No realizado`, `Pendiente`, `Completo`), acceso directo al editor y descarga individual de `.xlsx`.
 - **Excel como adaptador de salida desacoplado (`src/lib/agenda-excel.js`):** carga `exceljs` dinámicamente solo al exportar y replica fielmente el formato corporativo `Agenda Semanal YYYY - SEMANA XX.xlsx`. Cuando la operación deje de requerir Excel, basta con retirar el botón de exportación sin modificar el modelo de datos ni los reportes.
 

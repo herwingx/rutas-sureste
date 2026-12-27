@@ -760,14 +760,14 @@ export function AgendaModule({
     ]
   );
 
-  // Auto-guardado con debounce (1.5s) en Supabase cuando hay cambios pendientes
+  // Auto-guardado con debounce (5s) en Supabase cuando hay cambios pendientes (localStorage respalda en 0ms)
   useEffect(() => {
     if (!cambiosSinGuardar || hidratandoRef.current || guardandoNube || !ingenieroSel || !dias.length) {
       return;
     }
     const timer = setTimeout(() => {
       guardarEnNube({ silencioso: true });
-    }, 1500);
+    }, 5000);
     return () => clearTimeout(timer);
   }, [cambiosSinGuardar, guardandoNube, ingenieroSel, dias, guardarEnNube]);
 
@@ -852,6 +852,13 @@ export function AgendaModule({
         };
       })
     );
+
+    // Optimización ligera: si solo cambió el semáforo y la agenda ya existe en la nube,
+    // actualizar únicamente esa fila vía PATCH sin esperar el guardado de toda la semana
+    const keys = Object.keys(patch || {});
+    if (keys.length === 1 && keys[0] === 'status' && ultimoGuardado && !cambiosSinGuardar) {
+      api('PATCH', '/api/agendas/actividad', { id: itemId, status: patch.status }).catch(() => {});
+    }
   };
 
   const eliminarItem = (diaIdx, seccion, itemId) => {

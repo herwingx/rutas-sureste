@@ -574,6 +574,37 @@ export async function syncAgendaActividadPatch(id, patch) {
       console.error('[Supabase Sync] Error en syncAgendaActividadPatch:', error.message);
       return null;
     }
+
+    // Recalcular contadores de cumplimiento en la cabecera si cambió el status
+    if (data?.agenda_id && allowed.status) {
+      const { data: rows } = await supabaseServer
+        .from('agenda_actividades')
+        .select('status')
+        .eq('agenda_id', data.agenda_id);
+      if (Array.isArray(rows)) {
+        let total_completas = 0;
+        let total_incompletas = 0;
+        let total_no_realizadas = 0;
+        let total_pendientes = 0;
+        for (const r of rows) {
+          if (r.status === 'completo') total_completas++;
+          else if (r.status === 'incompleto') total_incompletas++;
+          else if (r.status === 'no_realizado') total_no_realizadas++;
+          else total_pendientes++;
+        }
+        await supabaseServer
+          .from('agendas_semanales')
+          .update({
+            total_completas,
+            total_incompletas,
+            total_no_realizadas,
+            total_pendientes,
+            updated_at: allowed.updated_at,
+          })
+          .eq('id', data.agenda_id);
+      }
+    }
+
     return data;
   } catch (err) {
     console.error('[Supabase Sync] Error en syncAgendaActividadPatch:', err.message);
