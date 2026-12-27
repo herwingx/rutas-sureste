@@ -1334,31 +1334,35 @@ export function AgendaModule({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
           {/* Selector de semana */}
           <div className="md:col-span-4 space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Semana operativa</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs text-muted-foreground">Semana operativa</Label>
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {formatearFechaCorta(semanaInfo.lunesIso)} — {formatearFechaCorta(incluirDomingo ? semanaInfo.domingoIso : semanaInfo.sabadoIso)} {semanaInfo.anio}
+              </span>
+            </div>
             <div className="flex items-center gap-1.5">
               <Button
                 type="button"
                 variant="outline"
                 size="icon-sm"
+                className="h-9 w-9 shrink-0"
                 aria-label="Semana anterior"
                 onClick={() => setFechaBase((f) => sumarDiasISO(f, -7))}
               >
                 <CaretLeft className="h-4 w-4" />
               </Button>
-              <DatePicker value={fechaBase} onChange={setFechaBase} className="flex-1 justify-center" />
+              <DatePicker value={fechaBase} onChange={setFechaBase} className="h-9 flex-1 justify-center" />
               <Button
                 type="button"
                 variant="outline"
                 size="icon-sm"
+                className="h-9 w-9 shrink-0"
                 aria-label="Semana siguiente"
                 onClick={() => setFechaBase((f) => sumarDiasISO(f, 7))}
               >
                 <CaretRight className="h-4 w-4" />
               </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground tabular-nums">
-              {formatearFechaCorta(semanaInfo.lunesIso)} — {formatearFechaCorta(incluirDomingo ? semanaInfo.domingoIso : semanaInfo.sabadoIso)} {semanaInfo.anio}
-            </p>
           </div>
 
           {/* Ingeniero */}
