@@ -43,15 +43,32 @@ export function TrafficLayerOverlay({ active }) {
 }
 
 /**
- * Controla la inclinación 3D (`tilt: 45`) del Vector Map.
+ * Controla la inclinación 3D (`tilt: 45`, `heading: 25`) del Vector Map.
+ * Google Maps solo aplica inclinación 3D a partir de zoom >= 15 en mapas vectoriales (`roadmap`/`hybrid`),
+ * por lo que al activar 3D acerca suavemente a zoom 16 si el usuario estaba muy alejado.
  */
 export function TiltController({ enabled }) {
   const map = useMap();
 
   useEffect(() => {
-    if (!map || typeof map.setTilt !== 'function') return;
+    if (!map) return;
     try {
-      map.setTilt(enabled ? 45 : 0);
+      const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : 12;
+      if (enabled) {
+        const targetZoom = Math.max(currentZoom || 12, 16);
+        if (typeof map.moveCamera === 'function') {
+          map.moveCamera({ tilt: 45, heading: 25, zoom: targetZoom });
+        } else {
+          if (currentZoom < 16 && typeof map.setZoom === 'function') map.setZoom(16);
+          if (typeof map.setTilt === 'function') map.setTilt(45);
+          if (typeof map.setHeading === 'function') map.setHeading(25);
+        }
+      } else if (typeof map.moveCamera === 'function') {
+        map.moveCamera({ tilt: 0, heading: 0 });
+      } else {
+        if (typeof map.setTilt === 'function') map.setTilt(0);
+        if (typeof map.setHeading === 'function') map.setHeading(0);
+      }
     } catch {}
   }, [map, enabled]);
 

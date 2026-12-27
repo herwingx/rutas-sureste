@@ -820,7 +820,16 @@ export const MapCanvas = memo(function MapCanvas({
                         <Cube weight="duotone" className="h-4 w-4 text-purple-500 shrink-0" />
                         <span>Vista inclinada 3D</span>
                       </Label>
-                      <Switch id="layer-3d" checked={tilt3D} onCheckedChange={setTilt3D} />
+                      <Switch
+                        id="layer-3d"
+                        checked={tilt3D}
+                        onCheckedChange={(v) => {
+                          setTilt3D(v);
+                          if (v && mapType === 'terrain') {
+                            setMapType('roadmap');
+                          }
+                        }}
+                      />
                     </div>
 
                     <div className="flex items-center justify-between gap-2 sm:hidden">
