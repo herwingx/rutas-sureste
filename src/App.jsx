@@ -1946,12 +1946,12 @@ export default function App() {
         {/* ================= CONTENEDOR PRINCIPAL (TOPBAR + WORKSPACE + BOTTOM NAV) ================= */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Cabecera unificada de la Suite */}
-          <header className="flex h-15 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 backdrop-blur-md px-3.5 sm:px-5 pt-safe shadow-2xs z-10">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="lg:hidden">
-                <BrandLogo className="h-8 w-8" />
+          <header className="flex h-15 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-border bg-card/95 backdrop-blur-md px-2.5 sm:px-5 pt-safe shadow-2xs z-10">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="shrink-0 lg:hidden">
+                <BrandLogo className="h-8 w-8 shrink-0" />
               </div>
-              <div className="min-w-0">
+              <div className="hidden min-[430px]:block min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
                     <span className="lg:hidden">{BRAND.nombre}</span>
@@ -1968,9 +1968,9 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {/* Accesos rápidos móviles a vistas secundarias (Agenda / Historial / Admin) */}
-              <div className="flex items-center gap-1 lg:hidden">
+              <div className="flex items-center gap-0.5 sm:gap-1 lg:hidden">
                 <Button
                   type="button"
                   size="xs"
@@ -1979,7 +1979,7 @@ export default function App() {
                     setTab('agenda');
                     setMobileTab('panel');
                   }}
-                  className="text-[11px] h-7 px-2"
+                  className="text-[11px] h-7 px-1.5 sm:px-2"
                 >
                   Agenda
                 </Button>
@@ -1991,7 +1991,7 @@ export default function App() {
                     setTab('historial');
                     setMobileTab('panel');
                   }}
-                  className="text-[11px] h-7 px-2"
+                  className="text-[11px] h-7 px-1.5 sm:px-2"
                 >
                   Historial
                 </Button>
@@ -2004,7 +2004,7 @@ export default function App() {
                       setTab('admin');
                       setMobileTab('panel');
                     }}
-                    className="text-[11px] h-7 px-2"
+                    className="text-[11px] h-7 px-1.5 sm:px-2"
                   >
                     Admin
                   </Button>
