@@ -411,33 +411,172 @@ export async function syncBitacoraDelete(ingeniero, semana, anio) {
   }
 }
 
+/**
+ * Convierte el arreglo de días de una agenda semanal en filas normalizadas para
+ * `rutas_sureste.agenda_actividades` y calcula los contadores de cumplimiento.
+ */
+export function aplanarDiasAActividades(agenda) {
+  const agendaId = agenda.id || `${agenda.ingeniero}-${agenda.anio}-W${agenda.semana}`;
+  const regionSopDefault = String(agenda.region_soporte || 'TUXTLA').trim().toUpperCase();
+  const dias = Array.isArray(agenda.dias) ? agenda.dias : [];
+  const rows = [];
+  let totalVisitas = 0;
+  let totalKm = 0;
+  let totalCompletas = 0;
+  let totalIncompletas = 0;
+  let totalNoRealizadas = 0;
+  let totalPendientes = 0;
+
+  const contarStatus = (st) => {
+    if (st === 'completo') totalCompletas++;
+    else if (st === 'incompleto') totalIncompletas++;
+    else if (st === 'no_realizado') totalNoRealizadas++;
+    else totalPendientes++;
+  };
+
+  const mapear = (it, dia, seccion, orden) => {
+    const rawKm = it.km;
+    const numKm = rawKm !== '' && rawKm !== null && rawKm !== undefined && Number.isFinite(Number(rawKm))
+      ? Math.round(Number(rawKm) * 10) / 10
+      : null;
+    const kmTexto = numKm === null ? (rawKm ? String(rawKm).trim() : null) : null;
+    const statusVal = ['pendiente', 'completo', 'incompleto', 'no_realizado'].includes(it.status)
+      ? it.status
+      : 'pendiente';
+
+    if (seccion !== 'admin_sabado') {
+      totalVisitas++;
+      if (numKm !== null) totalKm += numKm;
+    }
+    contarStatus(statusVal);
+
+    rows.push({
+      id: it.id || `${agendaId}_${dia.fecha}_${seccion}_${orden}`,
+      agenda_id: agendaId,
+      ingeniero: agenda.ingeniero,
+      anio: Number(agenda.anio),
+      semana: Number(agenda.semana),
+      fecha: dia.fecha,
+      dia_semana: Number(dia.diaSemana || dia.dia_semana || 1),
+      seccion,
+      orden,
+      region_sop: String(it.regionSop || it.region_sop || regionSopDefault).trim().toUpperCase(),
+      region_ope: String(it.regionOpe || it.region_ope || regionSopDefault).trim().toUpperCase(),
+      eco: String(it.eco ?? '-').trim() || '-',
+      tienda: String(it.tienda || '').trim().toUpperCase(),
+      km: numKm,
+      km_texto: kmTexto,
+      actividad: String(it.actividad || 'OTRA').trim().toUpperCase(),
+      detalle: String(it.detalle || '').trim(),
+      status: statusVal,
+      comentarios: String(it.comentarios || '').trim(),
+      origen_bitacora: Boolean(it.origenBitacora || it.origen_bitacora),
+      updated_at: new Date().toISOString(),
+    });
+  };
+
+  for (const dia of dias) {
+    if (!dia?.fecha) continue;
+    (dia.programadas || []).forEach((it, idx) => mapear(it, dia, 'programada', idx));
+    (dia.adicionales || []).forEach((it, idx) => mapear(it, dia, 'adicional', idx));
+    (dia.adminSabado || []).forEach((it, idx) => mapear(it, dia, 'admin_sabado', idx));
+  }
+
+  return {
+    rows,
+    stats: {
+      total_visitas: totalVisitas,
+      total_km: Math.round(totalKm * 10) / 10,
+      total_completas: totalCompletas,
+      total_incompletas: totalIncompletas,
+      total_no_realizadas: totalNoRealizadas,
+      total_pendientes: totalPendientes,
+    },
+  };
+}
+
 export async function syncAgendaUpsert(a) {
   if (!supabaseServer) return null;
   try {
+    const agendaId = a.id || `${a.ingeniero}-${a.anio}-W${a.semana}`;
+    const { rows, stats } = aplanarDiasAActividades({ ...a, id: agendaId });
     const payload = {
-      id: a.id || `${a.ingeniero}-${a.anio}-W${a.semana}`,
+      id: agendaId,
       ingeniero: a.ingeniero,
-      region_soporte: a.region_soporte || 'TUXTLA',
+      region_soporte: String(a.region_soporte || 'TUXTLA').trim().toUpperCase(),
       anio: Number(a.anio),
       semana: Number(a.semana),
       fuente: a.fuente || 'combinado',
       incluir_domingo: Boolean(a.incluir_domingo),
       incluir_admin_sabado: a.incluir_admin_sabado !== false,
       dias: Array.isArray(a.dias) ? a.dias : [],
-      total_visitas: Number(a.total_visitas || 0),
-      total_km: Number(a.total_km || 0),
+      ...stats,
       updated_at: new Date().toISOString(),
     };
-    const { error } = await supabaseServer
+    const { error: errHead } = await supabaseServer
       .from('agendas_semanales')
       .upsert(payload, { onConflict: 'ingeniero,anio,semana' });
-    if (error) {
-      console.error('[Supabase Sync] Error en syncAgendaUpsert:', error.message);
+    if (errHead) {
+      console.error('[Supabase Sync] Error en syncAgendaUpsert (cabecera):', errHead.message);
       return null;
     }
-    return payload;
+
+    // Reemplazo limpio de filas normalizadas en agenda_actividades
+    const { error: errDel } = await supabaseServer
+      .from('agenda_actividades')
+      .delete()
+      .eq('agenda_id', agendaId);
+    if (errDel) {
+      console.error('[Supabase Sync] Error limpiando agenda_actividades:', errDel.message);
+    } else if (rows.length > 0) {
+      const { error: errIns } = await supabaseServer
+        .from('agenda_actividades')
+        .insert(rows);
+      if (errIns) {
+        console.error('[Supabase Sync] Error insertando agenda_actividades:', errIns.message);
+      }
+    }
+
+    return { ...payload, actividades: rows };
   } catch (err) {
     console.error('[Supabase Sync] Error en syncAgendaUpsert:', err.message);
+    return null;
+  }
+}
+
+export async function syncAgendaActividadPatch(id, patch) {
+  if (!supabaseServer || !id) return null;
+  try {
+    const allowed = {};
+    if (patch.status && ['pendiente', 'completo', 'incompleto', 'no_realizado'].includes(patch.status)) {
+      allowed.status = patch.status;
+    }
+    if (patch.actividad !== undefined) allowed.actividad = String(patch.actividad).trim().toUpperCase();
+    if (patch.detalle !== undefined) allowed.detalle = String(patch.detalle).trim();
+    if (patch.comentarios !== undefined) allowed.comentarios = String(patch.comentarios).trim();
+    if (patch.seccion && ['programada', 'adicional', 'admin_sabado'].includes(patch.seccion)) {
+      allowed.seccion = patch.seccion;
+    }
+    if (patch.km !== undefined) {
+      const n = Number(patch.km);
+      allowed.km = Number.isFinite(n) ? Math.round(n * 10) / 10 : null;
+      allowed.km_texto = Number.isFinite(n) ? null : String(patch.km || '');
+    }
+    allowed.updated_at = new Date().toISOString();
+
+    const { data, error } = await supabaseServer
+      .from('agenda_actividades')
+      .update(allowed)
+      .eq('id', id)
+      .select('*')
+      .maybeSingle();
+    if (error) {
+      console.error('[Supabase Sync] Error en syncAgendaActividadPatch:', error.message);
+      return null;
+    }
+    return data;
+  } catch (err) {
+    console.error('[Supabase Sync] Error en syncAgendaActividadPatch:', err.message);
     return null;
   }
 }

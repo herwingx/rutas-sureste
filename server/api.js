@@ -679,24 +679,80 @@ const rutas = {
     return bitacoras;
   },
 
-  /** Devuelve la lista de agendas semanales guardadas (Supabase central como fuente primaria) */
-  'GET /api/agendas': async () => {
+  /**
+   * Devuelve agendas semanales guardadas (filtrables por `?anio=&semana=&ingeniero=`)
+   * o historial normalizado de actividades por tienda (`?eco=609`).
+   * Combina la cabecera `agendas_semanales` con las filas normalizadas de `agenda_actividades`.
+   */
+  'GET /api/agendas': async (_body, url) => {
+    const sp = url?.searchParams;
+    const anio = sp?.get('anio') ? Number(sp.get('anio')) : null;
+    const semana = sp?.get('semana') ? Number(sp.get('semana')) : null;
+    const ingeniero = sp?.get('ingeniero')?.trim() || null;
+    const eco = sp?.get('eco')?.trim() || null;
+
     if (cfg.supabaseServer) {
       try {
-        const { data: rows, error } = await cfg.supabaseServer
+        // Consulta directa por tienda (historial de visitas de agenda por ECO)
+        if (eco) {
+          const { data: actRows, error: errEco } = await cfg.supabaseServer
+            .from('agenda_actividades')
+            .select('*')
+            .eq('eco', eco)
+            .order('fecha', { ascending: false })
+            .limit(100);
+          if (!errEco && Array.isArray(actRows)) return actRows;
+        }
+
+        let qHead = cfg.supabaseServer
           .from('agendas_semanales')
           .select('*')
           .order('anio', { ascending: false })
           .order('semana', { ascending: false });
-        if (!error && Array.isArray(rows)) return rows;
+        if (anio) qHead = qHead.eq('anio', anio);
+        if (semana) qHead = qHead.eq('semana', semana);
+        if (ingeniero) qHead = qHead.eq('ingeniero', ingeniero);
+
+        let qAct = cfg.supabaseServer
+          .from('agenda_actividades')
+          .select('*')
+          .order('fecha', { ascending: true })
+          .order('orden', { ascending: true });
+        if (anio) qAct = qAct.eq('anio', anio);
+        if (semana) qAct = qAct.eq('semana', semana);
+        if (ingeniero) qAct = qAct.eq('ingeniero', ingeniero);
+
+        const [{ data: heads, error: errH }, { data: acts, error: errA }] = await Promise.all([
+          qHead,
+          qAct,
+        ]);
+
+        if (!errH && Array.isArray(heads)) {
+          const porAgenda = new Map();
+          if (!errA && Array.isArray(acts)) {
+            for (const row of acts) {
+              if (!porAgenda.has(row.agenda_id)) porAgenda.set(row.agenda_id, []);
+              porAgenda.get(row.agenda_id).push(row);
+            }
+          }
+          return heads.map((h) => ({
+            ...h,
+            actividades: porAgenda.get(h.id) || [],
+          }));
+        }
       } catch (err) {
         console.warn('[Fallback Supabase Agendas Error]:', err.message);
       }
     }
-    return db.cargarAgendas() || [];
+
+    let local = db.cargarAgendas() || [];
+    if (anio) local = local.filter((a) => Number(a.anio) === anio);
+    if (semana) local = local.filter((a) => Number(a.semana) === semana);
+    if (ingeniero) local = local.filter((a) => a.ingeniero === ingeniero);
+    return local;
   },
 
-  /** Guarda o actualiza una agenda semanal localmente y en Supabase */
+  /** Guarda o actualiza una agenda semanal localmente y en Supabase (cabecera + filas normalizadas) */
   'POST /api/agendas': async (body) => {
     const ingeniero = String(body.ingeniero || '').trim();
     const semana = Number(body.semana);
@@ -706,8 +762,18 @@ const rutas = {
     }
 
     const agendas = db.cargarAgendas();
+    const agendaId = body.id || `${ingeniero}-${anio}-W${semana}`;
+    const { rows, stats } = db.aplanarDiasAActividades({
+      id: agendaId,
+      ingeniero,
+      region_soporte: body.region_soporte || 'TUXTLA',
+      anio,
+      semana,
+      dias: Array.isArray(body.dias) ? body.dias : [],
+    });
+
     const item = {
-      id: body.id || `${ingeniero}-${anio}-W${semana}`,
+      id: agendaId,
       ingeniero,
       region_soporte: String(body.region_soporte || 'TUXTLA').trim().toUpperCase(),
       anio,
@@ -716,8 +782,8 @@ const rutas = {
       incluir_domingo: Boolean(body.incluir_domingo),
       incluir_admin_sabado: body.incluir_admin_sabado !== false,
       dias: Array.isArray(body.dias) ? body.dias : [],
-      total_visitas: Number(body.total_visitas || 0),
-      total_km: Number(body.total_km || 0),
+      ...stats,
+      actividades: rows,
       updated_at: new Date().toISOString(),
     };
 
@@ -731,6 +797,14 @@ const rutas = {
     db.guardarAgendas(agendas);
     await db.syncAgendaUpsert(item);
     return item;
+  },
+
+  /** Actualiza una sola actividad normalizada (ej. cambio rápido de semáforo en campo) */
+  'PATCH /api/agendas/actividad': async (body) => {
+    const id = String(body.id || '').trim();
+    if (!id) throw httpError(400, 'Se requiere el id de la actividad');
+    const updated = await db.syncAgendaActividadPatch(id, body);
+    return { ok: true, actividad: updated };
   },
 
   /** Elimina una agenda semanal guardada */

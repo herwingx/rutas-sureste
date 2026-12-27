@@ -111,3 +111,69 @@ alter table rutas_sureste.rutas_historial enable row level security;
 
 grant all on all tables in schema rutas_sureste to anon, authenticated, service_role;
 grant all on all sequences in schema rutas_sureste to anon, authenticated, service_role;
+
+-- ============================================================================
+-- MÓDULO AGENDA SEMANAL (Maestro-Detalle Normalizado)
+-- ============================================================================
+create table if not exists rutas_sureste.agendas_semanales (
+  id text primary key,
+  ingeniero text not null,
+  region_soporte text not null default 'TUXTLA',
+  anio integer not null,
+  semana integer not null,
+  fuente text not null default 'combinado',
+  incluir_domingo boolean not null default false,
+  incluir_admin_sabado boolean not null default true,
+  dias jsonb not null default '[]'::jsonb,
+  total_visitas integer not null default 0,
+  total_km numeric(10,2) not null default 0,
+  total_completas integer not null default 0,
+  total_incompletas integer not null default 0,
+  total_no_realizadas integer not null default 0,
+  total_pendientes integer not null default 0,
+  updated_at timestamptz not null default now(),
+  constraint agendas_semanales_ingeniero_anio_semana_key unique (ingeniero, anio, semana)
+);
+
+create index if not exists idx_agendas_semanales_lookup
+  on rutas_sureste.agendas_semanales (anio desc, semana desc, ingeniero);
+
+create table if not exists rutas_sureste.agenda_actividades (
+  id text primary key,
+  agenda_id text not null references rutas_sureste.agendas_semanales(id) on delete cascade,
+  ingeniero text not null,
+  anio integer not null,
+  semana integer not null,
+  fecha date not null,
+  dia_semana smallint not null check (dia_semana between 1 and 7),
+  seccion text not null check (seccion in ('programada', 'adicional', 'admin_sabado')),
+  orden integer not null default 0,
+  region_sop text not null default 'TUXTLA',
+  region_ope text not null default 'TUXTLA',
+  eco text not null default '-',
+  tienda text not null,
+  km numeric(10,2),
+  km_texto text,
+  actividad text not null default 'OTRA',
+  detalle text not null default '',
+  status text not null default 'pendiente' check (status in ('pendiente', 'completo', 'incompleto', 'no_realizado')),
+  comentarios text not null default '',
+  origen_bitacora boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_agenda_act_semana
+  on rutas_sureste.agenda_actividades (anio desc, semana desc, ingeniero, fecha, seccion, orden);
+
+create index if not exists idx_agenda_act_agenda_id
+  on rutas_sureste.agenda_actividades (agenda_id);
+
+create index if not exists idx_agenda_act_eco
+  on rutas_sureste.agenda_actividades (eco, fecha desc)
+  where eco not in ('-', 'N/A', '0');
+
+create index if not exists idx_agenda_act_status
+  on rutas_sureste.agenda_actividades (anio desc, semana desc, status);
+
+grant select, insert, update, delete on table rutas_sureste.agendas_semanales to anon, authenticated, service_role;
+grant select, insert, update, delete on table rutas_sureste.agenda_actividades to anon, authenticated, service_role;

@@ -34,6 +34,8 @@ import {
   Sparkle,
   CloudCheck,
   FloppyDiskBack,
+  UsersThree,
+  User,
 } from '@phosphor-icons/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -43,6 +45,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { DatePicker } from '@/components/ui/date-picker';
 import {
   Select,
@@ -515,6 +518,8 @@ export function AgendaModule({
     return dow === 0 ? 5 : dow - 1;
   });
   const [vistaTodaSemana, setVistaTodaSemana] = useState(false);
+  const [subVista, setSubVista] = useState('mi_agenda'); // 'mi_agenda' | 'equipo'
+  const [filtroStatusEquipo, setFiltroStatusEquipo] = useState('todos');
   const [exportando, setExportando] = useState(false);
   const [agendasNube, setAgendasNube] = useState([]);
   const [cargandoNube, setCargandoNube] = useState(true);
@@ -588,12 +593,17 @@ export function AgendaModule({
 
   const [dias, setDias] = useState([]);
 
-  // Cargar agendas guardadas desde Supabase al abrir el módulo
+  // Cargar agendas de la semana seleccionada desde Supabase (consulta filtrada por anio y semana)
   useEffect(() => {
     let alive = true;
+    setCargandoNube(true);
     (async () => {
       try {
-        const rows = await api('GET', '/api/agendas');
+        const qs = new URLSearchParams({
+          anio: String(semanaInfo.anio),
+          semana: String(semanaInfo.semana),
+        });
+        const rows = await api('GET', `/api/agendas?${qs.toString()}`);
         if (alive && Array.isArray(rows)) setAgendasNube(rows);
       } catch (err) {
         console.warn('[Agenda] No se pudieron leer agendas en la nube:', err.message);
@@ -604,7 +614,7 @@ export function AgendaModule({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [semanaInfo.anio, semanaInfo.semana]);
 
   const agendaNubeActual = useMemo(() => {
     if (!ingenieroSel) return null;
@@ -749,6 +759,17 @@ export function AgendaModule({
       toast,
     ]
   );
+
+  // Auto-guardado con debounce (1.5s) en Supabase cuando hay cambios pendientes
+  useEffect(() => {
+    if (!cambiosSinGuardar || hidratandoRef.current || guardandoNube || !ingenieroSel || !dias.length) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      guardarEnNube({ silencioso: true });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [cambiosSinGuardar, guardandoNube, ingenieroSel, dias, guardarEnNube]);
 
   const sincronizarDesdeBitacora = useCallback(() => {
     setDias((prev) =>
@@ -1435,60 +1456,257 @@ export function AgendaModule({
         </div>
       </Card>
 
-      {/* Tira selectora de días (cuando no está en vista completa) */}
-      {!vistaTodaSemana && (
-        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-          {diasVisibles.map((d, idx) => {
-            const totalDia = (d.programadas?.length || 0) + (d.adicionales?.length || 0);
-            const active = diaActivoIdx === idx;
-            return (
-              <Button
-                key={d.fecha}
-                type="button"
-                variant={active ? 'default' : 'outline'}
-                onClick={() => setDiaActivoIdx(idx)}
-                className={cn(
-                  'h-auto py-2 px-2.5 flex-col items-start gap-0.5 rounded-xl',
-                  !active && 'bg-card/60 hover:bg-accent/60'
-                )}
-              >
-                <div className="flex w-full items-center justify-between gap-1">
-                  <span className="text-xs font-bold">{d.corto}</span>
-                  <span
+      {/* Selector de vista: Mi Agenda vs Agenda del Equipo */}
+      <Tabs value={subVista} onValueChange={setSubVista} className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger value="mi_agenda" className="gap-1.5 text-xs">
+              <User weight="duotone" className="h-3.5 w-3.5" />
+              Mi Agenda
+            </TabsTrigger>
+            <TabsTrigger value="equipo" className="gap-1.5 text-xs">
+              <UsersThree weight="duotone" className="h-3.5 w-3.5" />
+              Agenda del Equipo
+              <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[11px] tabular-nums">
+                {agendasNube.length}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+
+          {subVista === 'equipo' && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: 'todos', label: 'Todos' },
+                { id: 'incompleto', label: 'Incompletos' },
+                { id: 'no_realizado', label: 'No realizados' },
+                { id: 'pendiente', label: 'Pendientes' },
+                { id: 'completo', label: 'Completos' },
+              ].map((f) => (
+                <Button
+                  key={f.id}
+                  type="button"
+                  size="xs"
+                  variant={filtroStatusEquipo === f.id ? 'default' : 'outline'}
+                  onClick={() => setFiltroStatusEquipo(f.id)}
+                  className="h-7 text-[11px]"
+                >
+                  {f.label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <TabsContent value="mi_agenda" className="space-y-4 mt-0">
+          {/* Tira selectora de días (cuando no está en vista completa) */}
+          {!vistaTodaSemana && (
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+              {diasVisibles.map((d, idx) => {
+                const totalDia = (d.programadas?.length || 0) + (d.adicionales?.length || 0);
+                const active = diaActivoIdx === idx;
+                return (
+                  <Button
+                    key={d.fecha}
+                    type="button"
+                    variant={active ? 'default' : 'outline'}
+                    onClick={() => setDiaActivoIdx(idx)}
                     className={cn(
-                      'rounded-full px-1.5 py-0.2 text-[11px] font-semibold tabular-nums',
-                      active
-                        ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : totalDia > 0
-                          ? 'bg-primary/12 text-primary'
-                          : 'bg-muted text-muted-foreground'
+                      'h-auto py-2 px-2.5 flex-col items-start gap-0.5 rounded-xl',
+                      !active && 'bg-card/60 hover:bg-accent/60'
                     )}
                   >
-                    {totalDia}
-                  </span>
-                </div>
-                <span
-                  className={cn(
-                    'text-[11px] tabular-nums',
-                    active ? 'text-primary-foreground/85' : 'text-muted-foreground'
-                  )}
-                >
-                  {formatearFechaCorta(d.fecha)}
-                </span>
-              </Button>
-            );
-          })}
-        </div>
-      )}
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="text-xs font-bold">{d.corto}</span>
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-0.2 text-[11px] font-semibold tabular-nums',
+                          active
+                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            : totalDia > 0
+                              ? 'bg-primary/12 text-primary'
+                              : 'bg-muted text-muted-foreground'
+                        )}
+                      >
+                        {totalDia}
+                      </span>
+                    </div>
+                    <span
+                      className={cn(
+                        'text-[11px] tabular-nums',
+                        active ? 'text-primary-foreground/85' : 'text-muted-foreground'
+                      )}
+                    >
+                      {formatearFechaCorta(d.fecha)}
+                    </span>
+                  </Button>
+                );
+              })}
+            </div>
+          )}
 
-      {/* Contenido de los días */}
-      <div className="space-y-4">
-        {vistaTodaSemana
-          ? diasVisibles.map((d, idx) => renderBloqueDia(d, idx))
-          : diasVisibles[diaActivoIdx]
-            ? renderBloqueDia(diasVisibles[diaActivoIdx], diaActivoIdx)
-            : null}
-      </div>
+          {/* Contenido de los días */}
+          <div className="space-y-4">
+            {vistaTodaSemana
+              ? diasVisibles.map((d, idx) => renderBloqueDia(d, idx))
+              : diasVisibles[diaActivoIdx]
+                ? renderBloqueDia(diasVisibles[diaActivoIdx], diaActivoIdx)
+                : null}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="equipo" className="space-y-4 mt-0">
+          {cargandoNube ? (
+            <Card className="p-8 text-center">
+              <TypographyMuted className="text-xs">Cargando agendas de la Semana {semanaInfo.semana}...</TypographyMuted>
+            </Card>
+          ) : agendasNube.length === 0 ? (
+            <Card className="p-8 text-center space-y-2">
+              <UsersThree weight="duotone" className="h-8 w-8 mx-auto text-muted-foreground/60" />
+              <TypographySmall>Sin agendas guardadas en la Semana {semanaInfo.semana}</TypographySmall>
+              <TypographyMuted className="text-xs max-w-md mx-auto">
+                Conforme cada ingeniero sincronice o guarde su agenda semanal, aparecerá aquí automáticamente para coordinación y seguimiento en tiempo real.
+              </TypographyMuted>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {agendasNube.map((ag) => {
+                const acts = Array.isArray(ag.actividades) && ag.actividades.length > 0
+                  ? ag.actividades.filter((a) => a.seccion !== 'admin_sabado')
+                  : (ag.dias || []).flatMap((d) => [
+                      ...(d.programadas || []).map((p) => ({ ...p, fecha: d.fecha, seccion: 'programada' })),
+                      ...(d.adicionales || []).map((p) => ({ ...p, fecha: d.fecha, seccion: 'adicional' })),
+                    ]);
+                const filtradas = filtroStatusEquipo === 'todos'
+                  ? acts
+                  : acts.filter((a) => (a.status || 'pendiente') === filtroStatusEquipo);
+                const totalComp = Number(ag.total_completas || 0);
+                const totalInc = Number(ag.total_incompletas || 0);
+                const totalNo = Number(ag.total_no_realizadas || 0);
+                const totalPend = Number(ag.total_pendientes || 0);
+                const totalEval = totalComp + totalInc + totalNo;
+                const pct = totalEval > 0 ? Math.round((totalComp / totalEval) * 100) : 0;
+
+                return (
+                  <Card key={ag.id} className="overflow-hidden border-border/80">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-foreground">{ag.ingeniero}</span>
+                          <Badge variant="outline" className="text-[11px]">{ag.region_soporte}</Badge>
+                          <Badge variant="secondary" className="text-[11px] font-mono tabular-nums">
+                            {ag.total_visitas || acts.length} visitas · {ag.total_km || 0} km
+                          </Badge>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] tabular-nums">
+                          <span className="text-emerald-700 dark:text-emerald-400 font-medium">✅ {totalComp}</span>
+                          <span className="text-amber-700 dark:text-amber-400 font-medium">⚠️ {totalInc}</span>
+                          <span className="text-rose-700 dark:text-rose-400 font-medium">❌ {totalNo}</span>
+                          <span className="text-muted-foreground">⏳ {totalPend}</span>
+                          {totalEval > 0 && (
+                            <Badge variant="outline" className="text-[11px] h-4 px-1.5">
+                              Cumplimiento {pct}%
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {isAdmin && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            className="h-7 text-[11px]"
+                            onClick={() => {
+                              setIngenieroSel(ag.ingeniero);
+                              setSubVista('mi_agenda');
+                            }}
+                          >
+                            Ver / Editar
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          className="h-7 text-[11px] gap-1"
+                          onClick={async () => {
+                            await descargarAgendaSemanalExcel({
+                              ingenieroNombre: ag.ingeniero,
+                              regionSoporte: ag.region_soporte || 'TUXTLA',
+                              semana: ag.semana,
+                              anio: ag.anio,
+                              dias: ag.incluir_domingo ? ag.dias : (ag.dias || []).slice(0, 6),
+                            });
+                            toast?.(`Excel descargado: ${ag.ingeniero}`);
+                          }}
+                        >
+                          <FileXls className="h-3.5 w-3.5" />
+                          Excel
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="p-3 sm:p-4">
+                      {filtradas.length === 0 ? (
+                        <TypographyMuted className="text-xs">
+                          Sin actividades con el filtro seleccionado.
+                        </TypographyMuted>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                          {filtradas.map((act, i) => {
+                            const stOpt = STATUS_OPTIONS.find((s) => s.value === (act.status || 'pendiente')) || STATUS_OPTIONS[0];
+                            const StIcon = stOpt.icon;
+                            return (
+                              <div
+                                key={act.id || `${ag.id}-${i}`}
+                                className="flex items-start justify-between gap-2 rounded-lg border border-border/70 bg-card/50 p-2.5"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[11px] font-mono text-muted-foreground">
+                                      {formatearFechaCorta(act.fecha)}
+                                    </span>
+                                    <span className="text-xs font-semibold text-foreground truncate">
+                                      {act.tienda}
+                                    </span>
+                                    {act.eco && act.eco !== '-' && act.eco !== 'N/A' && (
+                                      <Badge variant="secondary" className="text-[11px] font-mono px-1 py-0 h-4">
+                                        {act.eco}
+                                      </Badge>
+                                    )}
+                                    {act.seccion === 'adicional' && (
+                                      <Badge variant="outline" className="text-[11px] px-1 py-0 h-4 border-primary/40 text-primary">
+                                        Desvío
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] text-muted-foreground truncate">
+                                    {act.actividad}{act.detalle ? ` · ${act.detalle}` : ''}
+                                  </div>
+                                  {act.comentarios && (
+                                    <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                                      💬 {act.comentarios}
+                                    </div>
+                                  )}
+                                </div>
+                                <Badge variant="outline" className={cn('shrink-0 gap-1 text-[11px] h-5', stOpt.tone)}>
+                                  <StIcon weight="fill" className="h-3 w-3" />
+                                  {stOpt.short}
+                                </Badge>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
 
       {/* Dialogo para agregar tienda / punto libre */}
       <Dialog open={addModal.open} onOpenChange={(open) => setAddModal((m) => ({ ...m, open }))}>
