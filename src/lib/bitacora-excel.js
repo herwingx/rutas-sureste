@@ -723,8 +723,8 @@ function construirHojaBitacora(ws, {
       ? `${nombreHoja} PARA LA SEMANA ${semana} SE REALIZARAN MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'SURESTE'}.`
       : `${nombreHoja} DE RUTA SEMANA ${semana} POR MANTENIMIENTOS PREVENTIVOS Y ATENCIÓN A SUCURSALES EN REGIÓN ${ingeniero.region || 'SURESTE'}.`)
   ).toUpperCase();
-  obsCell.font = { name: FONT_NAME, size: 12 };
-  obsCell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
+  obsCell.font = { name: FONT_NAME, size: 12, bold: true };
+  obsCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   for (let r = rowObsInicio; r <= rowObsFin; r++) {
     ws.getRow(r).height = 14.25;
     for (let c = 2; c <= 7; c++) {
