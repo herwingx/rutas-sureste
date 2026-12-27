@@ -149,6 +149,83 @@ function buscarRutaEnHistorial(historial, { fecha, ingeniero, tipo = 'comprobaci
   );
 }
 
+/**
+ * Busca la mejor ruta inicial al abrir o recargar la app:
+ * 1) Hoy en Comprobación -> 2) Hoy en Anticipo ->
+ * 3) Primer día guardado de la semana actual en Comprobación ->
+ * 4) Primer día guardado de la semana actual en Anticipo ->
+ * 5) Primer día guardado de la semana de Anticipo siguiente.
+ */
+function buscarRutaInicialSemana(historial, ingeniero) {
+  let varianteComp = 'lun_dom';
+  let varianteAnt = 'ciclo_neto';
+  try {
+    varianteComp = localStorage.getItem('neto_variante_comprobacion') || 'lun_dom';
+    varianteAnt = localStorage.getItem('neto_variante_anticipo') || 'ciclo_neto';
+  } catch {}
+
+  const { fechaInicial, ciclo: cicloComp } = obtenerFechaInicialModo('comprobacion', {
+    variante: varianteComp,
+  });
+  const fechaHoy = hoy();
+
+  if (!Array.isArray(historial) || !historial.length) {
+    return { fechaInicial, guardada: null };
+  }
+
+  const guardadaCompHoy = buscarRutaEnHistorial(historial, {
+    fecha: fechaInicial,
+    ingeniero,
+    tipo: 'comprobacion',
+  });
+  if (guardadaCompHoy) return { fechaInicial, guardada: guardadaCompHoy };
+
+  const guardadaAntHoy = buscarRutaEnHistorial(historial, {
+    fecha: fechaHoy,
+    ingeniero,
+    tipo: 'anticipo',
+  });
+  if (guardadaAntHoy) return { fechaInicial, guardada: guardadaAntHoy };
+
+  const guardadaCompSemana =
+    (cicloComp?.dias || [])
+      .map((d) =>
+        buscarRutaEnHistorial(historial, {
+          fecha: d.fecha,
+          ingeniero,
+          tipo: 'comprobacion',
+        })
+      )
+      .find(Boolean) || null;
+  if (guardadaCompSemana) return { fechaInicial, guardada: guardadaCompSemana };
+
+  const guardadaAntSemanaActual =
+    (cicloComp?.dias || [])
+      .map((d) =>
+        buscarRutaEnHistorial(historial, {
+          fecha: d.fecha,
+          ingeniero,
+          tipo: 'anticipo',
+        })
+      )
+      .find(Boolean) || null;
+  if (guardadaAntSemanaActual) return { fechaInicial, guardada: guardadaAntSemanaActual };
+
+  const { ciclo: cicloAnt } = obtenerFechaInicialModo('anticipo', { variante: varianteAnt });
+  const guardadaAntSiguiente =
+    (cicloAnt?.dias || [])
+      .map((d) =>
+        buscarRutaEnHistorial(historial, {
+          fecha: d.fecha,
+          ingeniero,
+          tipo: 'anticipo',
+        })
+      )
+      .find(Boolean) || null;
+
+  return { fechaInicial, guardada: guardadaAntSiguiente };
+}
+
 function firmaPuntosRuta(puntos) {
   if (!Array.isArray(puntos) || puntos.length < 2) return '';
   return puntos
@@ -315,19 +392,7 @@ export default function App() {
 
     const ingInicial = localStorage.getItem('ruteo.ingeniero') || INGENIEROS[0];
     const histCache = Array.isArray(bootCache?.historial) ? bootCache.historial : [];
-    const guardadaComp = buscarRutaEnHistorial(histCache, {
-      fecha: fechaInicial,
-      ingeniero: ingInicial,
-      tipo: 'comprobacion',
-    });
-    const guardadaAnt = !guardadaComp
-      ? buscarRutaEnHistorial(histCache, {
-          fecha: hoy(),
-          ingeniero: ingInicial,
-          tipo: 'anticipo',
-        })
-      : null;
-    const guardada = guardadaComp || guardadaAnt;
+    const { guardada } = buscarRutaInicialSemana(histCache, ingInicial);
 
     if (guardada) {
       const tiendasCache = Array.isArray(bootCache?.tiendas)
@@ -1084,20 +1149,10 @@ export default function App() {
     if (usuarioEditoRutaRef.current) return;
     if (!historial.length) return;
 
-    const { fechaInicial } = obtenerFechaInicialModo('comprobacion');
-    const guardadaComp = buscarRutaEnHistorial(historial, {
-      fecha: fechaInicial,
-      ingeniero: ingenieroActivo,
-      tipo: 'comprobacion',
-    });
-    const guardadaAnt = !guardadaComp
-      ? buscarRutaEnHistorial(historial, {
-          fecha: hoy(),
-          ingeniero: ingenieroActivo,
-          tipo: 'anticipo',
-        })
-      : null;
-    const guardadaHoy = guardadaComp || guardadaAnt;
+    const { fechaInicial, guardada: guardadaHoy } = buscarRutaInicialSemana(
+      historial,
+      ingenieroActivo
+    );
 
     if (guardadaHoy) {
       const yaCargadaIgual =
