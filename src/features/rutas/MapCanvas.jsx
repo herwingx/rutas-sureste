@@ -720,7 +720,7 @@ export const MapCanvas = memo(function MapCanvas({
                     )}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-76 p-3 space-y-3">
+                <PopoverContent align="end" className="w-76 max-w-[calc(100vw-1.5rem)] p-3 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-foreground">Capas del mapa</span>
                     <Badge variant="outline" className="text-[11px] font-mono">
@@ -1647,7 +1647,7 @@ export const MapCanvas = memo(function MapCanvas({
           )}
 
           {tab === 'ruta' && radiusMode && (
-            <Card className="pointer-events-auto ml-auto flex flex-wrap items-center gap-2 border-border/80 bg-card/95 px-3 py-2 shadow-lg backdrop-blur-md">
+            <Card className="pointer-events-auto ml-auto flex flex-wrap items-center gap-2 border-border/80 bg-card/95 px-3 py-2 shadow-lg backdrop-blur-md max-w-[calc(100vw-1.5rem)]">
               <div className="flex items-center gap-1">
                 {[5, 10, 15, 25].map((km) => (
                   <Button

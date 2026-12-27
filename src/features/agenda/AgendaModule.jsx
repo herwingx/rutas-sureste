@@ -1507,7 +1507,7 @@ export function AgendaModule({
         <TabsContent value="mi_agenda" className="space-y-4 mt-0">
           {/* Tira selectora de días (cuando no está en vista completa) */}
           {!vistaTodaSemana && (
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+            <div className={cn('grid grid-cols-3 gap-1.5', incluirDomingo ? 'sm:grid-cols-7' : 'sm:grid-cols-6')}>
               {diasVisibles.map((d, idx) => {
                 const totalDia = (d.programadas?.length || 0) + (d.adicionales?.length || 0);
                 const active = diaActivoIdx === idx;
