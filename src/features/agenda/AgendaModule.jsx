@@ -566,14 +566,15 @@ export function AgendaModule({
   }, [tiendas]);
 
   const semanaInfo = useMemo(() => {
-    const numSemana = calcularSemanaISO(fechaBase);
-    const [anioNum] = String(fechaBase).split('-').map(Number);
-    const lunesIso = obtenerLunesDeSemanaISO(anioNum || new Date().getFullYear(), numSemana);
+    const iso = calcularSemanaISO(fechaBase);
+    const numSemana = Number(iso?.semana) || 1;
+    const anioNum = Number(iso?.anio) || new Date().getFullYear();
+    const lunesIso = obtenerLunesDeSemanaISO(numSemana, anioNum);
     const sabadoIso = sumarDiasISO(lunesIso, 5);
     const domingoIso = sumarDiasISO(lunesIso, 6);
     return {
       semana: numSemana,
-      anio: anioNum || new Date().getFullYear(),
+      anio: anioNum,
       lunesIso,
       sabadoIso,
       domingoIso,
@@ -1341,11 +1342,13 @@ export function AgendaModule({
                   <SelectValue placeholder="Selecciona ingeniero" />
                 </SelectTrigger>
                 <SelectContent>
-                  {ingenieros.map((ing) => (
-                    <SelectItem key={ing.nombre} value={ing.nombre} className="text-xs">
-                      {ing.nombre}
-                    </SelectItem>
-                  ))}
+                  {ingenieros
+                    .filter((ing) => ing?.nombre && String(ing.nombre).trim())
+                    .map((ing) => (
+                      <SelectItem key={ing.nombre} value={ing.nombre} className="text-xs">
+                        {ing.nombre}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             ) : (
