@@ -350,9 +350,9 @@ function AgendaItemRow({
       className={cn(
         'rounded-xl border border-border/80 bg-card/60 p-3 transition-colors hover:border-border',
         esAdicional && 'border-l-2 border-l-primary/70',
-        item.status === 'completo' && 'bg-emerald-500/[0.03]',
-        item.status === 'no_realizado' && 'bg-rose-500/[0.03]',
-        item.status === 'incompleto' && 'bg-amber-500/[0.03]'
+        item.status === 'completo' && 'bg-emerald-500/5',
+        item.status === 'no_realizado' && 'bg-rose-500/5',
+        item.status === 'incompleto' && 'bg-amber-500/5'
       )}
     >
       {/* Fila superior: índice, tienda, metadatos y acciones */}
@@ -363,7 +363,7 @@ function AgendaItemRow({
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-sm font-semibold text-foreground leading-snug break-words">
+              <span className="text-sm font-semibold text-foreground leading-snug wrap-break-word">
                 {item.tienda}
               </span>
               {item.eco && item.eco !== '-' && item.eco !== 'N/A' && (
@@ -489,7 +489,7 @@ function AgendaItemRow({
             value={item.comentarios || ''}
             onChange={(e) => onUpdate({ comentarios: e.target.value })}
             placeholder="Comentarios (aplica para No Realizado y/o Incompleto)..."
-            className="min-h-[56px] text-base sm:text-xs resize-y"
+            className="min-h-14 text-base sm:text-xs resize-y"
           />
         </div>
       )}
@@ -1016,7 +1016,7 @@ export function AgendaModule({
       });
       if (add.length) {
         lines.push('  _Adicionales / Desvíos:_');
-        add.forEach((p, idx) => {
+        add.forEach((p) => {
           const det = p.detalle ? ` — ${p.detalle}` : '';
           lines.push(`  • ${p.tienda} (${p.km} km) · ${p.actividad}${det}`);
         });
@@ -1221,7 +1221,7 @@ export function AgendaModule({
                       key={item.id}
                       className={cn(
                         'flex flex-col gap-2 rounded-lg border border-border/70 bg-card/50 p-2.5',
-                        item.status === 'completo' && 'bg-emerald-500/[0.04] border-emerald-500/25'
+                        item.status === 'completo' && 'bg-emerald-500/5 border-emerald-500/25'
                       )}
                     >
                       <div className="flex items-start gap-2">
@@ -1526,7 +1526,7 @@ export function AgendaModule({
                       <span className="text-xs font-bold">{d.corto}</span>
                       <span
                         className={cn(
-                          'rounded-full px-1.5 py-0.2 text-[11px] font-semibold tabular-nums',
+                          'rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
                           active
                             ? 'bg-primary-foreground/20 text-primary-foreground'
                             : totalDia > 0
