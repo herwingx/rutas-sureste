@@ -1,0 +1,1640 @@
+/**
+ * @fileoverview Módulo Web de Agenda Semanal de Actividades (`AgendaModule.jsx`).
+ *
+ * Sincroniza automáticamente las tiendas y kilómetros registrados en la Bitácora de Gasolina
+ * (`historial` de Anticipo / Comprobación) para construir la agenda semanal de campo,
+ * permitiendo capturar la actividad programada, detalle, semáforo de cumplimiento,
+ * adicionales/desvíos y el bloque administrativo de sábado, y exportar el Excel oficial
+ * (`Agenda Semanal YYYY - SEMANA XX.xlsx`) con los datos reales.
+ *
+ * 100% primitivos shadcn/ui, Mobile-First sin scroll horizontal.
+ */
+
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  CalendarCheck,
+  FileXls,
+  ArrowsClockwise,
+  Plus,
+  Trash,
+  CaretLeft,
+  CaretRight,
+  CheckCircle,
+  WarningCircle,
+  XCircle,
+  Clock,
+  Storefront,
+  ArrowDown,
+  ArrowUp,
+  CopySimple,
+  ListChecks,
+  Path,
+  ChatText,
+  MagnifyingGlass,
+  Sparkle,
+  CloudCheck,
+  FloppyDiskBack,
+} from '@phosphor-icons/react';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { Separator } from '@/components/ui/separator';
+import { DatePicker } from '@/components/ui/date-picker';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  TypographyH3,
+  TypographySmall,
+  TypographyMuted,
+  TypographyMono,
+} from '@/components/ui/typography';
+import {
+  ACTIVIDADES_PROGRAMADAS,
+  TAREAS_ADMIN_SABADO,
+  descargarAgendaSemanalExcel,
+} from '@/lib/agenda-excel';
+import {
+  cn,
+  hoy,
+  api,
+  calcularSemanaISO,
+  obtenerLunesDeSemanaISO,
+  haversineM,
+} from '@/lib/utils';
+
+const STORAGE_PREFIX = 'ruteo.agenda.v1';
+
+const DIAS_META = [
+  { offset: 0, diaSemana: 1, corto: 'Lun', largo: 'Lunes' },
+  { offset: 1, diaSemana: 2, corto: 'Mar', largo: 'Martes' },
+  { offset: 2, diaSemana: 3, corto: 'Mié', largo: 'Miércoles' },
+  { offset: 3, diaSemana: 4, corto: 'Jue', largo: 'Jueves' },
+  { offset: 4, diaSemana: 5, corto: 'Vie', largo: 'Viernes' },
+  { offset: 5, diaSemana: 6, corto: 'Sáb', largo: 'Sábado' },
+  { offset: 6, diaSemana: 7, corto: 'Dom', largo: 'Domingo' },
+];
+
+const STATUS_OPTIONS = [
+  { value: 'pendiente', label: 'Pendiente', short: 'Pend.', icon: Clock, tone: 'bg-muted text-muted-foreground border-border' },
+  { value: 'completo', label: 'Completo', short: 'Comp.', icon: CheckCircle, tone: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30' },
+  { value: 'incompleto', label: 'Incompleto', short: 'Incomp.', icon: WarningCircle, tone: 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30' },
+  { value: 'no_realizado', label: 'No realizado', short: 'No real.', icon: XCircle, tone: 'bg-rose-500/12 text-rose-700 dark:text-rose-400 border-rose-500/30' },
+];
+
+function uid() {
+  return `ag_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function sumarDiasISO(fechaStr, dias) {
+  const [y, m, d] = String(fechaStr).split('-').map(Number);
+  const dt = new Date(y, m - 1, d + dias, 12, 0, 0);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function formatearFechaCorta(fechaStr) {
+  if (!fechaStr) return '';
+  const [y, m, d] = String(fechaStr).split('-').map(Number);
+  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  return `${String(d).padStart(2, '0')} ${meses[(m || 1) - 1] || ''}`;
+}
+
+function formatearFechaBanner(fechaStr) {
+  if (!fechaStr) return '';
+  const [y, m, d] = String(fechaStr).split('-').map(Number);
+  const dt = new Date(y, m - 1, d, 12, 0, 0);
+  return dt.toLocaleDateString('es-MX', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function normalizarNombreRegion(regionRaw, fallback = 'TUXTLA') {
+  const r = String(regionRaw || '').trim();
+  return (r || fallback).toUpperCase();
+}
+
+function crearTareasAdminSabado(regionSoporte) {
+  const reg = normalizarNombreRegion(regionSoporte);
+  return TAREAS_ADMIN_SABADO.map((detalle) => ({
+    id: uid(),
+    regionSop: reg,
+    regionOpe: reg,
+    eco: 'N/A',
+    tienda: 'TRABAJO ADMINISTRATIVO',
+    km: 'N/A',
+    actividad: 'OTRA',
+    detalle,
+    status: 'pendiente',
+    comentarios: '',
+    esAdmin: true,
+  }));
+}
+
+/**
+ * Extrae las filas de agenda para un día específico a partir de una ruta guardada en el historial.
+ */
+function extraerParadasDeRuta(ruta, porNombre, regionSoporte, baseDefault) {
+  if (!ruta) return [];
+  const regSop = normalizarNombreRegion(regionSoporte);
+  const baseNombre = ruta.baseNombre || baseDefault || 'RESGUARDO TUXTLA';
+  const baseTienda = porNombre.get(baseNombre);
+
+  const pts = [];
+  if (ruta.baseInicio !== false && baseTienda) {
+    pts.push({ nombre: baseTienda.nombre, eco: baseTienda.eco, region: baseTienda.region, lat: baseTienda.lat, lng: baseTienda.lng, esBase: true });
+  }
+  (ruta.paradas || []).forEach((p) => {
+    const cat = porNombre.get(p.nombre);
+    pts.push({
+      nombre: p.nombre,
+      eco: p.eco ?? cat?.eco ?? '-',
+      region: p.region || cat?.region || regSop,
+      lat: p.lat ?? cat?.lat,
+      lng: p.lng ?? cat?.lng,
+      esBase: false,
+    });
+  });
+  if (
+    ruta.baseFin !== false &&
+    baseTienda &&
+    ((ruta.paradas || []).length > 0 || !ruta.baseInicio)
+  ) {
+    pts.push({ nombre: baseTienda.nombre, eco: baseTienda.eco, region: baseTienda.region, lat: baseTienda.lat, lng: baseTienda.lng, esBase: true });
+  }
+
+  // Cada parada destino (desde índice 1 si hubo baseInicio, o desde 0 si no)
+  const startIdx = ruta.baseInicio !== false && baseTienda ? 1 : 0;
+  const rows = [];
+
+  for (let i = startIdx; i < pts.length; i++) {
+    const destino = pts[i];
+    const tramoIdx = i - 1;
+    let km = 0;
+    if (tramoIdx >= 0) {
+      const tGuardado = ruta.tramos?.[tramoIdx];
+      if (tGuardado?.km != null && Number.isFinite(Number(tGuardado.km))) {
+        km = Math.round(Number(tGuardado.km) * 10) / 10;
+      } else if (pts[i - 1]?.lat != null && destino?.lat != null) {
+        const m = haversineM(pts[i - 1], destino);
+        km = Math.round(((m / 1000) * 1.25) * 10) / 10;
+      }
+    }
+
+    const esResguardo = destino.esBase || /^RESGUARDO\b/i.test(destino.nombre || '') || String(destino.eco || '') === '0';
+    rows.push({
+      id: uid(),
+      regionSop: regSop,
+      regionOpe: normalizarNombreRegion(destino.region, regSop),
+      eco: esResguardo ? '-' : String(destino.eco || '-'),
+      tienda: (destino.nombre || '').toUpperCase(),
+      km,
+      actividad: esResguardo ? 'OTRA' : 'MANTENIMIENTO PREVENTIVO',
+      detalle: esResguardo ? (destino.nombre || '').toUpperCase() : '',
+      status: 'pendiente',
+      comentarios: '',
+      origenBitacora: true,
+    });
+  }
+
+  return rows;
+}
+
+function buscarRutaParaDia(historial, { fecha, ingeniero, fuente }) {
+  if (!Array.isArray(historial) || !fecha) return null;
+  const delDia = historial.filter((h) => {
+    const coincideIng = !h.ingeniero || !ingeniero || h.ingeniero === ingeniero;
+    return h.fecha === fecha && coincideIng;
+  });
+  if (!delDia.length) return null;
+
+  const comp = delDia.find((h) => (h.tipo || 'comprobacion') === 'comprobacion');
+  const ant = delDia.find((h) => h.tipo === 'anticipo');
+
+  if (fuente === 'anticipo') return ant || null;
+  if (fuente === 'comprobacion') return comp || null;
+  // Combinado: prioriza Comprobación (real) si existe; si no, Anticipo (proyección)
+  return comp || ant || null;
+}
+
+function construirSemanaDesdeBitacora({
+  lunesIso,
+  historial,
+  porNombre,
+  ingeniero,
+  regionSoporte,
+  baseDefault,
+  fuente,
+  incluirAdminSabado,
+  prevDias = null,
+}) {
+  return DIAS_META.map((meta) => {
+    const fecha = sumarDiasISO(lunesIso, meta.offset);
+    const prev = prevDias?.find((d) => d.fecha === fecha);
+    const ruta = buscarRutaParaDia(historial, { fecha, ingeniero, fuente });
+    const nuevasProg = extraerParadasDeRuta(ruta, porNombre, regionSoporte, baseDefault);
+
+    // Si ya había ediciones del usuario para las mismas tiendas ese día, conservar actividad/detalle/status/comentarios
+    const prevProg = prev?.programadas || [];
+    const mergedProg = nuevasProg.length > 0
+      ? nuevasProg.map((row, idx) => {
+          const match =
+            prevProg.find((p, pIdx) => p.tienda === row.tienda && pIdx === idx) ||
+            prevProg.find((p) => p.tienda === row.tienda);
+          if (!match) return row;
+          return {
+            ...row,
+            id: match.id || row.id,
+            actividad: match.actividad || row.actividad,
+            detalle: match.detalle ?? row.detalle,
+            status: match.status || row.status,
+            comentarios: match.comentarios ?? row.comentarios,
+          };
+        })
+      : prevProg;
+
+    const adminSabado =
+      meta.diaSemana === 6
+        ? prev?.adminSabado?.length
+          ? prev.adminSabado
+          : incluirAdminSabado
+            ? crearTareasAdminSabado(regionSoporte)
+            : []
+        : [];
+
+    return {
+      fecha,
+      diaSemana: meta.diaSemana,
+      corto: meta.corto,
+      largo: meta.largo,
+      tipoFuenteDia: ruta ? (ruta.tipo || 'comprobacion') : null,
+      programadas: mergedProg,
+      adicionales: prev?.adicionales || [],
+      adminSabado,
+    };
+  });
+}
+
+function StatusPillSelector({ value, onChange }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Estatus de la actividad">
+      {STATUS_OPTIONS.map((opt) => {
+        const Icon = opt.icon;
+        const active = (value || 'pendiente') === opt.value;
+        return (
+          <Button
+            key={opt.value}
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => onChange(opt.value)}
+            aria-pressed={active}
+            className={cn(
+              'h-7 px-2 gap-1 text-[11px] font-medium transition-all',
+              active
+                ? cn(opt.tone, 'ring-1 ring-current/30 shadow-2xs font-semibold')
+                : 'border-border/60 bg-background text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <Icon weight={active ? 'fill' : 'regular'} className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">{opt.label}</span>
+            <span className="sm:hidden">{opt.short}</span>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AgendaItemRow({
+  item,
+  index,
+  esAdicional,
+  esSabado,
+  onUpdate,
+  onDelete,
+  onMoveSection,
+}) {
+  const [mostrarComentario, setMostrarComentario] = useState(
+    Boolean(item.comentarios) || item.status === 'incompleto' || item.status === 'no_realizado'
+  );
+  const requiereComentario = item.status === 'incompleto' || item.status === 'no_realizado';
+
+  useEffect(() => {
+    if (requiereComentario) setMostrarComentario(true);
+  }, [requiereComentario]);
+
+  return (
+    <div
+      className={cn(
+        'rounded-xl border border-border/80 bg-card/60 p-3 transition-colors hover:border-border',
+        esAdicional && 'border-l-2 border-l-primary/70',
+        item.status === 'completo' && 'bg-emerald-500/[0.03]',
+        item.status === 'no_realizado' && 'bg-rose-500/[0.03]',
+        item.status === 'incompleto' && 'bg-amber-500/[0.03]'
+      )}
+    >
+      {/* Fila superior: índice, tienda, metadatos y acciones */}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-bold text-foreground tabular-nums">
+            {index + 1}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-semibold text-foreground leading-snug break-words">
+                {item.tienda}
+              </span>
+              {item.eco && item.eco !== '-' && item.eco !== 'N/A' && (
+                <Badge variant="secondary" className="text-[11px] font-mono px-1.5 py-0">
+                  ECO {item.eco}
+                </Badge>
+              )}
+              {item.regionOpe && (
+                <Badge variant="outline" className="text-[11px] px-1.5 py-0 text-muted-foreground">
+                  {item.regionOpe}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* KM editable */}
+          <div className="flex items-center gap-1">
+            <Input
+              type="text"
+              inputMode="decimal"
+              aria-label="Kilómetros"
+              value={item.km === null || item.km === undefined ? '' : String(item.km)}
+              onChange={(e) => onUpdate({ km: e.target.value })}
+              className="h-7 w-16 px-2 text-right text-base sm:text-xs font-mono tabular-nums"
+              placeholder="0"
+            />
+            <span className="text-[11px] text-muted-foreground">km</span>
+          </div>
+
+          {!esSabado && !item.esAdmin && onMoveSection && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              title={esAdicional ? 'Mover a Programadas' : 'Mover a Adicionales y Desvíos'}
+              onClick={onMoveSection}
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+            >
+              {esAdicional ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            title="Agregar o ver comentarios"
+            onClick={() => setMostrarComentario((v) => !v)}
+            className={cn(
+              'h-7 w-7',
+              item.comentarios ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <ChatText weight={item.comentarios ? 'fill' : 'regular'} className="h-3.5 w-3.5" />
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            title="Quitar actividad"
+            onClick={onDelete}
+            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+          >
+            <Trash className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Controles principales: Actividad programada + Detalle */}
+      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-12">
+        <div className="sm:col-span-5">
+          <Label className="sr-only">Actividad programada</Label>
+          <Select
+            value={ACTIVIDADES_PROGRAMADAS.includes(item.actividad) ? item.actividad : 'OTRA'}
+            onValueChange={(val) => onUpdate({ actividad: val })}
+          >
+            <SelectTrigger className="h-9 text-xs">
+              <SelectValue placeholder="Actividad programada" />
+            </SelectTrigger>
+            <SelectContent>
+              {ACTIVIDADES_PROGRAMADAS.map((act) => (
+                <SelectItem key={act} value={act} className="text-xs">
+                  {act}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="sm:col-span-7">
+          <Label className="sr-only">Detalle</Label>
+          <Input
+            type="text"
+            value={item.detalle || ''}
+            onChange={(e) => onUpdate({ detalle: e.target.value })}
+            placeholder="Detalle de la actividad (ej. Cambio de Juniper a Fortinet, mantenimiento...)"
+            className="h-9 text-base sm:text-xs"
+          />
+        </div>
+      </div>
+
+      {/* Semáforo de estatus */}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <StatusPillSelector
+          value={item.status}
+          onChange={(st) => onUpdate({ status: st })}
+        />
+        {requiereComentario && !item.comentarios && (
+          <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            Agrega comentario (requerido para incompleto / no realizado)
+          </span>
+        )}
+      </div>
+
+      {/* Comentarios */}
+      {mostrarComentario && (
+        <div className="mt-2">
+          <Textarea
+            rows={2}
+            value={item.comentarios || ''}
+            onChange={(e) => onUpdate({ comentarios: e.target.value })}
+            placeholder="Comentarios (aplica para No Realizado y/o Incompleto)..."
+            className="min-h-[56px] text-base sm:text-xs resize-y"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AgendaModule({
+  historial = [],
+  tiendas = [],
+  ingenieros = [],
+  ingenieroActivo = '',
+  perfilActivo = null,
+  baseDefault = 'RESGUARDO TUXTLA',
+  isAdmin = false,
+  toast,
+}) {
+  const [fechaBase, setFechaBase] = useState(() => hoy());
+  const [ingenieroSel, setIngenieroSel] = useState(() => ingenieroActivo || perfilActivo?.nombre || '');
+  const [fuente, setFuente] = useState('combinado'); // 'combinado' | 'anticipo' | 'comprobacion'
+  const [incluirDomingo, setIncluirDomingo] = useState(false);
+  const [incluirAdminSabado, setIncluirAdminSabado] = useState(true);
+  const [diaActivoIdx, setDiaActivoIdx] = useState(() => {
+    const dt = new Date();
+    const dow = dt.getDay(); // 0=Dom..6=Sab
+    return dow === 0 ? 5 : dow - 1;
+  });
+  const [vistaTodaSemana, setVistaTodaSemana] = useState(false);
+  const [exportando, setExportando] = useState(false);
+  const [agendasNube, setAgendasNube] = useState([]);
+  const [cargandoNube, setCargandoNube] = useState(true);
+  const [guardandoNube, setGuardandoNube] = useState(false);
+  const [ultimoGuardado, setUltimoGuardado] = useState(null);
+  const [cambiosSinGuardar, setCambiosSinGuardar] = useState(false);
+  const hidratandoRef = useRef(true);
+
+  // Modal agregar parada / desvío
+  const [addModal, setAddModal] = useState({ open: false, diaIdx: 0, seccion: 'programadas' });
+  const [addQuery, setAddQuery] = useState('');
+  const [addForm, setAddForm] = useState({
+    tienda: '',
+    eco: '-',
+    regionOpe: '',
+    km: '0',
+    actividad: 'MANTENIMIENTO PREVENTIVO',
+    detalle: '',
+  });
+
+  // Mantener ingeniero seleccionado sincronizado si cambia el usuario logueado
+  useEffect(() => {
+    if (!ingenieroSel && (ingenieroActivo || perfilActivo?.nombre)) {
+      setIngenieroSel(ingenieroActivo || perfilActivo?.nombre);
+    }
+  }, [ingenieroActivo, perfilActivo, ingenieroSel]);
+
+  const perfilSeleccionado = useMemo(() => {
+    const lista = Array.isArray(ingenieros) ? ingenieros : [];
+    return (
+      lista.find((i) => i.nombre === ingenieroSel) ||
+      (perfilActivo?.nombre === ingenieroSel ? perfilActivo : null) ||
+      perfilActivo ||
+      null
+    );
+  }, [ingenieros, ingenieroSel, perfilActivo]);
+
+  const regionSoporte = useMemo(
+    () => normalizarNombreRegion(perfilSeleccionado?.region || 'TUXTLA'),
+    [perfilSeleccionado]
+  );
+
+  const porNombre = useMemo(() => {
+    const m = new Map();
+    (tiendas || []).forEach((t) => {
+      if (t?.nombre) m.set(t.nombre, t);
+    });
+    return m;
+  }, [tiendas]);
+
+  const semanaInfo = useMemo(() => {
+    const numSemana = calcularSemanaISO(fechaBase);
+    const [anioNum] = String(fechaBase).split('-').map(Number);
+    const lunesIso = obtenerLunesDeSemanaISO(anioNum || new Date().getFullYear(), numSemana);
+    const sabadoIso = sumarDiasISO(lunesIso, 5);
+    const domingoIso = sumarDiasISO(lunesIso, 6);
+    return {
+      semana: numSemana,
+      anio: anioNum || new Date().getFullYear(),
+      lunesIso,
+      sabadoIso,
+      domingoIso,
+    };
+  }, [fechaBase]);
+
+  const storageKey = useMemo(
+    () => `${STORAGE_PREFIX}:${ingenieroSel || 'default'}:${semanaInfo.anio}-W${semanaInfo.semana}`,
+    [ingenieroSel, semanaInfo.anio, semanaInfo.semana]
+  );
+
+  const [dias, setDias] = useState([]);
+
+  // Cargar agendas guardadas desde Supabase al abrir el módulo
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const rows = await api('GET', '/api/agendas');
+        if (alive && Array.isArray(rows)) setAgendasNube(rows);
+      } catch (err) {
+        console.warn('[Agenda] No se pudieron leer agendas en la nube:', err.message);
+      } finally {
+        if (alive) setCargandoNube(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const agendaNubeActual = useMemo(() => {
+    if (!ingenieroSel) return null;
+    return (
+      agendasNube.find(
+        (a) =>
+          a.ingeniero === ingenieroSel &&
+          Number(a.anio) === Number(semanaInfo.anio) &&
+          Number(a.semana) === Number(semanaInfo.semana)
+      ) || null
+    );
+  }, [agendasNube, ingenieroSel, semanaInfo.anio, semanaInfo.semana]);
+
+  // Cargar desde Supabase -> localStorage -> Bitácora al cambiar semana/ingeniero
+  useEffect(() => {
+    hidratandoRef.current = true;
+    setCambiosSinGuardar(false);
+
+    if (agendaNubeActual && Array.isArray(agendaNubeActual.dias) && agendaNubeActual.dias.length >= 6) {
+      setDias(agendaNubeActual.dias);
+      setFuente(agendaNubeActual.fuente || 'combinado');
+      setIncluirDomingo(Boolean(agendaNubeActual.incluir_domingo));
+      setIncluirAdminSabado(agendaNubeActual.incluir_admin_sabado !== false);
+      setUltimoGuardado(agendaNubeActual.updated_at || null);
+      queueMicrotask(() => {
+        hidratandoRef.current = false;
+      });
+      return;
+    }
+
+    let cargado = null;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.dias) && parsed.dias.length >= 6) {
+          cargado = parsed.dias;
+        }
+      }
+    } catch {}
+
+    setUltimoGuardado(null);
+    if (cargado) {
+      setDias(cargado);
+    } else {
+      const construidos = construirSemanaDesdeBitacora({
+        lunesIso: semanaInfo.lunesIso,
+        historial,
+        porNombre,
+        ingeniero: ingenieroSel,
+        regionSoporte,
+        baseDefault: perfilSeleccionado?.base || baseDefault,
+        fuente,
+        incluirAdminSabado,
+      });
+      setDias(construidos);
+    }
+    queueMicrotask(() => {
+      hidratandoRef.current = false;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey, semanaInfo.lunesIso, ingenieroSel, agendaNubeActual?.updated_at]);
+
+  // Auto-guardar borrador local y marcar cambios pendientes para la nube
+  useEffect(() => {
+    if (!dias.length) return;
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          updatedAt: Date.now(),
+          semana: semanaInfo.semana,
+          anio: semanaInfo.anio,
+          ingeniero: ingenieroSel,
+          dias,
+        })
+      );
+    } catch {}
+    if (!hidratandoRef.current) {
+      setCambiosSinGuardar(true);
+    }
+  }, [dias, storageKey, semanaInfo.semana, semanaInfo.anio, ingenieroSel]);
+
+  const guardarEnNube = useCallback(
+    async ({ silencioso = false } = {}) => {
+      if (!ingenieroSel || !dias.length) return;
+      setGuardandoNube(true);
+      try {
+        const visibles = incluirDomingo ? dias : dias.slice(0, 6);
+        let totalVisitas = 0;
+        let totalKm = 0;
+        for (const d of visibles) {
+          const items = [...(d.programadas || []), ...(d.adicionales || [])];
+          totalVisitas += items.length;
+          for (const it of items) {
+            const k = Number(it.km);
+            if (Number.isFinite(k)) totalKm += k;
+          }
+        }
+        const saved = await api('POST', '/api/agendas', {
+          ingeniero: ingenieroSel,
+          region_soporte: regionSoporte,
+          anio: semanaInfo.anio,
+          semana: semanaInfo.semana,
+          fuente,
+          incluir_domingo: incluirDomingo,
+          incluir_admin_sabado: incluirAdminSabado,
+          dias,
+          total_visitas: totalVisitas,
+          total_km: Math.round(totalKm * 10) / 10,
+        });
+        setAgendasNube((prev) => {
+          const rest = prev.filter(
+            (a) =>
+              !(
+                a.ingeniero === saved.ingeniero &&
+                Number(a.anio) === Number(saved.anio) &&
+                Number(a.semana) === Number(saved.semana)
+              )
+          );
+          return [saved, ...rest];
+        });
+        setUltimoGuardado(saved.updated_at || new Date().toISOString());
+        setCambiosSinGuardar(false);
+        if (!silencioso) toast?.('Agenda guardada en Supabase');
+      } catch (err) {
+        console.error('[Agenda] Error al guardar:', err);
+        if (!silencioso) toast?.(`Error al guardar agenda: ${err.message}`, 'error');
+      } finally {
+        setGuardandoNube(false);
+      }
+    },
+    [
+      ingenieroSel,
+      dias,
+      incluirDomingo,
+      incluirAdminSabado,
+      regionSoporte,
+      semanaInfo.anio,
+      semanaInfo.semana,
+      fuente,
+      toast,
+    ]
+  );
+
+  const sincronizarDesdeBitacora = useCallback(() => {
+    setDias((prev) =>
+      construirSemanaDesdeBitacora({
+        lunesIso: semanaInfo.lunesIso,
+        historial,
+        porNombre,
+        ingeniero: ingenieroSel,
+        regionSoporte,
+        baseDefault: perfilSeleccionado?.base || baseDefault,
+        fuente,
+        incluirAdminSabado,
+        prevDias: prev,
+      })
+    );
+    toast?.('Agenda sincronizada con las rutas de la Bitácora');
+  }, [
+    semanaInfo.lunesIso,
+    historial,
+    porNombre,
+    ingenieroSel,
+    regionSoporte,
+    perfilSeleccionado,
+    baseDefault,
+    fuente,
+    incluirAdminSabado,
+    toast,
+  ]);
+
+  const diasVisibles = useMemo(
+    () => (incluirDomingo ? dias : dias.slice(0, 6)),
+    [dias, incluirDomingo]
+  );
+
+  // Estadísticas semanales
+  const stats = useMemo(() => {
+    let programadas = 0;
+    let adicionales = 0;
+    let kmTotal = 0;
+    let completos = 0;
+    let incompletos = 0;
+    let noRealizados = 0;
+    let pendientes = 0;
+
+    for (const d of diasVisibles) {
+      const todas = [...(d.programadas || []), ...(d.adicionales || [])];
+      programadas += (d.programadas || []).length;
+      adicionales += (d.adicionales || []).length;
+      for (const it of todas) {
+        const k = Number(it.km);
+        if (Number.isFinite(k)) kmTotal += k;
+      }
+      const conAdmin = [...todas, ...(d.adminSabado || [])];
+      for (const it of conAdmin) {
+        if (it.status === 'completo') completos++;
+        else if (it.status === 'incompleto') incompletos++;
+        else if (it.status === 'no_realizado') noRealizados++;
+        else pendientes++;
+      }
+    }
+
+    return {
+      programadas,
+      adicionales,
+      kmTotal: Math.round(kmTotal * 10) / 10,
+      completos,
+      incompletos,
+      noRealizados,
+      pendientes,
+    };
+  }, [diasVisibles]);
+
+  const actualizarItem = (diaIdx, seccion, itemId, patch) => {
+    setDias((prev) =>
+      prev.map((d, i) => {
+        if (i !== diaIdx) return d;
+        return {
+          ...d,
+          [seccion]: (d[seccion] || []).map((it) => (it.id === itemId ? { ...it, ...patch } : it)),
+        };
+      })
+    );
+  };
+
+  const eliminarItem = (diaIdx, seccion, itemId) => {
+    setDias((prev) =>
+      prev.map((d, i) => {
+        if (i !== diaIdx) return d;
+        return {
+          ...d,
+          [seccion]: (d[seccion] || []).filter((it) => it.id !== itemId),
+        };
+      })
+    );
+  };
+
+  const moverItemSeccion = (diaIdx, desde, itemId) => {
+    const hacia = desde === 'programadas' ? 'adicionales' : 'programadas';
+    setDias((prev) =>
+      prev.map((d, i) => {
+        if (i !== diaIdx) return d;
+        const target = (d[desde] || []).find((it) => it.id === itemId);
+        if (!target) return d;
+        return {
+          ...d,
+          [desde]: (d[desde] || []).filter((it) => it.id !== itemId),
+          [hacia]: [...(d[hacia] || []), target],
+        };
+      })
+    );
+  };
+
+  const toggleAdminSabado = (checked) => {
+    setIncluirAdminSabado(checked);
+    setDias((prev) =>
+      prev.map((d) => {
+        if (d.diaSemana !== 6) return d;
+        return {
+          ...d,
+          adminSabado: checked
+            ? d.adminSabado?.length
+              ? d.adminSabado
+              : crearTareasAdminSabado(regionSoporte)
+            : [],
+        };
+      })
+    );
+  };
+
+  const marcarTodoDiaComo = (diaIdx, seccion, status) => {
+    setDias((prev) =>
+      prev.map((d, i) => {
+        if (i !== diaIdx) return d;
+        return {
+          ...d,
+          [seccion]: (d[seccion] || []).map((it) => ({ ...it, status })),
+        };
+      })
+    );
+  };
+
+  const abrirModalAgregar = (diaIdx, seccion) => {
+    setAddQuery('');
+    setAddForm({
+      tienda: '',
+      eco: '-',
+      regionOpe: regionSoporte,
+      km: '0',
+      actividad: seccion === 'adicionales' ? 'ATENCION DE INCIDENCIA' : 'MANTENIMIENTO PREVENTIVO',
+      detalle: '',
+    });
+    setAddModal({ open: true, diaIdx, seccion });
+  };
+
+  const tiendasFiltradas = useMemo(() => {
+    const q = addQuery.trim().toLowerCase();
+    if (!q) return [];
+    return (tiendas || [])
+      .filter((t) => {
+        const nom = String(t.nombre || '').toLowerCase();
+        const eco = String(t.eco || '').toLowerCase();
+        const reg = String(t.region || '').toLowerCase();
+        return nom.includes(q) || eco.includes(q) || reg.includes(q);
+      })
+      .slice(0, 8);
+  }, [addQuery, tiendas]);
+
+  const confirmarAgregarItem = () => {
+    const nombre = addForm.tienda.trim().toUpperCase();
+    if (!nombre) {
+      toast?.('Escribe el nombre de la tienda o punto de visita', 'error');
+      return;
+    }
+    const nuevo = {
+      id: uid(),
+      regionSop: regionSoporte,
+      regionOpe: normalizarNombreRegion(addForm.regionOpe, regionSoporte),
+      eco: addForm.eco.trim() || '-',
+      tienda: nombre,
+      km: addForm.km === '' ? 0 : addForm.km,
+      actividad: addForm.actividad || 'OTRA',
+      detalle: addForm.detalle.trim(),
+      status: 'pendiente',
+      comentarios: '',
+    };
+    setDias((prev) =>
+      prev.map((d, i) => {
+        if (i !== addModal.diaIdx) return d;
+        return {
+          ...d,
+          [addModal.seccion]: [...(d[addModal.seccion] || []), nuevo],
+        };
+      })
+    );
+    setAddModal((m) => ({ ...m, open: false }));
+    toast?.(`Agregado a ${addModal.seccion === 'adicionales' ? 'Adicionales y Desvíos' : 'Agenda programada'}`);
+  };
+
+  const handleDescargarExcel = async () => {
+    setExportando(true);
+    try {
+      if (cambiosSinGuardar || !ultimoGuardado) {
+        await guardarEnNube({ silencioso: true });
+      }
+      await descargarAgendaSemanalExcel({
+        ingenieroNombre: ingenieroSel || perfilActivo?.nombre || 'INGENIERO',
+        regionSoporte,
+        semana: semanaInfo.semana,
+        anio: semanaInfo.anio,
+        dias: diasVisibles,
+      });
+      toast?.(`Descargado: Agenda Semanal ${semanaInfo.anio} - SEMANA ${semanaInfo.semana}.xlsx`);
+    } catch (err) {
+      console.error(err);
+      toast?.(`Error al generar Excel: ${err.message}`, 'error');
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const handleCopiarResumen = async () => {
+    const lines = [
+      `📅 *AGENDA SEMANAL — SEMANA ${semanaInfo.semana}* (${semanaInfo.anio})`,
+      `👷 *Ingeniero:* ${(ingenieroSel || '').toUpperCase()}`,
+      `📍 *Región Soporte:* ${regionSoporte}`,
+      '',
+    ];
+    for (const d of diasVisibles) {
+      const prog = d.programadas || [];
+      const add = d.adicionales || [];
+      if (!prog.length && !add.length) continue;
+      lines.push(`*${d.largo.toUpperCase()} ${formatearFechaCorta(d.fecha).toUpperCase()}*`);
+      prog.forEach((p, idx) => {
+        const ecoStr = p.eco && p.eco !== '-' && p.eco !== 'N/A' ? ` [ECO ${p.eco}]` : '';
+        const det = p.detalle ? ` — ${p.detalle}` : '';
+        lines.push(`  ${idx + 1}. ${p.tienda}${ecoStr} (${p.km} km) · ${p.actividad}${det}`);
+      });
+      if (add.length) {
+        lines.push('  _Adicionales / Desvíos:_');
+        add.forEach((p, idx) => {
+          const det = p.detalle ? ` — ${p.detalle}` : '';
+          lines.push(`  • ${p.tienda} (${p.km} km) · ${p.actividad}${det}`);
+        });
+      }
+      lines.push('');
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      toast?.('Resumen de agenda copiado para WhatsApp');
+    } catch {
+      toast?.('No se pudo copiar al portapapeles', 'error');
+    }
+  };
+
+  const renderBloqueDia = (dia, idx) => {
+    const esSabado = dia.diaSemana === 6;
+    const prog = dia.programadas || [];
+    const add = dia.adicionales || [];
+    const adminSab = dia.adminSabado || [];
+    const kmDia = [...prog, ...add].reduce((acc, it) => acc + (Number.isFinite(Number(it.km)) ? Number(it.km) : 0), 0);
+
+    return (
+      <Card key={dia.fecha} className="overflow-hidden border-border/80">
+        {/* Encabezado del día */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/40 px-4 py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs">
+              {dia.corto}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold capitalize text-foreground leading-tight truncate">
+                {formatearFechaBanner(dia.fecha)}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-muted-foreground">
+                <span>{prog.length} programadas</span>
+                {!esSabado && add.length > 0 && <span>· {add.length} desvíos</span>}
+                <span className="font-mono tabular-nums">· {Math.round(kmDia * 10) / 10} km</span>
+                {dia.tipoFuenteDia && (
+                  <Badge variant="outline" className="text-[11px] h-4 px-1.5 capitalize">
+                    Bitácora: {dia.tipoFuenteDia}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {prog.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => marcarTodoDiaComo(idx, 'programadas', 'completo')}
+                className="h-7 text-[11px] gap-1"
+              >
+                <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-600" />
+                Todo completo
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="xs"
+              onClick={() => abrirModalAgregar(idx, 'programadas')}
+              className="h-7 text-[11px] gap-1"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Agregar parada
+            </Button>
+          </div>
+        </div>
+
+        {/* Cuerpo: Actividades programadas */}
+        <div className="p-3 sm:p-4 space-y-3">
+          {prog.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 py-7 px-4 text-center">
+              <Path weight="duotone" className="h-7 w-7 text-muted-foreground/60 mb-2" />
+              <TypographySmall className="text-muted-foreground">
+                Sin paradas registradas para este día
+              </TypographySmall>
+              <TypographyMuted className="text-xs mt-1 max-w-sm">
+                Sincroniza desde tu Bitácora de Gasolina o agrega una tienda / actividad manualmente.
+              </TypographyMuted>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={sincronizarDesdeBitacora} className="gap-1.5 text-xs">
+                  <ArrowsClockwise className="h-3.5 w-3.5" />
+                  Sincronizar Bitácora
+                </Button>
+                <Button type="button" size="sm" onClick={() => abrirModalAgregar(idx, 'programadas')} className="gap-1.5 text-xs">
+                  <Plus className="h-3.5 w-3.5" />
+                  Agregar parada
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {prog.map((item, itemIdx) => (
+                <AgendaItemRow
+                  key={item.id}
+                  item={item}
+                  index={itemIdx}
+                  esAdicional={false}
+                  esSabado={esSabado}
+                  onUpdate={(patch) => actualizarItem(idx, 'programadas', item.id, patch)}
+                  onDelete={() => eliminarItem(idx, 'programadas', item.id)}
+                  onMoveSection={() => moverItemSeccion(idx, 'programadas', item.id)}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Sección ADICIONALES Y DESVIOS (Lunes a Viernes y Domingo) */}
+          {!esSabado && (
+            <div className="pt-2">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-primary" />
+                  <span className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                    Adicionales y desvíos
+                  </span>
+                  <Badge variant="secondary" className="text-[11px] tabular-nums">
+                    {add.length}
+                  </Badge>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => abrirModalAgregar(idx, 'adicionales')}
+                  className="h-7 text-[11px] gap-1"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Agregar desvío
+                </Button>
+              </div>
+
+              {add.length > 0 && (
+                <div className="space-y-2.5">
+                  {add.map((item, itemIdx) => (
+                    <AgendaItemRow
+                      key={item.id}
+                      item={item}
+                      index={prog.length + itemIdx}
+                      esAdicional
+                      esSabado={false}
+                      onUpdate={(patch) => actualizarItem(idx, 'adicionales', item.id, patch)}
+                      onDelete={() => eliminarItem(idx, 'adicionales', item.id)}
+                      onMoveSection={() => moverItemSeccion(idx, 'adicionales', item.id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Bloque especial SÁBADO: Trabajo Administrativo */}
+          {esSabado && (
+            <div className="pt-2">
+              <Separator className="mb-3" />
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2.5">
+                  <ListChecks weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                      Trabajo Administrativo (Sábado)
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      12 actividades estándar del formato oficial
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  {adminSab.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => marcarTodoDiaComo(idx, 'adminSabado', 'completo')}
+                      className="h-7 text-[11px] gap-1"
+                    >
+                      <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-600" />
+                      Marcar todas completas
+                    </Button>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="switch-admin-sabado"
+                      checked={incluirAdminSabado}
+                      onCheckedChange={toggleAdminSabado}
+                    />
+                    <Label htmlFor="switch-admin-sabado" className="text-xs cursor-pointer">
+                      Incluir
+                    </Label>
+                  </div>
+                </div>
+              </div>
+
+              {adminSab.length > 0 && (
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  {adminSab.map((item, aIdx) => (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        'flex flex-col gap-2 rounded-lg border border-border/70 bg-card/50 p-2.5',
+                        item.status === 'completo' && 'bg-emerald-500/[0.04] border-emerald-500/25'
+                      )}
+                    >
+                      <div className="flex items-start gap-2">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[11px] font-bold tabular-nums">
+                          {aIdx + 1}
+                        </span>
+                        <Input
+                          type="text"
+                          value={item.detalle}
+                          onChange={(e) => actualizarItem(idx, 'adminSabado', item.id, { detalle: e.target.value })}
+                          className="h-8 text-base sm:text-xs flex-1"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => eliminarItem(idx, 'adminSabado', item.id)}
+                          className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <StatusPillSelector
+                        value={item.status}
+                        onChange={(st) => actualizarItem(idx, 'adminSabado', item.id, { status: st })}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </Card>
+    );
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6 pb-10">
+      {/* Cabecera principal */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <CalendarCheck weight="duotone" className="h-5 w-5 text-primary shrink-0" />
+            <TypographyH3 className="truncate">Agenda Semanal</TypographyH3>
+            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+              SEMANA {semanaInfo.semana}
+            </Badge>
+          </div>
+          <TypographyMuted className="text-xs mt-1">
+            Sincroniza las tiendas de tu Bitácora de Gasolina, define las actividades y descarga el Excel oficial.
+          </TypographyMuted>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={cambiosSinGuardar ? 'secondary' : 'outline'}
+            size="sm"
+            disabled={guardandoNube || cargandoNube}
+            onClick={() => guardarEnNube({ silencioso: false })}
+            className={cn(
+              'gap-1.5 text-xs',
+              cambiosSinGuardar && 'ring-1 ring-primary/40 font-semibold'
+            )}
+          >
+            {guardandoNube ? (
+              <ArrowsClockwise className="h-4 w-4 animate-spin" />
+            ) : ultimoGuardado && !cambiosSinGuardar ? (
+              <CloudCheck weight="duotone" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <FloppyDiskBack weight="duotone" className="h-4 w-4" />
+            )}
+            <span>
+              {guardandoNube
+                ? 'Guardando...'
+                : ultimoGuardado && !cambiosSinGuardar
+                  ? 'Guardado'
+                  : 'Guardar en nube'}
+            </span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleCopiarResumen}
+            className="gap-1.5 text-xs"
+          >
+            <CopySimple weight="duotone" className="h-4 w-4" />
+            <span className="hidden sm:inline">Copiar resumen</span>
+            <span className="sm:hidden">Copiar</span>
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            disabled={exportando}
+            onClick={handleDescargarExcel}
+            className="gap-1.5 text-xs font-semibold shadow-xs"
+          >
+            <FileXls weight="duotone" className="h-4 w-4" />
+            {exportando ? 'Generando...' : `Descargar Excel (Sem ${semanaInfo.semana})`}
+          </Button>
+        </div>
+      </div>
+
+      {/* Barra de controles: Semana, Ingeniero, Fuente de Bitácora */}
+      <Card className="p-3 sm:p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+          {/* Selector de semana */}
+          <div className="md:col-span-4 space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Semana operativa</Label>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="Semana anterior"
+                onClick={() => setFechaBase((f) => sumarDiasISO(f, -7))}
+              >
+                <CaretLeft className="h-4 w-4" />
+              </Button>
+              <DatePicker value={fechaBase} onChange={setFechaBase} className="flex-1 justify-center" />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="Semana siguiente"
+                onClick={() => setFechaBase((f) => sumarDiasISO(f, 7))}
+              >
+                <CaretRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted-foreground tabular-nums">
+              {formatearFechaCorta(semanaInfo.lunesIso)} — {formatearFechaCorta(incluirDomingo ? semanaInfo.domingoIso : semanaInfo.sabadoIso)} {semanaInfo.anio}
+            </p>
+          </div>
+
+          {/* Ingeniero */}
+          <div className="md:col-span-3 space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Ingeniero · Región {regionSoporte}</Label>
+            {isAdmin && ingenieros.length > 1 ? (
+              <Select value={ingenieroSel} onValueChange={setIngenieroSel}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Selecciona ingeniero" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ingenieros.map((ing) => (
+                    <SelectItem key={ing.nombre} value={ing.nombre} className="text-xs">
+                      {ing.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 text-xs font-medium text-foreground truncate">
+                {ingenieroSel || 'Sin asignar'}
+              </div>
+            )}
+          </div>
+
+          {/* Fuente de bitácora */}
+          <div className="md:col-span-3 space-y-1.5">
+            <Label className="text-xs text-muted-foreground">Fuente de Bitácora</Label>
+            <Select value={fuente} onValueChange={setFuente}>
+              <SelectTrigger className="h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="combinado" className="text-xs">Combinado (Real + Anticipo)</SelectItem>
+                <SelectItem value="anticipo" className="text-xs">Solo Anticipo (Proyección)</SelectItem>
+                <SelectItem value="comprobacion" className="text-xs">Solo Comprobación (Real)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Botón sincronizar */}
+          <div className="md:col-span-2 flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={sincronizarDesdeBitacora}
+              className="w-full h-9 gap-1.5 text-xs font-medium"
+            >
+              <ArrowsClockwise weight="bold" className="h-3.5 w-3.5" />
+              Sincronizar
+            </Button>
+          </div>
+        </div>
+
+        {/* Opciones extra */}
+        <div className="mt-3 pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="switch-vista-semana"
+                checked={vistaTodaSemana}
+                onCheckedChange={setVistaTodaSemana}
+              />
+              <Label htmlFor="switch-vista-semana" className="text-xs cursor-pointer">
+                Ver toda la semana junta
+              </Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch
+                id="switch-domingo"
+                checked={incluirDomingo}
+                onCheckedChange={setIncluirDomingo}
+              />
+              <Label htmlFor="switch-domingo" className="text-xs cursor-pointer">
+                Incluir domingo
+              </Label>
+            </div>
+          </div>
+
+          {/* Semáforo resumen */}
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium tabular-nums">
+            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+              <CheckCircle weight="fill" className="h-3.5 w-3.5" /> {stats.completos}
+            </span>
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+              <WarningCircle weight="fill" className="h-3.5 w-3.5" /> {stats.incompletos}
+            </span>
+            <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400">
+              <XCircle weight="fill" className="h-3.5 w-3.5" /> {stats.noRealizados}
+            </span>
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <Clock className="h-3.5 w-3.5" /> {stats.pendientes}
+            </span>
+            <Separator orientation="vertical" className="h-3.5" />
+            <TypographyMono className="text-xs font-semibold text-foreground">
+              {stats.programadas + stats.adicionales} visitas · {stats.kmTotal} km
+            </TypographyMono>
+          </div>
+        </div>
+      </Card>
+
+      {/* Tira selectora de días (cuando no está en vista completa) */}
+      {!vistaTodaSemana && (
+        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+          {diasVisibles.map((d, idx) => {
+            const totalDia = (d.programadas?.length || 0) + (d.adicionales?.length || 0);
+            const active = diaActivoIdx === idx;
+            return (
+              <Button
+                key={d.fecha}
+                type="button"
+                variant={active ? 'default' : 'outline'}
+                onClick={() => setDiaActivoIdx(idx)}
+                className={cn(
+                  'h-auto py-2 px-2.5 flex-col items-start gap-0.5 rounded-xl',
+                  !active && 'bg-card/60 hover:bg-accent/60'
+                )}
+              >
+                <div className="flex w-full items-center justify-between gap-1">
+                  <span className="text-xs font-bold">{d.corto}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.2 text-[11px] font-semibold tabular-nums',
+                      active
+                        ? 'bg-primary-foreground/20 text-primary-foreground'
+                        : totalDia > 0
+                          ? 'bg-primary/12 text-primary'
+                          : 'bg-muted text-muted-foreground'
+                    )}
+                  >
+                    {totalDia}
+                  </span>
+                </div>
+                <span
+                  className={cn(
+                    'text-[11px] tabular-nums',
+                    active ? 'text-primary-foreground/85' : 'text-muted-foreground'
+                  )}
+                >
+                  {formatearFechaCorta(d.fecha)}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Contenido de los días */}
+      <div className="space-y-4">
+        {vistaTodaSemana
+          ? diasVisibles.map((d, idx) => renderBloqueDia(d, idx))
+          : diasVisibles[diaActivoIdx]
+            ? renderBloqueDia(diasVisibles[diaActivoIdx], diaActivoIdx)
+            : null}
+      </div>
+
+      {/* Dialogo para agregar tienda / punto libre */}
+      <Dialog open={addModal.open} onOpenChange={(open) => setAddModal((m) => ({ ...m, open }))}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkle weight="duotone" className="h-4 w-4 text-primary" />
+              {addModal.seccion === 'adicionales' ? 'Agregar adicional / desvío' : 'Agregar parada a la agenda'}
+            </DialogTitle>
+            <DialogDescription>
+              Busca una tienda del catálogo o escribe un punto libre (ej. CEDIS TUXTLA, AGENCIA MERIDA).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1">
+            {/* Buscador rápido en catálogo */}
+            <div className="space-y-1.5">
+              <Label className="text-xs">Buscar en catálogo de tiendas</Label>
+              <div className="relative">
+                <MagnifyingGlass className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="text"
+                  value={addQuery}
+                  onChange={(e) => setAddQuery(e.target.value)}
+                  placeholder="Escribe nombre o ECO (ej. 609, Jose Teran)..."
+                  className="pl-8 text-base sm:text-sm"
+                />
+              </div>
+              {tiendasFiltradas.length > 0 && (
+                <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-popover p-1 space-y-0.5">
+                  {tiendasFiltradas.map((t) => (
+                    <button
+                      key={`${t.eco}-${t.nombre}`}
+                      type="button"
+                      onClick={() => {
+                        setAddForm((f) => ({
+                          ...f,
+                          tienda: t.nombre,
+                          eco: t.eco && String(t.eco) !== '0' ? String(t.eco) : '-',
+                          regionOpe: normalizarNombreRegion(t.region, regionSoporte),
+                        }));
+                        setAddQuery('');
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent"
+                    >
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <Storefront className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <span className="truncate font-medium">{t.nombre}</span>
+                      </span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground font-mono">
+                        {t.eco && String(t.eco) !== '0' ? `ECO ${t.eco}` : 'BASE'} · {t.region || regionSoporte}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-8 space-y-1.5">
+                <Label className="text-xs">Tienda / Punto</Label>
+                <Input
+                  type="text"
+                  value={addForm.tienda}
+                  onChange={(e) => setAddForm((f) => ({ ...f, tienda: e.target.value }))}
+                  placeholder="Ej. POTINASPAK o CEDIS TUXTLA"
+                  className="text-base sm:text-sm"
+                />
+              </div>
+              <div className="sm:col-span-4 space-y-1.5">
+                <Label className="text-xs">ECO</Label>
+                <Input
+                  type="text"
+                  value={addForm.eco}
+                  onChange={(e) => setAddForm((f) => ({ ...f, eco: e.target.value }))}
+                  placeholder="-"
+                  className="text-base sm:text-sm font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-5 space-y-1.5">
+                <Label className="text-xs">Región Operativa</Label>
+                <Input
+                  type="text"
+                  value={addForm.regionOpe}
+                  onChange={(e) => setAddForm((f) => ({ ...f, regionOpe: e.target.value }))}
+                  placeholder={regionSoporte}
+                  className="text-base sm:text-sm"
+                />
+              </div>
+              <div className="sm:col-span-3 space-y-1.5">
+                <Label className="text-xs">KM</Label>
+                <Input
+                  type="text"
+                  inputMode="decimal"
+                  value={addForm.km}
+                  onChange={(e) => setAddForm((f) => ({ ...f, km: e.target.value }))}
+                  placeholder="0"
+                  className="text-base sm:text-sm font-mono"
+                />
+              </div>
+              <div className="sm:col-span-4 space-y-1.5">
+                <Label className="text-xs">Actividad</Label>
+                <Select
+                  value={addForm.actividad}
+                  onValueChange={(val) => setAddForm((f) => ({ ...f, actividad: val }))}
+                >
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ACTIVIDADES_PROGRAMADAS.map((act) => (
+                      <SelectItem key={act} value={act} className="text-xs">
+                        {act}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Detalle</Label>
+              <Input
+                type="text"
+                value={addForm.detalle}
+                onChange={(e) => setAddForm((f) => ({ ...f, detalle: e.target.value }))}
+                placeholder="Ej. Atención de incidencia caja gerente, recolección de equipos..."
+                className="text-base sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAddModal((m) => ({ ...m, open: false }))}
+            >
+              Cancelar
+            </Button>
+            <Button type="button" onClick={confirmarAgregarItem}>
+              Agregar a la agenda
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

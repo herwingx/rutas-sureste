@@ -679,6 +679,85 @@ const rutas = {
     return bitacoras;
   },
 
+  /** Devuelve la lista de agendas semanales guardadas (Supabase central como fuente primaria) */
+  'GET /api/agendas': async () => {
+    if (cfg.supabaseServer) {
+      try {
+        const { data: rows, error } = await cfg.supabaseServer
+          .from('agendas_semanales')
+          .select('*')
+          .order('anio', { ascending: false })
+          .order('semana', { ascending: false });
+        if (!error && Array.isArray(rows)) return rows;
+      } catch (err) {
+        console.warn('[Fallback Supabase Agendas Error]:', err.message);
+      }
+    }
+    return db.cargarAgendas() || [];
+  },
+
+  /** Guarda o actualiza una agenda semanal localmente y en Supabase */
+  'POST /api/agendas': async (body) => {
+    const ingeniero = String(body.ingeniero || '').trim();
+    const semana = Number(body.semana);
+    const anio = Number(body.anio) || new Date().getFullYear();
+    if (!ingeniero || !semana) {
+      throw httpError(400, 'Se requiere ingeniero y número de semana');
+    }
+
+    const agendas = db.cargarAgendas();
+    const item = {
+      id: body.id || `${ingeniero}-${anio}-W${semana}`,
+      ingeniero,
+      region_soporte: String(body.region_soporte || 'TUXTLA').trim().toUpperCase(),
+      anio,
+      semana,
+      fuente: body.fuente || 'combinado',
+      incluir_domingo: Boolean(body.incluir_domingo),
+      incluir_admin_sabado: body.incluir_admin_sabado !== false,
+      dias: Array.isArray(body.dias) ? body.dias : [],
+      total_visitas: Number(body.total_visitas || 0),
+      total_km: Number(body.total_km || 0),
+      updated_at: new Date().toISOString(),
+    };
+
+    const idx = agendas.findIndex(
+      (a) => a.ingeniero === ingeniero && a.semana === semana && a.anio === anio
+    );
+    if (idx >= 0) agendas[idx] = item;
+    else agendas.unshift(item);
+
+    agendas.sort((a, b) => b.anio - a.anio || b.semana - a.semana);
+    db.guardarAgendas(agendas);
+    await db.syncAgendaUpsert(item);
+    return item;
+  },
+
+  /** Elimina una agenda semanal guardada */
+  'DELETE /api/agendas': async (body) => {
+    const ingeniero = String(body.ingeniero || '').trim();
+    const semana = Number(body.semana);
+    const anio = Number(body.anio) || new Date().getFullYear();
+    const agendas = db
+      .cargarAgendas()
+      .filter(
+        (a) => !(a.ingeniero === ingeniero && a.semana === semana && a.anio === anio)
+      );
+    db.guardarAgendas(agendas);
+    await db.syncAgendaDelete(ingeniero, semana, anio);
+    if (cfg.supabaseServer) {
+      try {
+        const { data: rows } = await cfg.supabaseServer
+          .from('agendas_semanales')
+          .select('*')
+          .order('anio', { ascending: false })
+          .order('semana', { ascending: false });
+        if (Array.isArray(rows)) return rows;
+      } catch {}
+    }
+    return agendas;
+  },
+
   /** Guarda o actualiza una ruta en el historial ordenando por fecha descendente */
   'POST /api/historial': async (body) => {
     invalidarCacheCatalogo('historial');

@@ -14,6 +14,8 @@ import {
   BUNDLED_INGENIEROS_FILE,
   BITACORAS_FILE,
   BUNDLED_BITACORAS_FILE,
+  AGENDAS_FILE,
+  BUNDLED_AGENDAS_FILE,
   BACKUP_DIR,
   supabaseServer,
 } from './config.js';
@@ -154,6 +156,36 @@ export function guardarBitacoras(bitacoras) {
     console.warn('[Guardar Bitácoras] Aviso filesystem:', err.message);
   }
   return bitacoras;
+}
+
+// ============================================================================
+// AGENDAS SEMANALES GUARDADAS
+// ============================================================================
+
+export function cargarAgendas() {
+  if (fs.existsSync(AGENDAS_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(AGENDAS_FILE, 'utf8'));
+    } catch {}
+  }
+  if (fs.existsSync(BUNDLED_AGENDAS_FILE)) {
+    try {
+      return JSON.parse(fs.readFileSync(BUNDLED_AGENDAS_FILE, 'utf8'));
+    } catch {}
+  }
+  return [];
+}
+
+export function guardarAgendas(agendas) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = AGENDAS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(agendas, null, 2));
+    fs.renameSync(tmp, AGENDAS_FILE);
+  } catch (err) {
+    console.warn('[Guardar Agendas] Aviso filesystem:', err.message);
+  }
+  return agendas;
 }
 
 // ============================================================================
@@ -375,6 +407,57 @@ export async function syncBitacoraDelete(ingeniero, semana, anio) {
     return true;
   } catch (err) {
     console.error('[Supabase Sync] Error en syncBitacoraDelete:', err.message);
+    return null;
+  }
+}
+
+export async function syncAgendaUpsert(a) {
+  if (!supabaseServer) return null;
+  try {
+    const payload = {
+      id: a.id || `${a.ingeniero}-${a.anio}-W${a.semana}`,
+      ingeniero: a.ingeniero,
+      region_soporte: a.region_soporte || 'TUXTLA',
+      anio: Number(a.anio),
+      semana: Number(a.semana),
+      fuente: a.fuente || 'combinado',
+      incluir_domingo: Boolean(a.incluir_domingo),
+      incluir_admin_sabado: a.incluir_admin_sabado !== false,
+      dias: Array.isArray(a.dias) ? a.dias : [],
+      total_visitas: Number(a.total_visitas || 0),
+      total_km: Number(a.total_km || 0),
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = await supabaseServer
+      .from('agendas_semanales')
+      .upsert(payload, { onConflict: 'ingeniero,anio,semana' });
+    if (error) {
+      console.error('[Supabase Sync] Error en syncAgendaUpsert:', error.message);
+      return null;
+    }
+    return payload;
+  } catch (err) {
+    console.error('[Supabase Sync] Error en syncAgendaUpsert:', err.message);
+    return null;
+  }
+}
+
+export async function syncAgendaDelete(ingeniero, semana, anio) {
+  if (!supabaseServer) return null;
+  try {
+    const { error } = await supabaseServer
+      .from('agendas_semanales')
+      .delete()
+      .eq('ingeniero', ingeniero)
+      .eq('semana', semana)
+      .eq('anio', anio);
+    if (error) {
+      console.error('[Supabase Sync] Error en syncAgendaDelete:', error.message);
+      return null;
+    }
+    return true;
+  } catch (err) {
+    console.error('[Supabase Sync] Error en syncAgendaDelete:', err.message);
     return null;
   }
 }

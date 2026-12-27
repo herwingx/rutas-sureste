@@ -45,6 +45,9 @@ export const BUNDLED_INGENIEROS_FILE = path.join(BUNDLED_DATA_DIR, 'ingenieros.j
 export const BITACORAS_FILE = path.join(DATA_DIR, 'bitacoras-semanales.json');
 export const BUNDLED_BITACORAS_FILE = path.join(BUNDLED_DATA_DIR, 'bitacoras-semanales.json');
 
+export const AGENDAS_FILE = path.join(DATA_DIR, 'agendas-semanales.json');
+export const BUNDLED_AGENDAS_FILE = path.join(BUNDLED_DATA_DIR, 'agendas-semanales.json');
+
 export const HISTORIAL_FILE = path.join(DATA_DIR, 'historial-rutas.json');
 export const BUNDLED_HISTORIAL_FILE = path.join(BUNDLED_DATA_DIR, 'historial-rutas.json');
 

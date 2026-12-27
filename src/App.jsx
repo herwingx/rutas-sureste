@@ -80,6 +80,9 @@ const ExecutiveDashboardTab = lazy(() =>
 const AperturasModule = lazy(() =>
   import('@/features/aperturas/AperturasModule').then((m) => ({ default: m.AperturasModule }))
 );
+const AgendaModule = lazy(() =>
+  import('@/features/agenda/AgendaModule').then((m) => ({ default: m.AgendaModule }))
+);
 const BitacoraGeneratorModal = lazy(() =>
   import('@/features/rutas/BitacoraGeneratorModal').then((m) => ({
     default: m.BitacoraGeneratorModal,
@@ -1911,8 +1914,20 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {/* Accesos rápidos móviles a vistas secundarias (Historial / Admin) */}
+              {/* Accesos rápidos móviles a vistas secundarias (Agenda / Historial / Admin) */}
               <div className="flex items-center gap-1 lg:hidden">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={tab === 'agenda' && mobileTab === 'panel' ? 'default' : 'ghost'}
+                  onClick={() => {
+                    setTab('agenda');
+                    setMobileTab('panel');
+                  }}
+                  className="text-[11px] h-7 px-2"
+                >
+                  Agenda
+                </Button>
                 <Button
                   type="button"
                   size="xs"
@@ -2056,6 +2071,23 @@ export default function App() {
                       isAdmin={isAdmin}
                       userSession={userSession}
                       onStoreUpdated={(nuevaLista) => setTiendasRaw(nuevaLista)}
+                      toast={toast}
+                    />
+                  </Suspense>
+                </div>
+              )}
+
+              {tab === 'agenda' && (
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+                  <Suspense fallback={<ModuleSkeleton />}>
+                    <AgendaModule
+                      historial={historial}
+                      tiendas={tiendas}
+                      ingenieros={ingenieros}
+                      ingenieroActivo={ingenieroActivo}
+                      perfilActivo={perfilActivo}
+                      baseDefault={ajustes.base}
+                      isAdmin={isAdmin}
                       toast={toast}
                     />
                   </Suspense>

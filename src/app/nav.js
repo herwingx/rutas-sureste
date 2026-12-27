@@ -10,6 +10,7 @@
 import {
   Path,
   MapTrifold,
+  CalendarCheck,
   Storefront,
   ClockCounterClockwise,
   ShieldCheck,
@@ -51,6 +52,14 @@ export const NAV_ITEMS = [
     group: 'operacion',
     mobileOnly: true,
     mobilePrimary: true,
+  },
+  {
+    id: 'agenda',
+    label: 'Agenda',
+    shortLabel: 'Agenda',
+    icon: CalendarCheck,
+    group: 'operacion',
+    usesMap: false,
   },
   {
     id: 'aperturas',
