@@ -298,7 +298,11 @@ function construirSemanaDesdeBitacora({
 
 function StatusPillSelector({ value, onChange }) {
   return (
-    <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Estatus de la actividad">
+    <div
+      className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center"
+      role="radiogroup"
+      aria-label="Estatus de la actividad"
+    >
       {STATUS_OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const active = (value || 'pendiente') === opt.value;
@@ -311,15 +315,15 @@ function StatusPillSelector({ value, onChange }) {
             onClick={() => onChange(opt.value)}
             aria-pressed={active}
             className={cn(
-              'h-7 px-2 gap-1 text-[11px] font-medium transition-all',
+              'h-8 pointer-coarse:min-h-9 sm:h-7 min-w-0 px-1 sm:px-2 gap-0.5 sm:gap-1 text-[11px] font-medium transition-all',
               active
                 ? cn(opt.tone, 'ring-1 ring-current/30 shadow-2xs font-semibold')
                 : 'border-border/60 bg-background text-muted-foreground hover:text-foreground'
             )}
           >
-            <Icon weight={active ? 'fill' : 'regular'} className="h-3.5 w-3.5 shrink-0" />
+            <Icon weight={active ? 'fill' : 'regular'} className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
             <span className="hidden sm:inline">{opt.label}</span>
-            <span className="sm:hidden">{opt.short}</span>
+            <span className="sm:hidden truncate">{opt.short}</span>
           </Button>
         );
       })}
