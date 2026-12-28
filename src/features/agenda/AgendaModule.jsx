@@ -531,6 +531,9 @@ export function AgendaModule({
   const [ultimoGuardado, setUltimoGuardado] = useState(null);
   const [cambiosSinGuardar, setCambiosSinGuardar] = useState(false);
   const hidratandoRef = useRef(true);
+  const ultimoGuardadoPropRef = useRef(null);
+  const ultimoSnapshotNubeRef = useRef('');
+  const autoSaveBloqueadoRef = useRef(false);
 
   // Modal agregar parada / desvío
   const [addModal, setAddModal] = useState({ open: false, diaIdx: 0, seccion: 'programadas' });
@@ -632,20 +635,49 @@ export function AgendaModule({
     );
   }, [agendasNube, ingenieroSel, semanaInfo.anio, semanaInfo.semana]);
 
+  const crearSnapshotAgenda = useCallback(
+    (diasArr, opts = {}) =>
+      JSON.stringify({
+        ingeniero: opts.ingeniero ?? ingenieroSel,
+        anio: opts.anio ?? semanaInfo.anio,
+        semana: opts.semana ?? semanaInfo.semana,
+        fuente: opts.fuente ?? fuente,
+        incluirDomingo: Boolean(opts.incluirDomingo ?? incluirDomingo),
+        incluirAdminSabado: (opts.incluirAdminSabado ?? incluirAdminSabado) !== false,
+        dias: diasArr || [],
+      }),
+    [ingenieroSel, semanaInfo.anio, semanaInfo.semana, fuente, incluirDomingo, incluirAdminSabado]
+  );
+
   // Cargar desde Supabase -> localStorage -> Bitácora al cambiar semana/ingeniero
   useEffect(() => {
+    // Evitar re-hidratar cuando el cambio de updated_at vino de nuestro propio guardarEnNube
+    if (
+      agendaNubeActual?.updated_at &&
+      agendaNubeActual.updated_at === ultimoGuardadoPropRef.current
+    ) {
+      return;
+    }
+
     hidratandoRef.current = true;
+    autoSaveBloqueadoRef.current = false;
     setCambiosSinGuardar(false);
 
     if (agendaNubeActual && Array.isArray(agendaNubeActual.dias) && agendaNubeActual.dias.length >= 6) {
-      setDias(agendaNubeActual.dias);
-      setFuente(agendaNubeActual.fuente || 'combinado');
-      setIncluirDomingo(Boolean(agendaNubeActual.incluir_domingo));
-      setIncluirAdminSabado(agendaNubeActual.incluir_admin_sabado !== false);
-      setUltimoGuardado(agendaNubeActual.updated_at || null);
-      queueMicrotask(() => {
-        hidratandoRef.current = false;
+      const fuenteNube = agendaNubeActual.fuente || 'combinado';
+      const domingoNube = Boolean(agendaNubeActual.incluir_domingo);
+      const adminSabadoNube = agendaNubeActual.incluir_admin_sabado !== false;
+
+      ultimoSnapshotNubeRef.current = crearSnapshotAgenda(agendaNubeActual.dias, {
+        fuente: fuenteNube,
+        incluirDomingo: domingoNube,
+        incluirAdminSabado: adminSabadoNube,
       });
+      setDias(agendaNubeActual.dias);
+      setFuente(fuenteNube);
+      setIncluirDomingo(domingoNube);
+      setIncluirAdminSabado(adminSabadoNube);
+      setUltimoGuardado(agendaNubeActual.updated_at || null);
       return;
     }
 
@@ -661,10 +693,9 @@ export function AgendaModule({
     } catch {}
 
     setUltimoGuardado(null);
-    if (cargado) {
-      setDias(cargado);
-    } else {
-      const construidos = construirSemanaDesdeBitacora({
+    const diasIniciales =
+      cargado ||
+      construirSemanaDesdeBitacora({
         lunesIso: semanaInfo.lunesIso,
         historial,
         porNombre,
@@ -674,11 +705,9 @@ export function AgendaModule({
         fuente,
         incluirAdminSabado,
       });
-      setDias(construidos);
-    }
-    queueMicrotask(() => {
-      hidratandoRef.current = false;
-    });
+
+    ultimoSnapshotNubeRef.current = crearSnapshotAgenda(diasIniciales);
+    setDias(diasIniciales);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageKey, semanaInfo.lunesIso, ingenieroSel, agendaNubeActual?.updated_at]);
 
@@ -697,14 +726,31 @@ export function AgendaModule({
         })
       );
     } catch {}
-    if (!hidratandoRef.current) {
-      setCambiosSinGuardar(true);
+
+    if (hidratandoRef.current) {
+      hidratandoRef.current = false;
+      return;
     }
-  }, [dias, storageKey, semanaInfo.semana, semanaInfo.anio, ingenieroSel]);
+
+    const snapshotActual = crearSnapshotAgenda(dias);
+    if (snapshotActual === ultimoSnapshotNubeRef.current) {
+      setCambiosSinGuardar(false);
+      return;
+    }
+
+    autoSaveBloqueadoRef.current = false;
+    setCambiosSinGuardar(true);
+  }, [dias, storageKey, semanaInfo.semana, semanaInfo.anio, ingenieroSel, crearSnapshotAgenda]);
 
   const guardarEnNube = useCallback(
     async ({ silencioso = false } = {}) => {
       if (!ingenieroSel || !dias.length) return;
+      const snapshotAGuardar = crearSnapshotAgenda(dias);
+      if (silencioso && snapshotAGuardar === ultimoSnapshotNubeRef.current) {
+        setCambiosSinGuardar(false);
+        return;
+      }
+
       setGuardandoNube(true);
       try {
         const visibles = incluirDomingo ? dias : dias.slice(0, 6);
@@ -730,6 +776,10 @@ export function AgendaModule({
           total_visitas: totalVisitas,
           total_km: Math.round(totalKm * 10) / 10,
         });
+        const updatedAtGuardado = saved.updated_at || new Date().toISOString();
+        ultimoGuardadoPropRef.current = updatedAtGuardado;
+        ultimoSnapshotNubeRef.current = snapshotAGuardar;
+        autoSaveBloqueadoRef.current = false;
         setAgendasNube((prev) => {
           const rest = prev.filter(
             (a) =>
@@ -741,12 +791,16 @@ export function AgendaModule({
           );
           return [saved, ...rest];
         });
-        setUltimoGuardado(saved.updated_at || new Date().toISOString());
+        setUltimoGuardado(updatedAtGuardado);
         setCambiosSinGuardar(false);
         if (!silencioso) toast?.('Agenda guardada en Supabase');
       } catch (err) {
         console.error('[Agenda] Error al guardar:', err);
-        if (!silencioso) toast?.(`Error al guardar agenda: ${err.message}`, 'error');
+        if (silencioso) {
+          autoSaveBloqueadoRef.current = true;
+        } else {
+          toast?.(`Error al guardar agenda: ${err.message}`, 'error');
+        }
       } finally {
         setGuardandoNube(false);
       }
@@ -761,12 +815,20 @@ export function AgendaModule({
       semanaInfo.semana,
       fuente,
       toast,
+      crearSnapshotAgenda,
     ]
   );
 
   // Auto-guardado con debounce (5s) en Supabase cuando hay cambios pendientes (localStorage respalda en 0ms)
   useEffect(() => {
-    if (!cambiosSinGuardar || hidratandoRef.current || guardandoNube || !ingenieroSel || !dias.length) {
+    if (
+      !cambiosSinGuardar ||
+      hidratandoRef.current ||
+      guardandoNube ||
+      autoSaveBloqueadoRef.current ||
+      !ingenieroSel ||
+      !dias.length
+    ) {
       return;
     }
     const timer = setTimeout(() => {
