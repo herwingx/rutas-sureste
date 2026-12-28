@@ -44,6 +44,7 @@ import {
   Path,
   Cube,
   CirclesThreePlus,
+  List,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,6 +54,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { ActionTooltip } from '@/components/ui/tooltip';
 import {
   TrafficLayerOverlay,
@@ -342,6 +344,7 @@ export const MapCanvas = memo(function MapCanvas({
 
   // Buscador rápido de negocios/hoteles/gasolineras en Google Maps (Places API New)
   const [poiSearchOpen, setPoiSearchOpen] = useState(false);
+  const [menuMovilOpen, setMenuMovilOpen] = useState(false);
   const [poiQuery, setPoiQuery] = useState('');
   const [poiSuggestions, setPoiSuggestions] = useState([]);
   const [poiSearching, setPoiSearching] = useState(false);
@@ -605,122 +608,8 @@ export const MapCanvas = memo(function MapCanvas({
   const deltaMeters = sel?.orig && sel?.lat != null ? haversineM(sel.orig, sel) : 0;
   const rumbo = sel?.orig && sel?.lat != null ? rumboCardinal(sel.orig, sel) : '';
 
-  return (
-    <div className="relative h-full w-full bg-muted/40 overflow-hidden select-none">
-      {/* ================= HUD SUPERIOR UNIFICADO (0 SOLAPAMIENTO EN MÓVIL Y ESCRITORIO) ================= */}
-      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 sm:inset-x-3 sm:top-3 z-20 flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-        {/* CONTROLES DE VISTA Y TEMA (En móvil arriba full-width deslizable; en desktop arriba derecha) */}
-        <Card className="pointer-events-auto lg:order-2 flex items-center gap-1 border-border/80 bg-card/95 p-1 shadow-md backdrop-blur-md max-w-full overflow-x-auto scrollbar-none self-start lg:self-auto shrink-0">
-          <ActionTooltip label="Mapa de carreteras">
-            <Button
-              variant={mapType === 'roadmap' ? 'default' : 'ghost'}
-              size="xs"
-              className="h-7 pointer-coarse:min-h-8 shrink-0"
-              onClick={() => setMapType('roadmap')}
-            >
-              <MapTrifold weight={mapType === 'roadmap' ? 'duotone' : 'regular'} />
-              <span>Mapa</span>
-            </Button>
-          </ActionTooltip>
-          <ActionTooltip label="Vista satelital con calles">
-            <Button
-              variant={mapType === 'hybrid' ? 'default' : 'ghost'}
-              size="xs"
-              className="h-7 pointer-coarse:min-h-8 shrink-0"
-              onClick={() => setMapType('hybrid')}
-            >
-              <GlobeHemisphereWest weight={mapType === 'hybrid' ? 'duotone' : 'regular'} />
-              <span>Satélite</span>
-            </Button>
-          </ActionTooltip>
-          <ActionTooltip label="Vista topográfica de relieve y sierra">
-            <Button
-              variant={mapType === 'terrain' ? 'default' : 'ghost'}
-              size="xs"
-              className="h-7 pointer-coarse:min-h-8 shrink-0 hidden sm:inline-flex"
-              onClick={() => setMapType('terrain')}
-            >
-              <Mountains weight={mapType === 'terrain' ? 'duotone' : 'regular'} />
-              <span>Relieve</span>
-            </Button>
-          </ActionTooltip>
-          <ActionTooltip label={isDarkMap ? 'Cambiar mapa a modo claro' : 'Cambiar mapa a modo oscuro (noche)'}>
-            <Button
-              variant={isDarkMap ? 'secondary' : 'ghost'}
-              size="icon-xs"
-              className="h-7 w-7 pointer-coarse:h-8 pointer-coarse:w-8 shrink-0"
-              onClick={() => setIsDarkMap((v) => !v)}
-              aria-label="Tema del mapa"
-            >
-              {isDarkMap ? (
-                <Moon weight="duotone" className="h-3.5 w-3.5 text-blue-400" />
-              ) : (
-                <Sun weight="duotone" className="h-3.5 w-3.5 text-amber-500" />
-              )}
-            </Button>
-          </ActionTooltip>
-          {!authError && (
-            <>
-              {tab === 'ruta' && misTiendasCount > 0 && (
-                <ActionTooltip
-                  label={
-                    soloMisTiendas
-                      ? `Mostrando tus ${misTiendasCount} tiendas (clic para ver las ${tiendas.length})`
-                      : `Mostrando todas las ${tiendas.length} tiendas (clic para filtrar solo tus ${misTiendasCount})`
-                  }
-                >
-                  <Button
-                    variant={soloMisTiendas ? 'secondary' : 'ghost'}
-                    size="xs"
-                    className="h-7 pointer-coarse:min-h-8 shrink-0"
-                    onClick={() =>
-                      setSoloMisTiendas((v) => {
-                        const next = !v;
-                        try {
-                          localStorage.setItem('ruteo.mapaSoloMisTiendas', next ? '1' : '0');
-                        } catch {}
-                        return next;
-                      })
-                    }
-                  >
-                    <Storefront weight={soloMisTiendas ? 'duotone' : 'regular'} />
-                    <span className="hidden min-[380px]:inline">
-                      {soloMisTiendas ? `Mías (${misTiendasCount})` : 'Todas'}
-                    </span>
-                  </Button>
-                </ActionTooltip>
-              )}
-              <ActionTooltip label="Mostrar u ocultar todos los nombres de tiendas">
-                <Button
-                  variant={showLabels ? 'secondary' : 'ghost'}
-                  size="xs"
-                  className="h-7 pointer-coarse:min-h-8 shrink-0"
-                  onClick={() => setShowLabels((v) => !v)}
-                >
-                  <TagSimple weight={showLabels ? 'duotone' : 'regular'} />
-                  <span className="hidden min-[380px]:inline">Nombres</span>
-                </Button>
-              </ActionTooltip>
-
-              {/* Menú unificado de Capas Inteligentes ($0 Google Maps API) */}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant={capasActivasCount > 0 ? 'secondary' : 'ghost'}
-                    size="xs"
-                    className="h-7 pointer-coarse:min-h-8 shrink-0 gap-1"
-                  >
-                    <Stack weight={capasActivasCount > 0 ? 'duotone' : 'regular'} className="h-3.5 w-3.5" />
-                    <span className="hidden min-[380px]:inline">Capas</span>
-                    {capasActivasCount > 0 && (
-                      <Badge variant="default" className="h-4 px-1 text-[11px] leading-none tabular-nums">
-                        {capasActivasCount}
-                      </Badge>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" collisionPadding={12} className="w-76 max-w-[calc(100vw-1.5rem)] max-h-[min(70dvh,32rem)] overflow-y-auto overscroll-contain p-3 space-y-3">
+  const capasPanel = (
+    <>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-foreground">Capas del mapa</span>
                     <Badge variant="outline" className="text-[11px] font-mono">
@@ -832,18 +721,127 @@ export const MapCanvas = memo(function MapCanvas({
                       />
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 sm:hidden">
-                      <Label htmlFor="layer-terrain-m" className="flex items-center gap-2 text-xs cursor-pointer">
-                        <Mountains weight="duotone" className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span>Mapa relieve (sierra)</span>
-                      </Label>
-                      <Switch
-                        id="layer-terrain-m"
-                        checked={mapType === 'terrain'}
-                        onCheckedChange={(v) => setMapType(v ? 'terrain' : 'roadmap')}
-                      />
-                    </div>
                   </div>
+    </>
+  );
+
+  return (
+    <div className="relative h-full w-full bg-muted/40 overflow-hidden select-none">
+      {/* ================= HUD SUPERIOR UNIFICADO (0 SOLAPAMIENTO EN MÓVIL Y ESCRITORIO) ================= */}
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 sm:inset-x-3 sm:top-3 z-20 flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+        {/* CONTROLES DE VISTA Y TEMA (En móvil arriba full-width deslizable; en desktop arriba derecha) */}
+        <Card className="pointer-events-auto lg:order-2 hidden sm:flex items-center gap-1 border-border/80 bg-card/95 p-1 shadow-md backdrop-blur-md max-w-full overflow-x-auto scrollbar-none self-start lg:self-auto shrink-0">
+          <ActionTooltip label="Mapa de carreteras">
+            <Button
+              variant={mapType === 'roadmap' ? 'default' : 'ghost'}
+              size="xs"
+              className="h-7 pointer-coarse:min-h-8 shrink-0"
+              onClick={() => setMapType('roadmap')}
+            >
+              <MapTrifold weight={mapType === 'roadmap' ? 'duotone' : 'regular'} />
+              <span>Mapa</span>
+            </Button>
+          </ActionTooltip>
+          <ActionTooltip label="Vista satelital con calles">
+            <Button
+              variant={mapType === 'hybrid' ? 'default' : 'ghost'}
+              size="xs"
+              className="h-7 pointer-coarse:min-h-8 shrink-0"
+              onClick={() => setMapType('hybrid')}
+            >
+              <GlobeHemisphereWest weight={mapType === 'hybrid' ? 'duotone' : 'regular'} />
+              <span>Satélite</span>
+            </Button>
+          </ActionTooltip>
+          <ActionTooltip label="Vista topográfica de relieve y sierra">
+            <Button
+              variant={mapType === 'terrain' ? 'default' : 'ghost'}
+              size="xs"
+              className="h-7 pointer-coarse:min-h-8 shrink-0 hidden sm:inline-flex"
+              onClick={() => setMapType('terrain')}
+            >
+              <Mountains weight={mapType === 'terrain' ? 'duotone' : 'regular'} />
+              <span>Relieve</span>
+            </Button>
+          </ActionTooltip>
+          <ActionTooltip label={isDarkMap ? 'Cambiar mapa a modo claro' : 'Cambiar mapa a modo oscuro (noche)'}>
+            <Button
+              variant={isDarkMap ? 'secondary' : 'ghost'}
+              size="icon-xs"
+              className="h-7 w-7 pointer-coarse:h-8 pointer-coarse:w-8 shrink-0"
+              onClick={() => setIsDarkMap((v) => !v)}
+              aria-label="Tema del mapa"
+            >
+              {isDarkMap ? (
+                <Moon weight="duotone" className="h-3.5 w-3.5 text-blue-400" />
+              ) : (
+                <Sun weight="duotone" className="h-3.5 w-3.5 text-amber-500" />
+              )}
+            </Button>
+          </ActionTooltip>
+          {!authError && (
+            <>
+              {tab === 'ruta' && misTiendasCount > 0 && (
+                <ActionTooltip
+                  label={
+                    soloMisTiendas
+                      ? `Mostrando tus ${misTiendasCount} tiendas (clic para ver las ${tiendas.length})`
+                      : `Mostrando todas las ${tiendas.length} tiendas (clic para filtrar solo tus ${misTiendasCount})`
+                  }
+                >
+                  <Button
+                    variant={soloMisTiendas ? 'secondary' : 'ghost'}
+                    size="xs"
+                    className="h-7 pointer-coarse:min-h-8 shrink-0"
+                    onClick={() =>
+                      setSoloMisTiendas((v) => {
+                        const next = !v;
+                        try {
+                          localStorage.setItem('ruteo.mapaSoloMisTiendas', next ? '1' : '0');
+                        } catch {}
+                        return next;
+                      })
+                    }
+                  >
+                    <Storefront weight={soloMisTiendas ? 'duotone' : 'regular'} />
+                    <span className="hidden min-[380px]:inline">
+                      {soloMisTiendas ? `Mías (${misTiendasCount})` : 'Todas'}
+                    </span>
+                  </Button>
+                </ActionTooltip>
+              )}
+              <ActionTooltip label="Mostrar u ocultar todos los nombres de tiendas">
+                <Button
+                  variant={showLabels ? 'secondary' : 'ghost'}
+                  size="xs"
+                  className="h-7 pointer-coarse:min-h-8 shrink-0"
+                  onClick={() => setShowLabels((v) => !v)}
+                >
+                  <TagSimple weight={showLabels ? 'duotone' : 'regular'} />
+                  <span className="hidden min-[380px]:inline">Nombres</span>
+                </Button>
+              </ActionTooltip>
+
+              {/* Menú unificado de Capas Inteligentes ($0 Google Maps API) */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={capasActivasCount > 0 ? 'secondary' : 'ghost'}
+                    size="xs"
+                    className="h-7 pointer-coarse:min-h-8 shrink-0 gap-1"
+                  >
+                    <Stack weight={capasActivasCount > 0 ? 'duotone' : 'regular'} className="h-3.5 w-3.5" />
+                    <span className="hidden min-[380px]:inline">Capas</span>
+                    {capasActivasCount > 0 && (
+                      <Badge variant="default" className="h-4 px-1 text-[11px] leading-none tabular-nums">
+                        {capasActivasCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" collisionPadding={12} className="w-76 max-w-[calc(100vw-1.5rem)] max-h-[min(70dvh,32rem)] overflow-y-auto overscroll-contain p-3 space-y-3">
+                  {capasPanel}
                 </PopoverContent>
               </Popover>
               <ActionTooltip label="Encuadrar mapa">
@@ -870,6 +868,147 @@ export const MapCanvas = memo(function MapCanvas({
             </ActionTooltip>
           )}
         </Card>
+
+        {/* MENÚ MÓVIL (hamburguesa → Sheet inferior shadcn): agrupa todo lo que no cabe en pantallas chicas */}
+        <Card className="pointer-events-auto lg:order-2 flex sm:hidden items-center gap-1 border-border/80 bg-card/95 p-1 shadow-md backdrop-blur-md self-start shrink-0">
+          <Button
+            variant="ghost"
+            size="xs"
+            className="h-8 pointer-coarse:min-h-10 shrink-0 gap-1.5"
+            onClick={() => setMenuMovilOpen(true)}
+            aria-label="Abrir menú del mapa"
+          >
+            <List weight="bold" className="h-4 w-4" />
+            <span>Menú</span>
+            {capasActivasCount > 0 && (
+              <Badge variant="default" className="h-4 px-1 text-[11px] leading-none tabular-nums">
+                {capasActivasCount}
+              </Badge>
+            )}
+          </Button>
+          <Button
+            variant={mapType === 'roadmap' ? 'default' : 'ghost'}
+            size="xs"
+            className="h-8 pointer-coarse:min-h-10 shrink-0"
+            onClick={() => setMapType('roadmap')}
+          >
+            <MapTrifold weight={mapType === 'roadmap' ? 'duotone' : 'regular'} />
+            <span>Mapa</span>
+          </Button>
+          <Button
+            variant={mapType === 'hybrid' ? 'default' : 'ghost'}
+            size="xs"
+            className="h-8 pointer-coarse:min-h-10 shrink-0"
+            onClick={() => setMapType('hybrid')}
+          >
+            <GlobeHemisphereWest weight={mapType === 'hybrid' ? 'duotone' : 'regular'} />
+            <span>Satélite</span>
+          </Button>
+        </Card>
+
+        <Sheet open={menuMovilOpen} onOpenChange={setMenuMovilOpen}>
+          <SheetContent side="bottom">
+            <SheetHeader>
+              <SheetTitle>Opciones del mapa</SheetTitle>
+              <SheetDescription>Vista, filtros y capas · Costo $0</SheetDescription>
+            </SheetHeader>
+
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tipo de mapa</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  ['roadmap', 'Mapa', MapTrifold],
+                  ['hybrid', 'Satélite', GlobeHemisphereWest],
+                  ['terrain', 'Relieve', Mountains],
+                ].map(([id, label, Icon]) => (
+                  <Button
+                    key={id}
+                    variant={mapType === id ? 'default' : 'outline'}
+                    className="h-10 pointer-coarse:min-h-11 gap-1.5"
+                    onClick={() => {
+                      setMapType(id);
+                      if (id === 'terrain') setTilt3D(false);
+                    }}
+                  >
+                    <Icon weight={mapType === id ? 'duotone' : 'regular'} className="h-4 w-4" />
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="m-tema" className="flex items-center gap-2 text-sm cursor-pointer">
+                  {isDarkMap ? (
+                    <Moon weight="duotone" className="h-4 w-4 text-blue-400 shrink-0" />
+                  ) : (
+                    <Sun weight="duotone" className="h-4 w-4 text-amber-500 shrink-0" />
+                  )}
+                  <span>Mapa en modo noche</span>
+                </Label>
+                <Switch id="m-tema" checked={isDarkMap} onCheckedChange={setIsDarkMap} />
+              </div>
+              {!authError && (
+                <>
+                  {tab === 'ruta' && misTiendasCount > 0 && (
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="m-mias" className="flex items-center gap-2 text-sm cursor-pointer">
+                        <Storefront weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+                        <span>Solo mis tiendas ({misTiendasCount})</span>
+                      </Label>
+                      <Switch
+                        id="m-mias"
+                        checked={soloMisTiendas}
+                        onCheckedChange={(next) => {
+                          setSoloMisTiendas(next);
+                          try {
+                            localStorage.setItem('ruteo.mapaSoloMisTiendas', next ? '1' : '0');
+                          } catch {}
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="m-nombres" className="flex items-center gap-2 text-sm cursor-pointer">
+                      <TagSimple weight="duotone" className="h-4 w-4 text-primary shrink-0" />
+                      <span>Mostrar nombres</span>
+                    </Label>
+                    <Switch id="m-nombres" checked={showLabels} onCheckedChange={setShowLabels} />
+                  </div>
+                </>
+              )}
+            </div>
+
+            <Separator />
+            {capasPanel}
+            <Separator />
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {!authError && (
+                <Button
+                  variant="outline"
+                  className="h-10 pointer-coarse:min-h-11 gap-1.5"
+                  onClick={() => {
+                    setFitTrigger((c) => c + 1);
+                    setMenuMovilOpen(false);
+                  }}
+                >
+                  <CornersOut weight="bold" className="h-4 w-4" />
+                  Encuadrar
+                </Button>
+              )}
+              {googleMapsRouteUrl && (
+                <Button asChild variant="outline" className="h-10 pointer-coarse:min-h-11 gap-1.5">
+                  <a href={googleMapsRouteUrl} target="_blank" rel="noopener noreferrer">
+                    <ArrowSquareOut weight="bold" className="h-4 w-4" />
+                    Google Maps
+                  </a>
+                </Button>
+              )}
+            </div>
+          </SheetContent>
+        </Sheet>
 
         {/* RESUMEN DE RUTA + BUSCADOR DE LUGARES GOOGLE MAPS (En móvil debajo sin chocar; en desktop izquierda) */}
         {tab === 'ruta' && (
