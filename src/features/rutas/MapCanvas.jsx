@@ -720,7 +720,7 @@ export const MapCanvas = memo(function MapCanvas({
                     )}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-76 max-w-[calc(100vw-1.5rem)] p-3 space-y-3">
+                <PopoverContent align="end" collisionPadding={12} className="w-76 max-w-[calc(100vw-1.5rem)] max-h-[min(70dvh,32rem)] overflow-y-auto overscroll-contain p-3 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-foreground">Capas del mapa</span>
                     <Badge variant="outline" className="text-[11px] font-mono">
