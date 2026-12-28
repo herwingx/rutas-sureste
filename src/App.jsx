@@ -45,6 +45,7 @@ import { MapCanvas } from '@/features/rutas/MapCanvas';
 import { AccountMenu } from '@/app/AccountMenu';
 import { BottomNav } from '@/app/BottomNav';
 import { AppRail } from '@/app/AppRail';
+import { MobileNavDrawer } from '@/app/MobileNavDrawer';
 import { navVisible, tabUsesMap, NAV_ITEMS } from '@/app/nav';
 import { supabase } from '@/lib/supabase';
 import { BRAND, INGENIEROS } from '@/lib/brand';
@@ -1948,14 +1949,23 @@ export default function App() {
           {/* Cabecera unificada de la Suite */}
           <header className="flex h-15 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-border bg-card/95 backdrop-blur-md px-2.5 sm:px-5 pt-safe shadow-2xs z-10">
             <div className="flex min-w-0 items-center gap-2">
+              <MobileNavDrawer
+                items={navVisible({ isAdmin, mobile: false })}
+                active={tab}
+                onSelect={(id) => {
+                  setTab(id);
+                  setMobileTab('panel');
+                }}
+                baseNombre={ajustes.base}
+                isAdmin={isAdmin}
+              />
               <div className="shrink-0 lg:hidden">
                 <BrandLogo className="h-8 w-8 shrink-0" />
               </div>
-              <div className="hidden min-[430px]:block min-w-0">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
-                    <span className="lg:hidden">{BRAND.nombre}</span>
-                    <span className="hidden lg:inline">{activeNavItem.label}</span>
+                    {activeNavItem.label}
                   </h1>
                   <span className="hidden sm:inline-block text-[11px] text-muted-foreground/70">·</span>
                   <p className="hidden sm:block truncate text-[11px] leading-tight text-muted-foreground">
@@ -1969,48 +1979,6 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Accesos rápidos móviles a vistas secundarias (Agenda / Historial / Admin) */}
-              <div className="flex items-center gap-0.5 sm:gap-1 lg:hidden">
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={tab === 'agenda' && mobileTab === 'panel' ? 'default' : 'ghost'}
-                  onClick={() => {
-                    setTab('agenda');
-                    setMobileTab('panel');
-                  }}
-                  className="text-[11px] h-7 px-1.5 sm:px-2"
-                >
-                  Agenda
-                </Button>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={tab === 'historial' && mobileTab === 'panel' ? 'default' : 'ghost'}
-                  onClick={() => {
-                    setTab('historial');
-                    setMobileTab('panel');
-                  }}
-                  className="text-[11px] h-7 px-1.5 sm:px-2"
-                >
-                  Historial
-                </Button>
-                {isAdmin && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={tab === 'admin' && mobileTab === 'panel' ? 'default' : 'ghost'}
-                    onClick={() => {
-                      setTab('admin');
-                      setMobileTab('panel');
-                    }}
-                    className="text-[11px] h-7 px-1.5 sm:px-2"
-                  >
-                    Admin
-                  </Button>
-                )}
-              </div>
-
               <AccountMenu
                 email={userSession.email}
                 nombre={perfilActivo?.nombre || ingenieroActivo}
