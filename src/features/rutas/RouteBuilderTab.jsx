@@ -471,7 +471,7 @@ export function RouteBuilderTab({
   }, [ruta.baseInicio, ruta.baseFin, ruta.paradas, baseTienda]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col justify-between gap-2.5 min-w-0">
+    <div className="flex h-full min-h-0 flex-col gap-2.5 min-w-0 overflow-y-auto overscroll-contain lg:justify-between lg:overflow-visible">
       {/* ================= 1. ZONA SUPERIOR FIJA: SEMANA + BUSCADOR + HERRAMIENTAS ================= */}
       <div className="shrink-0 space-y-2 min-w-0">
         {/* Tarjeta compacta de Control Semanal */}
@@ -1033,7 +1033,7 @@ export function RouteBuilderTab({
       </div>
 
       {/* ================= 2. ZONA CENTRAL: LISTA DE PARADAS (SCROLL ÚNICO) ================= */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1.5 pr-0.5 min-w-0">
+      <div className="shrink-0 lg:shrink lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain space-y-1.5 pr-0.5 min-w-0">
         {visitasCampo.length > 0 && (
           <Card className="border-sky-500/30 bg-sky-500/5 px-2.5 py-2 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -1318,7 +1318,7 @@ export function RouteBuilderTab({
       </div>
 
       {/* ================= 3. DOCK INFERIOR FIJO: MÉTRICAS + GUARDADO + BITÁCORA ================= */}
-      <Card className="relative overflow-hidden shrink-0 p-2.5 space-y-2 min-w-0">
+      <Card className="relative overflow-hidden shrink-0 mb-1 p-2.5 space-y-2 min-w-0">
         {calculando && (
           <div
             aria-label="Calculando ruta"
