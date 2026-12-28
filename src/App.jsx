@@ -463,41 +463,11 @@ export default function App() {
   tramosRef.current = tramos;
   const tramosFirmaRef = useRef(estadoInicialRuta.tramosFirma);
   const [calculando, setCalculando] = useState(false);
-  const [visitasCampo, setVisitasCampo] = useState([]);
   const [hoveredLegIdx, setHoveredLegIdx] = useState(null);
-  const visitasCacheRef = useRef(new Map());
 
   useEffect(() => {
     setHoveredLegIdx(null);
   }, [ruta.fecha, ruta.paradas.length, modoOperativo]);
-
-  useEffect(() => {
-    if (!userSession || !ruta.fecha || !ingenieroActivo) {
-      setVisitasCampo((prev) => (prev.length === 0 ? prev : []));
-      return;
-    }
-    const cacheKey = `${ruta.fecha}|${ingenieroActivo}`;
-    const cached = visitasCacheRef.current.get(cacheKey);
-    if (cached && Date.now() - cached.ts < 60_000) {
-      setVisitasCampo((prev) => (prev.length === 0 && cached.rows.length === 0 ? prev : cached.rows));
-      return;
-    }
-    let activo = true;
-    const qs = new URLSearchParams({ fecha: ruta.fecha, ingeniero: ingenieroActivo });
-    api('GET', `/api/visitas-campo?${qs.toString()}`)
-      .then((rows) => {
-        if (!activo) return;
-        const lista = Array.isArray(rows) ? rows : [];
-        visitasCacheRef.current.set(cacheKey, { ts: Date.now(), rows: lista });
-        setVisitasCampo((prev) => (prev.length === 0 && lista.length === 0 ? prev : lista));
-      })
-      .catch(() => {
-        if (activo) setVisitasCampo((prev) => (prev.length === 0 ? prev : []));
-      });
-    return () => {
-      activo = false;
-    };
-  }, [userSession, ruta.fecha, ingenieroActivo]);
 
   const [sel, setSel] = useState(null);
   const [autoSaveOnPaste, setAutoSaveOnPaste] = useState(false);
@@ -2058,7 +2028,6 @@ export default function App() {
                     onCopyAnticipo={copiarAnticipoAComprobacion}
                     onCloneWeekAnticipo={clonarSemanaAnticipoAComprobacion}
                     onHoverLeg={setHoveredLegIdx}
-                    visitasCampo={visitasCampo}
                   />
                 </div>
               )}

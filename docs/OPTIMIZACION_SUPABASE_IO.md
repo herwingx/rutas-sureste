@@ -46,14 +46,11 @@ Archivo: `src/features/agenda/AgendaModule.jsx`
 - **Dirty-check por snapshot (`crearSnapshotAgenda` / `ultimoSnapshotNubeRef`)**: no marca cambios pendientes ni llama a `POST /api/agendas` si el contenido real no cambió.
 - **Freno ante errores (`autoSaveBloqueadoRef`)**: si falla un auto-guardado silencioso, detiene reintentos automáticos cada 5s hasta que el usuario edite nuevamente o guarde manualmente.
 
-### B. Prioridad de `SUPABASE_SERVICE_ROLE_KEY` en servidor (fix de `401` en `visitas_campo`)
-Archivo: `server/config.js`
-- `rutas_sureste.visitas_campo` tiene revocado `anon` y solo permite `authenticated` y `service_role`.
-- En `server/config.js`, `process.env.SUPABASE_KEY` tenía precedencia sobre `process.env.SUPABASE_SERVICE_ROLE_KEY`, provocando que en Vercel (`ruteo-chiapas`, donde `SUPABASE_KEY` tiene la llave `anon`) las consultas de `GET /api/visitas-campo` fallaran con `401 permission denied`.
-- Se invirtió la precedencia para usar `process.env.SUPABASE_SERVICE_ROLE_KEY` primero.
-
-> **Acción requerida en Vercel (`ruteo-chiapas` → Settings → Environment Variables):**  
-> Agregar la variable **`SUPABASE_SERVICE_ROLE_KEY`** (tomada de Supabase → *Project Settings → API*) marcada como **Sensitive** para Production/Preview/Development (nunca con prefijo `VITE_`) y redeployar.
+### B. Eliminación de integración obsoleta `visitas_campo` (fix definitivo de `401`) y prioridad de `service_role`
+Archivos: `server/api.js`, `src/App.jsx`, `src/features/rutas/RouteBuilderTab.jsx`, `server/config.js`
+- `rutas_sureste.visitas_campo` tenía revocado `anon`, por lo que las llamadas automáticas del frontend a `GET /api/visitas-campo` fallaban con `401 permission denied` en producción (`ruteo-chiapas`).
+- Dado que el bot de Telegram/Slack es independiente y opera con su propia BD, se eliminaron los endpoints `GET/POST /api/visitas-campo`, el `useEffect` de consulta en `App.jsx` y la tarjeta de check-ins del bot en `RouteBuilderTab.jsx`.
+- Adicionalmente, en `server/config.js` se priorizó `SUPABASE_SERVICE_ROLE_KEY` sobre `SUPABASE_KEY` para futuras rutas de servidor que requieran rol privilegiado.
 
 ### C. Exclusión de columna PostGIS `geom` en consultas de `tiendas`
 Archivos: `server/api.js`, `src/App.jsx`

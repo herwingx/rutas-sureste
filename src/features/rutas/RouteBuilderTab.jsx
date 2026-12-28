@@ -109,7 +109,6 @@ export function RouteBuilderTab({
   onCopyAnticipo,
   onCloneWeekAnticipo,
   onHoverLeg,
-  visitasCampo = [],
 }) {
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -1034,76 +1033,6 @@ export function RouteBuilderTab({
 
       {/* ================= 2. ZONA CENTRAL: LISTA DE PARADAS (SCROLL ÚNICO) ================= */}
       <div className="shrink-0 lg:shrink lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain space-y-1.5 pr-0.5 min-w-0">
-        {visitasCampo.length > 0 && (
-          <Card className="border-sky-500/30 bg-sky-500/5 px-2.5 py-2 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Badge
-                  variant="outline"
-                  className="text-[11px] bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 px-1.5 py-0"
-                >
-                  Bot · {visitasCampo.length} check-in{visitasCampo.length === 1 ? '' : 's'}
-                </Badge>
-                <span className="text-[11px] text-muted-foreground truncate">
-                  Reportes de llegada del día
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {visitasCampo.map((v) => {
-                const nombreTienda = v.tienda_nombre || '';
-                const tiendaObj =
-                  porNombre.get(nombreTienda) ||
-                  (v.eco ? tiendas.find((t) => String(t.eco) === String(v.eco)) : null);
-                const yaEnRuta = ruta.paradas.some(
-                  (p) => p.nombre === (tiendaObj?.nombre || nombreTienda)
-                );
-                const hora = v.created_at
-                  ? new Date(v.created_at).toLocaleTimeString('es-MX', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })
-                  : '';
-                return (
-                  <div
-                    key={v.id}
-                    className="flex items-center gap-1.5 rounded-md border border-border/70 bg-background/90 px-2 py-1 text-[11px]"
-                  >
-                    <span className="font-medium text-foreground truncate max-w-36">
-                      {tiendaObj?.nombre || nombreTienda}
-                    </span>
-                    {hora && <span className="font-mono text-muted-foreground">{hora}</span>}
-                    {v.slack_permalink && (
-                      <a
-                        href={v.slack_permalink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sky-600 dark:text-sky-400 underline underline-offset-2"
-                      >
-                        Slack
-                      </a>
-                    )}
-                    {yaEnRuta ? (
-                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                        En ruta
-                      </span>
-                    ) : tiendaObj ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="xs"
-                        className="h-6 px-1.5 text-[11px]"
-                        onClick={() => onAddStore(tiendaObj)}
-                      >
-                        + Agregar
-                      </Button>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        )}
         {/* Banner de pernocta heredada del día anterior (1 clic para quitar y volver a Resguardo) */}
         {!ruta.baseInicio && ruta.paradas[0]?.desdePernocta && (
           <Card className="px-2.5 py-2 border-indigo-500/35 bg-indigo-500/10 flex items-center justify-between gap-2 min-w-0">
