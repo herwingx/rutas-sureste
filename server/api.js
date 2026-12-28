@@ -13,6 +13,10 @@ import * as dist from './distancias.js';
 import * as usage from './usage.js';
 import { extraerCoordenadas } from './coords.js';
 
+/** Columnas explícitas de `rutas_sureste.tiendas` (excluye `geom` PostGIS para reducir serialización y payload) */
+const TIENDAS_SELECT_COLUMNS =
+  'id,eco,ceco,nombre,coords,coords_anteriores,lat,lng,estado,region,empresa,zona,ingeniero,verificada,fecha_verificacion,created_at,updated_at,ingeniero_id,dia,ruta_codigo,dia_2,ruta_2_codigo,region_id,zona_id';
+
 /**
  * Envía una respuesta JSON con encabezados anti-caché de navegador.
  * @param {import('node:http').ServerResponse} res
@@ -248,7 +252,7 @@ const rutas = {
     if (cfg.supabaseServer) {
       try {
         const { data: rows, error } = await conTimeout(
-          cfg.supabaseServer.from('tiendas').select('*').order('nombre', { ascending: true }),
+          cfg.supabaseServer.from('tiendas').select(TIENDAS_SELECT_COLUMNS).order('nombre', { ascending: true }),
           4500
         );
         if (!error && Array.isArray(rows) && rows.length > 0) {
@@ -373,7 +377,7 @@ const rutas = {
     let tiendas = db.cargar();
     if (cfg.supabaseServer) {
       try {
-        const { data: rows } = await cfg.supabaseServer.from('tiendas').select('*');
+        const { data: rows } = await cfg.supabaseServer.from('tiendas').select(TIENDAS_SELECT_COLUMNS);
         if (Array.isArray(rows) && rows.length > 0) tiendas = rows;
       } catch {}
     }
@@ -402,7 +406,7 @@ const rutas = {
       try {
         const { data: rows } = await cfg.supabaseServer
           .from('tiendas')
-          .select('*')
+          .select(TIENDAS_SELECT_COLUMNS)
           .order('nombre', { ascending: true });
         if (Array.isArray(rows) && rows.length > 0) return rows;
       } catch {}
@@ -418,7 +422,7 @@ const rutas = {
     let tiendas = db.cargar();
     if (cfg.supabaseServer) {
       try {
-        const { data: rows } = await cfg.supabaseServer.from('tiendas').select('*');
+        const { data: rows } = await cfg.supabaseServer.from('tiendas').select(TIENDAS_SELECT_COLUMNS);
         if (Array.isArray(rows) && rows.length > 0) tiendas = rows;
       } catch {}
     }
@@ -473,7 +477,7 @@ const rutas = {
       try {
         const { data: rows } = await cfg.supabaseServer
           .from('tiendas')
-          .select('*')
+          .select(TIENDAS_SELECT_COLUMNS)
           .order('nombre', { ascending: true });
         if (Array.isArray(rows) && rows.length > 0) return rows;
       } catch {}
@@ -489,7 +493,7 @@ const rutas = {
     let tiendas = db.cargar();
     if (cfg.supabaseServer) {
       try {
-        const { data: rows } = await cfg.supabaseServer.from('tiendas').select('*');
+        const { data: rows } = await cfg.supabaseServer.from('tiendas').select(TIENDAS_SELECT_COLUMNS);
         if (Array.isArray(rows) && rows.length > 0) tiendas = rows;
       } catch {}
     }
@@ -502,7 +506,7 @@ const rutas = {
       try {
         const { data: rows } = await cfg.supabaseServer
           .from('tiendas')
-          .select('*')
+          .select(TIENDAS_SELECT_COLUMNS)
           .order('nombre', { ascending: true });
         if (Array.isArray(rows) && rows.length > 0) return rows;
       } catch {}
@@ -1059,7 +1063,7 @@ const rutas = {
     if (cfg.supabaseServer) {
       try {
         const { data: rows } = await conTimeout(
-          cfg.supabaseServer.from('tiendas').select('*').order('nombre', { ascending: true }),
+          cfg.supabaseServer.from('tiendas').select(TIENDAS_SELECT_COLUMNS).order('nombre', { ascending: true }),
           5000
         );
         if (Array.isArray(rows) && rows.length > 0) tiendas = rows;

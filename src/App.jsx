@@ -730,7 +730,11 @@ export default function App() {
         const cfg = boot?.config || {};
         let finalTiendas = Array.isArray(boot?.tiendas) && boot.tiendas.length > 0 ? boot.tiendas : null;
         if (!finalTiendas) {
-          const { data } = await supabase.from('tiendas').select('*');
+          const { data } = await supabase
+            .from('tiendas')
+            .select(
+              'id,eco,ceco,nombre,coords,coords_anteriores,lat,lng,estado,region,empresa,zona,ingeniero,verificada,fecha_verificacion,created_at,updated_at,ingeniero_id,dia,ruta_codigo,dia_2,ruta_2_codigo,region_id,zona_id'
+            );
           if (data && data.length) finalTiendas = data;
         }
 
