@@ -876,64 +876,6 @@ const rutas = {
     return h;
   },
 
-  /** Lista visitas de campo (check-ins reportados por el Bot Telegram/Slack) filtradas por fecha e ingeniero */
-  'GET /api/visitas-campo': async (_body, url) => {
-    if (!cfg.supabaseServer) return [];
-    const fecha = url?.searchParams?.get('fecha')?.trim() || '';
-    const ingeniero = url?.searchParams?.get('ingeniero')?.trim() || '';
-    try {
-      let query = cfg.supabaseServer
-        .from('visitas_campo')
-        .select('*')
-        .order('created_at', { ascending: true })
-        .limit(100);
-      if (fecha) query = query.eq('fecha', fecha);
-      if (ingeniero) query = query.eq('ingeniero', ingeniero);
-      const { data, error } = await conTimeout(query, 4000);
-      if (error) {
-        console.warn('[Supabase Visitas Campo] Error consulta:', error.message);
-        return [];
-      }
-      return Array.isArray(data) ? data : [];
-    } catch (err) {
-      console.warn('[Supabase Visitas Campo] Timeout/error:', err.message);
-      return [];
-    }
-  },
-
-  /** Registra una visita de campo (check-in desde Bot Telegram/Slack o app web) */
-  'POST /api/visitas-campo': async (body) => {
-    if (!cfg.supabaseServer) throw httpError(503, 'Supabase no disponible');
-    const ingeniero = String(body.ingeniero || '').trim();
-    const tiendaNombre = String(body.tienda_nombre || body.tienda || '').trim();
-    if (!ingeniero || !tiendaNombre) {
-      throw httpError(400, 'Se requieren ingeniero y tienda_nombre');
-    }
-    const payload = {
-      ...(body.fecha ? { fecha: String(body.fecha).slice(0, 10) } : {}),
-      ...(body.ingeniero_id ? { ingeniero_id: Number(body.ingeniero_id) } : {}),
-      ingeniero,
-      ...(body.tienda_id ? { tienda_id: Number(body.tienda_id) } : {}),
-      tienda_nombre: tiendaNombre,
-      eco: String(body.eco || '').trim(),
-      tipo_visita: String(body.tipo_visita || 'llegada').trim().toLowerCase(),
-      lat: Number.isFinite(Number(body.lat)) ? Number(body.lat) : null,
-      lng: Number.isFinite(Number(body.lng)) ? Number(body.lng) : null,
-      slack_permalink: String(body.slack_permalink || '').trim(),
-      slack_channel: String(body.slack_channel || '').trim(),
-      slack_ts: String(body.slack_ts || '').trim(),
-      notas: String(body.notas || '').trim(),
-      origen: String(body.origen || 'telegram_bot').trim(),
-    };
-    const { data, error } = await cfg.supabaseServer
-      .from('visitas_campo')
-      .insert(payload)
-      .select()
-      .single();
-    if (error) throw httpError(400, error.message);
-    return data;
-  },
-
   /** Devuelve el catálogo oficial de regiones y sus zonas desde Supabase (con fallback desde tiendas) */
   'GET /api/regiones-zonas': async () => {
     const construirDesdeTiendas = (tiendasLista) => {
