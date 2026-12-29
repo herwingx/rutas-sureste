@@ -1,31 +1,69 @@
 /**
- * @fileoverview Navegación lateral colapsable estilo Enterprise ERP 2026 (`AppRail.jsx`).
+ * @fileoverview Sidebar colapsable estilo shadcn `dashboard-01` (`AppRail.jsx`).
  *
- * - Visible en pantallas `lg+` (en móvil se usa `BottomNav` + selector rápido).
- * - Agrupa módulos por dominio: `Operación` y `Administración`, más slots de roadmap ERP.
- * - Soporta modo expandido (220px) y modo compacto de solo iconos (64px) con tooltips.
+ * Anatomía fiel a `dashboard-01`:
+ * - Cabecera de marca (`Neto Ops · Sureste` + resguardo).
+ * - Botón primario superior (`+ Bitácora Semanal` — Quick Create de alto contraste).
+ * - Grupos limpios (`Operación` y `Administración`) en paridad 1:1 con `MobileNavDrawer`.
+ * - Enlaces utilitarios inferiores (`Ajustes`, `Tema claro/oscuro`, `Atajos`).
+ * - Pie de usuario (Avatar + Nombre + Correo + Popover de cuenta) anclado al fondo del Sidebar.
  */
 
-import { SidebarSimple, LockSimple } from '@phosphor-icons/react';
+import { useState } from 'react';
+import {
+  PlusCircle,
+  GearSix,
+  Sun,
+  Moon,
+  Keyboard,
+  CaretUpDown,
+  UserCircle,
+  SignOut,
+  ShieldCheck,
+} from '@phosphor-icons/react';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { ActionTooltip } from '@/components/ui/tooltip';
-import { Badge } from '@/components/ui/badge';
 import { BRAND } from '@/lib/brand';
-import { ERP_ROADMAP_ITEMS } from '@/app/nav';
 import { cn } from '@/lib/utils';
+
+function iniciales(texto) {
+  const partes = String(texto || '?')
+    .replace(/[^\p{L}\s.]/gu, ' ')
+    .split(/[\s.]+/)
+    .filter(Boolean);
+  return ((partes[0]?.[0] || '?') + (partes[1]?.[0] || '')).toUpperCase();
+}
 
 export function AppRail({
   items,
   active,
   collapsed,
-  onToggleCollapse,
   onSelect,
   baseNombre,
   isAdmin,
+  nombre = '',
+  email = '',
+  perfilCompleto = true,
+  dark = false,
+  onQuickAction,
+  onToggleTheme,
+  onOpenProfile,
+  onOpenSettings,
+  onOpenShortcuts,
+  onSignOut,
 }) {
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const opItems = items.filter((i) => i.group === 'operacion');
   const adminItems = items.filter((i) => i.group === 'administracion');
+  const displayName = nombre || email?.split('@')[0] || 'Cuenta';
+
+  const runUserAction = (fn) => () => {
+    setUserMenuOpen(false);
+    fn?.();
+  };
 
   const renderNavBtn = ({ id, label, icon: Icon }) => {
     const isActive = active === id;
@@ -38,22 +76,19 @@ export function AppRail({
         aria-current={isActive ? 'page' : undefined}
         aria-label={collapsed ? label : undefined}
         className={cn(
-          'group relative h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium',
+          'group relative h-8 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium',
           collapsed && 'justify-center px-0',
           isActive
-            ? 'bg-accent text-foreground font-semibold shadow-2xs hover:bg-accent hover:text-foreground'
+            ? 'bg-accent text-foreground font-semibold hover:bg-accent hover:text-foreground'
             : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
         )}
       >
-        {isActive && (
-          <span
-            aria-hidden="true"
-            className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-foreground"
-          />
-        )}
         <Icon
-          weight={isActive ? 'fill' : 'duotone'}
-          className={cn('h-4 w-4 shrink-0', isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground')}
+          weight={isActive ? 'fill' : 'regular'}
+          className={cn(
+            'h-4 w-4 shrink-0',
+            isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
+          )}
           aria-hidden="true"
         />
         {!collapsed && <span className="truncate">{label}</span>}
@@ -70,55 +105,97 @@ export function AppRail({
     return btn;
   };
 
-  return (
-    <aside
-      aria-label="Módulos de la Suite Operativa"
-      className={cn(
-        'hidden lg:flex flex-col shrink-0 border-r border-border bg-card/95 backdrop-blur-md transition-[width] duration-200 select-none z-20',
-        collapsed ? 'w-[64px]' : 'w-[224px]'
-      )}
-    >
-      {/* Cabecera de marca */}
-      <div
+  const renderUtilBtn = ({ label, icon: Icon, onClick }) => {
+    const btn = (
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={onClick}
+        aria-label={collapsed ? label : undefined}
         className={cn(
-          'flex h-15 shrink-0 items-center border-b border-border/80 px-3',
-          collapsed ? 'justify-center' : 'justify-between gap-2'
+          'h-8 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+          collapsed && 'justify-center px-0'
         )}
       >
-        <div className={cn('flex items-center gap-2.5 min-w-0', collapsed && 'justify-center')}>
-          <BrandLogo className="h-8 w-8 shrink-0" />
-          {!collapsed && (
-            <div className="min-w-0">
-              <div className="truncate text-xs font-bold tracking-tight text-foreground leading-tight">
-                {BRAND.nombre}
-              </div>
-              <div className="truncate text-[11px] text-muted-foreground mt-0.5">
-                {baseNombre || BRAND.subtitulo}
-              </div>
-            </div>
-          )}
-        </div>
+        <Icon weight="regular" className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {!collapsed && <span className="truncate">{label}</span>}
+      </Button>
+    );
+
+    if (collapsed) {
+      return (
+        <ActionTooltip label={label} side="right">
+          {btn}
+        </ActionTooltip>
+      );
+    }
+    return btn;
+  };
+
+  return (
+    <aside
+      aria-label="Navegación principal"
+      className={cn(
+        'hidden lg:flex flex-col shrink-0 bg-muted/35 dark:bg-[#0d0d0f] transition-[width] duration-200 select-none z-20',
+        collapsed ? 'w-[60px]' : 'w-[232px]'
+      )}
+    >
+      {/* Cabecera de marca estilo dashboard-01 */}
+      <div
+        className={cn(
+          'flex h-13 shrink-0 items-center px-3',
+          collapsed ? 'justify-center' : 'gap-2.5'
+        )}
+      >
+        <BrandLogo className="h-7 w-7 shrink-0" />
         {!collapsed && (
-          <ActionTooltip label="Contraer menú" side="right">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={onToggleCollapse}
-              className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
-              aria-label="Contraer barra lateral"
-            >
-              <SidebarSimple weight="duotone" className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </ActionTooltip>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold tracking-tight text-foreground leading-tight">
+              {BRAND.nombre}
+            </div>
+            <div className="truncate text-[11px] text-muted-foreground leading-tight">
+              {baseNombre || BRAND.subtitulo}
+            </div>
+          </div>
         )}
       </div>
 
+      {/* Acción rápida primaria (Quick Create de dashboard-01) */}
+      {onQuickAction && (
+        <div className="px-2.5 pb-2">
+          {collapsed ? (
+            <ActionTooltip label="Bitácora Semanal" side="right">
+              <Button
+                type="button"
+                variant="default"
+                size="icon-sm"
+                onClick={onQuickAction}
+                className="h-8 w-full rounded-lg"
+                aria-label="Generar Bitácora Semanal"
+              >
+                <PlusCircle weight="fill" className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </ActionTooltip>
+          ) : (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={onQuickAction}
+              className="h-8 w-full justify-start gap-2 rounded-lg px-2.5 text-xs font-semibold"
+            >
+              <PlusCircle weight="fill" className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Bitácora Semanal</span>
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* Grupos de navegación */}
-      <nav aria-label="Módulos" className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-4">
-        <div className="space-y-1">
+      <nav aria-label="Módulos" className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-1 space-y-4">
+        <div className="space-y-0.5">
           {!collapsed && (
-            <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+            <div className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground/75">
               Operación
             </div>
           )}
@@ -126,77 +203,133 @@ export function AppRail({
         </div>
 
         {adminItems.length > 0 && (
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {!collapsed && (
-              <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+              <div className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground/75">
                 Administración
               </div>
             )}
             {adminItems.map(renderNavBtn)}
           </div>
         )}
-
-        {/* Próximos módulos ERP */}
-        {isAdmin && (
-          <div className="space-y-1 pt-2 border-t border-border/60">
-            {!collapsed && (
-              <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                Próximamente ERP
-              </div>
-            )}
-            {ERP_ROADMAP_ITEMS.map(({ id, label, icon: Icon }) => {
-              const itemNode = (
-                <div
-                  key={id}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground/60',
-                    collapsed && 'justify-center px-0'
-                  )}
-                >
-                  <Icon weight="duotone" className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
-                  {!collapsed && (
-                    <>
-                      <span className="truncate flex-1">{label}</span>
-                      <Badge
-                        variant="outline"
-                        className="text-[11px] px-1 py-0 h-4 border-border/60 text-muted-foreground/70 gap-0.5"
-                      >
-                        <LockSimple className="h-2.5 w-2.5" aria-hidden="true" />
-                        Pronto
-                      </Badge>
-                    </>
-                  )}
-                </div>
-              );
-              return collapsed ? (
-                <ActionTooltip key={id} label={`${label} (Próximamente)`} side="right">
-                  {itemNode}
-                </ActionTooltip>
-              ) : (
-                itemNode
-              );
-            })}
-          </div>
-        )}
       </nav>
 
-      {/* Pie del rail */}
-      {collapsed && (
-        <div className="shrink-0 border-t border-border/80 p-2 flex justify-center">
-          <ActionTooltip label="Expandir menú" side="right">
+      {/* Utilidades inferiores (estilo dashboard-01: Ajustes, Tema, Atajos) */}
+      <div className="shrink-0 px-2.5 py-2 space-y-0.5">
+        {onOpenSettings &&
+          renderUtilBtn({
+            label: 'Ajustes',
+            icon: GearSix,
+            onClick: onOpenSettings,
+          })}
+        {onToggleTheme &&
+          renderUtilBtn({
+            label: dark ? 'Modo claro' : 'Modo oscuro',
+            icon: dark ? Sun : Moon,
+            onClick: onToggleTheme,
+          })}
+        {onOpenShortcuts &&
+          renderUtilBtn({
+            label: 'Atajos de teclado',
+            icon: Keyboard,
+            onClick: onOpenShortcuts,
+          })}
+      </div>
+
+      {/* Pie de usuario estilo dashboard-01 */}
+      <div className="shrink-0 border-t border-border/60 p-2">
+        <Popover open={userMenuOpen} onOpenChange={setUserMenuOpen}>
+          <PopoverTrigger asChild>
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
-              onClick={onToggleCollapse}
-              className="h-8 w-8 text-muted-foreground hover:bg-accent hover:text-foreground"
-              aria-label="Expandir barra lateral"
+              aria-label="Menú de usuario"
+              className={cn(
+                'h-auto w-full rounded-lg p-1.5 text-left hover:bg-accent/70',
+                collapsed ? 'justify-center' : 'justify-between gap-2'
+              )}
             >
-              <SidebarSimple weight="duotone" className="h-4 w-4" aria-hidden="true" />
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-xs font-semibold text-foreground">
+                  {iniciales(displayName)}
+                  {!perfilCompleto && (
+                    <span
+                      className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-background"
+                      aria-label="Ficha vehicular incompleta"
+                    />
+                  )}
+                </span>
+                {!collapsed && (
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-semibold text-foreground leading-tight">
+                      {displayName}
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground leading-tight mt-0.5">
+                      {email}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {!collapsed && (
+                <CaretUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              )}
             </Button>
-          </ActionTooltip>
-        </div>
-      )}
+          </PopoverTrigger>
+
+          <PopoverContent side="right" align="end" sideOffset={8} className="w-60 p-1.5">
+            <div className="px-2.5 py-1.5">
+              <div className="flex items-center gap-1.5">
+                <p className="min-w-0 truncate text-xs font-semibold text-foreground">{displayName}</p>
+                {isAdmin && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                    <ShieldCheck weight="fill" className="h-3 w-3" aria-hidden="true" />
+                    Admin
+                  </span>
+                )}
+              </div>
+              <p className="truncate text-[11px] text-muted-foreground">{email}</p>
+            </div>
+            <Separator className="my-1" />
+            {onOpenProfile && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={runUserAction(onOpenProfile)}
+                className="w-full justify-start gap-2 h-8 text-xs text-foreground"
+              >
+                <UserCircle weight="duotone" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <span>Mi ficha y vehículo</span>
+              </Button>
+            )}
+            {onOpenSettings && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={runUserAction(onOpenSettings)}
+                className="w-full justify-start gap-2 h-8 text-xs text-foreground"
+              >
+                <GearSix weight="duotone" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <span>Configuración</span>
+              </Button>
+            )}
+            <Separator className="my-1" />
+            {onSignOut && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={runUserAction(onSignOut)}
+                className="w-full justify-start gap-2 h-8 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <SignOut weight="duotone" className="h-4 w-4" aria-hidden="true" />
+                <span>Cerrar sesión</span>
+              </Button>
+            )}
+          </PopoverContent>
+        </Popover>
+      </div>
     </aside>
   );
 }

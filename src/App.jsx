@@ -41,9 +41,10 @@ import {
 } from '@/components/ui/dialog';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { TypographySmall, TypographyMuted } from '@/components/ui/typography';
+import { SidebarSimple } from '@phosphor-icons/react';
+import { Separator } from '@/components/ui/separator';
 import { RouteBuilderTab } from '@/features/rutas/RouteBuilderTab';
 import { MapCanvas } from '@/features/rutas/MapCanvas';
-import { AccountMenu } from '@/app/AccountMenu';
 import { BottomNav } from '@/app/BottomNav';
 import { AppRail } from '@/app/AppRail';
 import { MobileNavDrawer } from '@/app/MobileNavDrawer';
@@ -1893,25 +1894,44 @@ export default function App() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="fixed inset-0 flex h-dvh w-full overflow-hidden bg-background text-foreground">
-        {/* ================= RAIL LATERAL ERP (SOLO ESCRITORIO lg+) ================= */}
+      <div className="fixed inset-0 flex h-dvh w-full overflow-hidden bg-background lg:bg-muted/35 lg:dark:bg-[#0d0d0f] text-foreground">
+        {/* ================= SIDEBAR DASHBOARD-01 (SOLO ESCRITORIO lg+) ================= */}
         <AppRail
           items={navVisible({ isAdmin, mobile: false })}
           active={tab}
           collapsed={railCollapsed}
-          onToggleCollapse={toggleRail}
           onSelect={(id) => {
             setTab(id);
             setMobileTab('panel');
           }}
           baseNombre={ajustes.base}
           isAdmin={isAdmin}
+          nombre={perfilActivo?.nombre || ingenieroActivo}
+          email={userSession.email}
+          perfilCompleto={perfilCompleto}
+          dark={dark}
+          onQuickAction={() => {
+            setBitacoraModalDefaultTab('ambas');
+            setBitacoraModalOpen(true);
+          }}
+          onToggleTheme={() => setDark((d) => !d)}
+          onOpenProfile={() => {
+            setIsOnboardingMode(false);
+            setProfileModalOpen(true);
+          }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+          onSignOut={async () => {
+            await supabase.auth.signOut();
+            setUserSession(null);
+            toast('Sesión cerrada');
+          }}
         />
 
-        {/* ================= CONTENEDOR PRINCIPAL (TOPBAR + WORKSPACE + BOTTOM NAV) ================= */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Cabecera unificada de la Suite */}
-          <header className="flex h-15 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-border bg-card/95 backdrop-blur-md px-2.5 sm:px-5 pt-safe shadow-2xs z-10">
+        {/* ================= CONTENEDOR PRINCIPAL INSET (dashboard-01) ================= */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border/80 lg:shadow-xs">
+          {/* Cabecera limpia estilo dashboard-01: [Toggle Sidebar | Título] */}
+          <header className="flex h-13 lg:h-12 shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-border/80 bg-background/95 backdrop-blur-md px-2.5 sm:px-4 pt-safe z-10">
             <div className="flex min-w-0 items-center gap-2">
               <MobileNavDrawer
                 items={navVisible({ isAdmin, mobile: false })}
@@ -1937,16 +1957,27 @@ export default function App() {
                   toast('Sesión cerrada');
                 }}
               />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={toggleRail}
+                aria-label={railCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'}
+                className="hidden lg:inline-flex h-7 w-7 text-muted-foreground hover:text-foreground"
+              >
+                <SidebarSimple weight="regular" className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Separator orientation="vertical" className="hidden lg:block h-4" />
               <div className="shrink-0 lg:hidden">
                 <BrandLogo className="h-8 w-8 shrink-0" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-foreground">
+                  <h1 className="truncate text-sm font-semibold leading-tight tracking-tight text-foreground">
                     {activeNavItem.label}
                   </h1>
                   <span className="hidden sm:inline-block text-[11px] text-muted-foreground/70">·</span>
-                  <p className="hidden sm:block truncate text-[11px] leading-tight text-muted-foreground">
+                  <p className="hidden sm:block truncate text-xs leading-tight text-muted-foreground">
                     {ajustes.base || 'Sin base asignada'}
                   </p>
                 </div>
@@ -1954,28 +1985,6 @@ export default function App() {
                   {ajustes.base || BRAND.subtitulo}
                 </p>
               </div>
-            </div>
-
-            <div className="hidden lg:flex items-center gap-2 shrink-0">
-              <AccountMenu
-                email={userSession.email}
-                nombre={perfilActivo?.nombre || ingenieroActivo}
-                isAdmin={isAdmin}
-                perfilCompleto={perfilCompleto}
-                dark={dark}
-                onToggleTheme={() => setDark((d) => !d)}
-                onOpenProfile={() => {
-                  setIsOnboardingMode(false);
-                  setProfileModalOpen(true);
-                }}
-                onOpenSettings={() => setSettingsOpen(true)}
-                onOpenShortcuts={() => setShortcutsOpen(true)}
-                onSignOut={async () => {
-                  await supabase.auth.signOut();
-                  setUserSession(null);
-                  toast('Sesión cerrada');
-                }}
-              />
             </div>
           </header>
 
