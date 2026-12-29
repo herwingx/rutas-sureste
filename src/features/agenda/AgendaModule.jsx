@@ -406,6 +406,111 @@ function AgendaItemRow({
     if (requiereComentario) setMostrarComentario(true);
   }, [requiereComentario]);
 
+  // Vista limpia de solo lectura para agendas guardadas / semanas cerradas (cero inputs deshabilitados)
+  if (disabled) {
+    const acts = normalizarActividadesItem(item);
+    const statusOpt =
+      STATUS_OPTIONS.find((opt) => opt.value === (item.status || 'pendiente')) || STATUS_OPTIONS[3];
+    const StatusIcon = statusOpt.icon;
+    const kmNum = Number(item.km);
+    const kmLabel =
+      item.km !== null && item.km !== undefined && String(item.km).trim() !== ''
+        ? Number.isFinite(kmNum)
+          ? `${kmNum} km`
+          : String(item.km)
+        : null;
+
+    return (
+      <div
+        className={cn(
+          'px-3.5 py-3 sm:px-4 transition-colors',
+          esAdicional && 'border-l-2 border-l-primary/70 bg-primary/[0.02]',
+          item.status === 'completo' && 'bg-emerald-500/[0.035]',
+          item.status === 'no_realizado' && 'bg-rose-500/[0.035]',
+          item.status === 'incompleto' && 'bg-amber-500/[0.035]'
+        )}
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted/80 text-xs font-semibold text-muted-foreground tabular-nums">
+              {index + 1}
+            </span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-semibold text-foreground leading-snug wrap-break-word">
+                  {item.tienda}
+                </span>
+                {item.eco && item.eco !== '-' && item.eco !== 'N/A' && (
+                  <Badge variant="secondary" className="text-[11px] font-mono px-1.5 py-0">
+                    ECO {item.eco}
+                  </Badge>
+                )}
+                {item.regionOpe && (
+                  <Badge variant="outline" className="text-[11px] px-1.5 py-0 text-muted-foreground border-border/60">
+                    {item.regionOpe}
+                  </Badge>
+                )}
+                {esAdicional && (
+                  <Badge variant="outline" className="text-[11px] px-1.5 py-0 border-primary/40 text-primary">
+                    Desvío
+                  </Badge>
+                )}
+              </div>
+
+              {/* Chips de actividades */}
+              {acts.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  {acts.map((act) => (
+                    <Badge
+                      key={act}
+                      variant="outline"
+                      className={cn('text-[11px] font-medium px-2 py-0.5', getActividadTone(act))}
+                    >
+                      {act}
+                    </Badge>
+                  ))}
+                </div>
+              ) : (
+                <span className="text-xs italic text-muted-foreground">Sin actividad registrada</span>
+              )}
+
+              {/* Detalle opcional */}
+              {item.detalle && String(item.detalle).trim() && (
+                <p className="text-xs text-muted-foreground leading-relaxed wrap-break-word">
+                  {item.detalle}
+                </p>
+              )}
+
+              {/* Comentario si existe */}
+              {item.comentarios && String(item.comentarios).trim() && (
+                <div className="flex items-start gap-1.5 rounded-md bg-muted/50 px-2.5 py-1.5 text-xs text-foreground/90">
+                  <ChatText weight="duotone" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="wrap-break-word">{item.comentarios}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Derecha: KM + Badge de estatus único */}
+          <div className="flex items-center justify-between sm:justify-end gap-2 pl-8.5 sm:pl-2 shrink-0">
+            {kmLabel && (
+              <span className="text-xs font-mono text-muted-foreground tabular-nums">
+                {kmLabel}
+              </span>
+            )}
+            <Badge
+              variant="outline"
+              className={cn('gap-1 text-[11px] font-semibold px-2 py-0.5', statusOpt.tone)}
+            >
+              <StatusIcon weight="fill" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{statusOpt.label}</span>
+            </Badge>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -657,17 +762,17 @@ export function AgendaModule({
     };
   }, [fechaBase]);
 
-  // Cierre automático de semanas pasadas (solo lectura; solo Admin puede reabrir temporalmente)
+  // Cierre automático de semanas pasadas (solo lectura; Admin puede habilitar edición persistida en Supabase)
   const semanaActualHoy = useMemo(() => calcularSemanaISO(hoy()), []);
   const esSemanaPasada =
     semanaInfo.anio < Number(semanaActualHoy.anio) ||
     (semanaInfo.anio === Number(semanaActualHoy.anio) &&
       semanaInfo.semana < Number(semanaActualHoy.semana));
   const [reabiertaAdmin, setReabiertaAdmin] = useState(false);
+  const [cambiandoPermisoId, setCambiandoPermisoId] = useState(null);
   useEffect(() => {
     setReabiertaAdmin(false);
   }, [semanaInfo.anio, semanaInfo.semana, ingenieroSel]);
-  const soloLectura = esSemanaPasada && !reabiertaAdmin;
 
   const storageKey = useMemo(
     () => `${STORAGE_PREFIX}:${ingenieroSel || 'default'}:${semanaInfo.anio}-W${semanaInfo.semana}`,
@@ -710,6 +815,63 @@ export function AgendaModule({
       ) || null
     );
   }, [agendasNube, ingenieroSel, semanaInfo.anio, semanaInfo.semana]);
+
+  const edicionHabilitadaNube = Boolean(agendaNubeActual?.edicion_habilitada);
+  const soloLectura = esSemanaPasada && !edicionHabilitadaNube && !reabiertaAdmin;
+
+  const handleTogglePermisoEdicion = useCallback(
+    async (agendaTarget, habilitar) => {
+      if (!agendaTarget) return;
+      const targetId =
+        agendaTarget.id || `${agendaTarget.ingeniero}-${agendaTarget.anio}-W${agendaTarget.semana}`;
+      setCambiandoPermisoId(targetId);
+      try {
+        const res = await api('PATCH', '/api/agendas/permiso', {
+          id: targetId,
+          ingeniero: agendaTarget.ingeniero,
+          anio: agendaTarget.anio,
+          semana: agendaTarget.semana,
+          edicion_habilitada: Boolean(habilitar),
+        });
+        const nuevoUpdatedAt = res?.agenda?.updated_at;
+        // Evitar re-hidratación innecesaria si es la agenda que está abierta actualmente
+        if (
+          nuevoUpdatedAt &&
+          agendaTarget.ingeniero === ingenieroSel &&
+          Number(agendaTarget.anio) === Number(semanaInfo.anio) &&
+          Number(agendaTarget.semana) === Number(semanaInfo.semana)
+        ) {
+          ultimoGuardadoPropRef.current = nuevoUpdatedAt;
+        }
+        setAgendasNube((prev) =>
+          prev.map((a) =>
+            a.id === targetId ||
+            (a.ingeniero === agendaTarget.ingeniero &&
+              Number(a.anio) === Number(agendaTarget.anio) &&
+              Number(a.semana) === Number(agendaTarget.semana))
+              ? {
+                  ...a,
+                  edicion_habilitada: Boolean(habilitar),
+                  ...(nuevoUpdatedAt ? { updated_at: nuevoUpdatedAt } : {}),
+                }
+              : a
+          )
+        );
+        if (!habilitar) setReabiertaAdmin(false);
+        toast?.(
+          habilitar
+            ? `Edición habilitada para ${agendaTarget.ingeniero} (S${agendaTarget.semana})`
+            : `Edición bloqueada para ${agendaTarget.ingeniero} (S${agendaTarget.semana})`,
+          habilitar ? 'ok' : 'info'
+        );
+      } catch (err) {
+        toast?.(`No se pudo actualizar el permiso: ${err.message}`, 'error');
+      } finally {
+        setCambiandoPermisoId(null);
+      }
+    },
+    [ingenieroSel, semanaInfo.anio, semanaInfo.semana, toast]
+  );
 
   const crearSnapshotAgenda = useCallback(
     (diasArr, opts = {}) =>
@@ -1348,68 +1510,103 @@ export function AgendaModule({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  {adminSab.length > 0 && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={() => marcarTodoDiaComo(idx, 'adminSabado', 'completo')}
-                      className="h-7 text-[11px] gap-1"
-                    >
-                      <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-600" />
-                      Marcar todas completas
-                    </Button>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id="switch-admin-sabado"
-                      checked={incluirAdminSabado}
-                      onCheckedChange={toggleAdminSabado}
-                    />
-                    <Label htmlFor="switch-admin-sabado" className="text-xs cursor-pointer">
-                      Incluir
-                    </Label>
+                {!soloLectura && (
+                  <div className="flex items-center gap-3">
+                    {adminSab.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => marcarTodoDiaComo(idx, 'adminSabado', 'completo')}
+                        className="h-7 text-[11px] gap-1"
+                      >
+                        <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-600" />
+                        Marcar todas completas
+                      </Button>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        id="switch-admin-sabado"
+                        checked={incluirAdminSabado}
+                        onCheckedChange={toggleAdminSabado}
+                      />
+                      <Label htmlFor="switch-admin-sabado" className="text-xs cursor-pointer">
+                        Incluir
+                      </Label>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {adminSab.length > 0 && (
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                  {adminSab.map((item, aIdx) => (
-                    <div
-                      key={item.id}
-                      className={cn(
-                        'flex flex-col gap-2 rounded-lg border border-border/70 bg-card/50 p-2.5',
-                        item.status === 'completo' && 'bg-emerald-500/5 border-emerald-500/25'
-                      )}
-                    >
-                      <div className="flex items-start gap-2">
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[11px] font-bold tabular-nums">
-                          {aIdx + 1}
-                        </span>
-                        <Input
-                          type="text"
-                          value={item.detalle}
-                          onChange={(e) => actualizarItem(idx, 'adminSabado', item.id, { detalle: e.target.value })}
-                          className="h-8 text-base sm:text-xs flex-1"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => eliminarItem(idx, 'adminSabado', item.id)}
-                          className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                  {adminSab.map((item, aIdx) => {
+                    if (soloLectura) {
+                      const statusOpt =
+                        STATUS_OPTIONS.find((opt) => opt.value === (item.status || 'pendiente')) ||
+                        STATUS_OPTIONS[3];
+                      const StatusIcon = statusOpt.icon;
+                      return (
+                        <div
+                          key={item.id}
+                          className={cn(
+                            'flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/50 px-3 py-2',
+                            item.status === 'completo' && 'bg-emerald-500/5 border-emerald-500/25'
+                          )}
                         >
-                          <Trash className="h-3.5 w-3.5" />
-                        </Button>
+                          <div className="flex items-start gap-2 min-w-0">
+                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[11px] font-semibold text-muted-foreground tabular-nums">
+                              {aIdx + 1}
+                            </span>
+                            <span className="text-xs text-foreground leading-snug wrap-break-word">
+                              {item.detalle}
+                            </span>
+                          </div>
+                          <Badge
+                            variant="outline"
+                            className={cn('shrink-0 gap-1 text-[11px] font-semibold px-2 py-0.5', statusOpt.tone)}
+                          >
+                            <StatusIcon weight="fill" className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>{statusOpt.short}</span>
+                          </Badge>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          'flex flex-col gap-2 rounded-lg border border-border/70 bg-card/50 p-2.5',
+                          item.status === 'completo' && 'bg-emerald-500/5 border-emerald-500/25'
+                        )}
+                      >
+                        <div className="flex items-start gap-2">
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[11px] font-bold tabular-nums">
+                            {aIdx + 1}
+                          </span>
+                          <Input
+                            type="text"
+                            value={item.detalle}
+                            onChange={(e) => actualizarItem(idx, 'adminSabado', item.id, { detalle: e.target.value })}
+                            className="h-8 text-base sm:text-xs flex-1"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => eliminarItem(idx, 'adminSabado', item.id)}
+                            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                        <StatusPillSelector
+                          value={item.status}
+                          onChange={(st) => actualizarItem(idx, 'adminSabado', item.id, { status: st })}
+                        />
                       </div>
-                      <StatusPillSelector
-                        value={item.status}
-                        onChange={(st) => actualizarItem(idx, 'adminSabado', item.id, { status: st })}
-                      />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1477,9 +1674,16 @@ export function AgendaModule({
         </div>
       </div>
 
-      {/* Banner de semana cerrada (solo lectura para historial; Admin puede reabrir) */}
+      {/* Banner de semana cerrada (solo lectura para historial; Admin puede habilitar edición en Supabase) */}
       {esSemanaPasada && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs">
+        <div
+          className={cn(
+            'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs',
+            soloLectura
+              ? 'border-amber-500/35 bg-amber-500/10'
+              : 'border-emerald-500/35 bg-emerald-500/10'
+          )}
+        >
           <div className="flex items-center gap-2 min-w-0">
             {soloLectura ? (
               <LockSimple weight="duotone" className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
@@ -1488,8 +1692,10 @@ export function AgendaModule({
             )}
             <span className="font-medium text-foreground">
               {soloLectura
-                ? `Semana ${semanaInfo.semana} cerrada (solo lectura)`
-                : `Semana ${semanaInfo.semana} reabierta temporalmente por Admin`}
+                ? `Semana ${semanaInfo.semana} cerrada · Vista de solo lectura`
+                : edicionHabilitadaNube
+                  ? `Semana ${semanaInfo.semana} habilitada para edición por Admin`
+                  : `Semana ${semanaInfo.semana} reabierta temporalmente por Admin`}
             </span>
           </div>
           {isAdmin && (
@@ -1497,18 +1703,33 @@ export function AgendaModule({
               type="button"
               variant="outline"
               size="xs"
-              className="h-7 text-[11px] bg-background/80"
+              disabled={Boolean(agendaNubeActual && cambiandoPermisoId === agendaNubeActual.id)}
+              className="h-7 text-[11px] bg-background/80 gap-1"
               onClick={() => {
-                setReabiertaAdmin((v) => !v);
-                toast?.(
-                  reabiertaAdmin
-                    ? `Semana ${semanaInfo.semana} bloqueada de nuevo`
-                    : `Semana ${semanaInfo.semana} reabierta para edición`,
-                  'info'
-                );
+                if (agendaNubeActual) {
+                  handleTogglePermisoEdicion(agendaNubeActual, !edicionHabilitadaNube);
+                } else {
+                  setReabiertaAdmin((v) => !v);
+                  toast?.(
+                    reabiertaAdmin
+                      ? `Semana ${semanaInfo.semana} bloqueada de nuevo`
+                      : `Semana ${semanaInfo.semana} reabierta para edición`,
+                    'info'
+                  );
+                }
               }}
             >
-              {soloLectura ? 'Reabrir (Admin)' : 'Volver a bloquear'}
+              {soloLectura ? (
+                <>
+                  <LockSimpleOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{agendaNubeActual ? 'Permitir edición' : 'Reabrir (Admin)'}</span>
+                </>
+              ) : (
+                <>
+                  <LockSimple className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{agendaNubeActual ? 'Cerrar edición' : 'Volver a bloquear'}</span>
+                </>
+              )}
             </Button>
           )}
         </div>
@@ -1807,6 +2028,15 @@ export function AgendaModule({
                           <Badge variant="secondary" className="text-[11px] font-mono tabular-nums">
                             {ag.total_visitas || acts.length} visitas · {ag.total_km || 0} km
                           </Badge>
+                          {esSemanaPasada && ag.edicion_habilitada && (
+                            <Badge
+                              variant="outline"
+                              className="text-[11px] gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            >
+                              <LockSimpleOpen weight="duotone" className="h-3 w-3" aria-hidden="true" />
+                              Edición abierta
+                            </Badge>
+                          )}
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[11px] tabular-nums">
                           <span className="text-emerald-700 dark:text-emerald-400 font-medium">✅ {totalComp}</span>
@@ -1834,7 +2064,33 @@ export function AgendaModule({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isAdmin && esSemanaPasada && (
+                          <Button
+                            type="button"
+                            variant={ag.edicion_habilitada ? 'secondary' : 'outline'}
+                            size="xs"
+                            disabled={cambiandoPermisoId === ag.id}
+                            className={cn(
+                              'h-7 text-[11px] gap-1',
+                              ag.edicion_habilitada &&
+                                'border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20'
+                            )}
+                            onClick={() => handleTogglePermisoEdicion(ag, !ag.edicion_habilitada)}
+                          >
+                            {ag.edicion_habilitada ? (
+                              <>
+                                <LockSimple className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Cerrar edición</span>
+                              </>
+                            ) : (
+                              <>
+                                <LockSimpleOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Permitir edición</span>
+                              </>
+                            )}
+                          </Button>
+                        )}
                         {isAdmin && (
                           <Button
                             type="button"
@@ -1846,7 +2102,7 @@ export function AgendaModule({
                               setSubVista('mi_agenda');
                             }}
                           >
-                            Ver / Editar
+                            {esSemanaPasada && !ag.edicion_habilitada ? 'Ver agenda' : 'Ver / Editar'}
                           </Button>
                         )}
                       </div>
