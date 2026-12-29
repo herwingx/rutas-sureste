@@ -776,6 +776,10 @@ const rutas = {
       dias: Array.isArray(body.dias) ? body.dias : [],
     });
 
+    const existingIdx = agendas.findIndex(
+      (a) => a.ingeniero === ingeniero && a.semana === semana && a.anio === anio
+    );
+
     const item = {
       id: agendaId,
       ingeniero,
@@ -785,16 +789,18 @@ const rutas = {
       fuente: body.fuente || 'combinado',
       incluir_domingo: Boolean(body.incluir_domingo),
       incluir_admin_sabado: body.incluir_admin_sabado !== false,
+      ...(typeof body.edicion_habilitada === 'boolean'
+        ? { edicion_habilitada: body.edicion_habilitada }
+        : existingIdx >= 0 && typeof agendas[existingIdx].edicion_habilitada === 'boolean'
+          ? { edicion_habilitada: agendas[existingIdx].edicion_habilitada }
+          : {}),
       dias: Array.isArray(body.dias) ? body.dias : [],
       ...stats,
       actividades: rows,
       updated_at: new Date().toISOString(),
     };
 
-    const idx = agendas.findIndex(
-      (a) => a.ingeniero === ingeniero && a.semana === semana && a.anio === anio
-    );
-    if (idx >= 0) agendas[idx] = item;
+    if (existingIdx >= 0) agendas[existingIdx] = item;
     else agendas.unshift(item);
 
     agendas.sort((a, b) => b.anio - a.anio || b.semana - a.semana);
@@ -809,6 +815,44 @@ const rutas = {
     if (!id) throw httpError(400, 'Se requiere el id de la actividad');
     const updated = await db.syncAgendaActividadPatch(id, body);
     return { ok: true, actividad: updated };
+  },
+
+  /** Habilita o bloquea la edición de una agenda semanal cerrada (control de Admin) */
+  'PATCH /api/agendas/permiso': async (body) => {
+    const ingeniero = String(body.ingeniero || '').trim();
+    const semana = Number(body.semana);
+    const anio = Number(body.anio);
+    const agendaId =
+      String(body.id || '').trim() ||
+      (ingeniero && semana && anio ? `${ingeniero}-${anio}-W${semana}` : '');
+    if (!agendaId) {
+      throw httpError(400, 'Se requiere id o (ingeniero, anio, semana) de la agenda');
+    }
+
+    const habilitada = Boolean(body.edicion_habilitada);
+    const updated = await db.syncAgendaPermisoEdicion(agendaId, habilitada);
+
+    const agendas = db.cargarAgendas();
+    const idx = agendas.findIndex(
+      (a) =>
+        a.id === agendaId ||
+        (ingeniero && a.ingeniero === ingeniero && Number(a.semana) === semana && Number(a.anio) === anio)
+    );
+    if (idx >= 0) {
+      agendas[idx] = {
+        ...agendas[idx],
+        edicion_habilitada: habilitada,
+        updated_at: updated?.updated_at || new Date().toISOString(),
+      };
+      db.guardarAgendas(agendas);
+    }
+
+    return {
+      ok: true,
+      id: agendaId,
+      edicion_habilitada: habilitada,
+      agenda: updated || (idx >= 0 ? agendas[idx] : null),
+    };
   },
 
   /** Elimina una agenda semanal guardada */

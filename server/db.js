@@ -522,6 +522,9 @@ export async function syncAgendaUpsert(a) {
       fuente: a.fuente || 'combinado',
       incluir_domingo: Boolean(a.incluir_domingo),
       incluir_admin_sabado: a.incluir_admin_sabado !== false,
+      ...(typeof a.edicion_habilitada === 'boolean'
+        ? { edicion_habilitada: a.edicion_habilitada }
+        : {}),
       dias: Array.isArray(a.dias) ? a.dias : [],
       ...stats,
       updated_at: new Date().toISOString(),
@@ -629,6 +632,29 @@ export async function syncAgendaActividadPatch(id, patch) {
     return data;
   } catch (err) {
     console.error('[Supabase Sync] Error en syncAgendaActividadPatch:', err.message);
+    return null;
+  }
+}
+
+export async function syncAgendaPermisoEdicion(agendaId, edicionHabilitada) {
+  if (!supabaseServer || !agendaId) return null;
+  try {
+    const { data, error } = await supabaseServer
+      .from('agendas_semanales')
+      .update({
+        edicion_habilitada: Boolean(edicionHabilitada),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', agendaId)
+      .select('*')
+      .maybeSingle();
+    if (error) {
+      console.error('[Supabase Sync] Error en syncAgendaPermisoEdicion:', error.message);
+      return null;
+    }
+    return data;
+  } catch (err) {
+    console.error('[Supabase Sync] Error en syncAgendaPermisoEdicion:', err.message);
     return null;
   }
 }
