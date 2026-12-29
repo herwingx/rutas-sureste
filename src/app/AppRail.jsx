@@ -103,33 +103,6 @@ export function AppRail({
     return btn;
   };
 
-  const renderUtilBtn = ({ label, icon: Icon, onClick }) => {
-    const btn = (
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={onClick}
-        aria-label={collapsed ? label : undefined}
-        className={cn(
-          'h-8 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          collapsed && 'justify-center px-0'
-        )}
-      >
-        <Icon weight="regular" className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!collapsed && <span className="truncate">{label}</span>}
-      </Button>
-    );
-
-    if (collapsed) {
-      return (
-        <ActionTooltip label={label} side="right">
-          {btn}
-        </ActionTooltip>
-      );
-    }
-    return btn;
-  };
-
   return (
     <aside
       aria-label="Navegación principal"
@@ -180,28 +153,6 @@ export function AppRail({
           </div>
         )}
       </nav>
-
-      {/* Utilidades inferiores (estilo dashboard-01: Ajustes, Tema, Atajos) */}
-      <div className="shrink-0 px-2.5 py-2 space-y-0.5">
-        {onOpenSettings &&
-          renderUtilBtn({
-            label: 'Preferencias',
-            icon: GearSix,
-            onClick: onOpenSettings,
-          })}
-        {onToggleTheme &&
-          renderUtilBtn({
-            label: dark ? 'Modo claro' : 'Modo oscuro',
-            icon: dark ? Sun : Moon,
-            onClick: onToggleTheme,
-          })}
-        {onOpenShortcuts &&
-          renderUtilBtn({
-            label: 'Atajos de teclado',
-            icon: Keyboard,
-            onClick: onOpenShortcuts,
-          })}
-      </div>
 
       {/* Pie de usuario estilo dashboard-01 */}
       <div className="shrink-0 border-t border-border/60 p-2">
@@ -269,6 +220,29 @@ export function AppRail({
                 <span>Mi ficha y vehículo</span>
               </Button>
             )}
+            {[
+              onOpenSettings && { label: 'Preferencias', icon: GearSix, onClick: onOpenSettings },
+              onToggleTheme && {
+                label: dark ? 'Modo claro' : 'Modo oscuro',
+                icon: dark ? Sun : Moon,
+                onClick: onToggleTheme,
+              },
+              onOpenShortcuts && { label: 'Atajos de teclado', icon: Keyboard, onClick: onOpenShortcuts },
+            ]
+              .filter(Boolean)
+              .map(({ label, icon: Icon, onClick }) => (
+                <Button
+                  key={label}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={runUserAction(onClick)}
+                  className="w-full justify-start gap-2 h-8 text-xs text-foreground"
+                >
+                  <Icon weight="duotone" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>{label}</span>
+                </Button>
+              ))}
             <Separator className="my-1" />
             {onSignOut && (
               <Button
