@@ -1,11 +1,10 @@
 /**
- * @fileoverview Módulo Web de Agenda Semanal de Actividades (`AgendaModule.jsx`).
+ * @fileoverview Módulo Web-First de Agenda Semanal de Actividades (`AgendaModule.jsx`).
  *
  * Sincroniza automáticamente las tiendas y kilómetros registrados en la Bitácora de Gasolina
  * (`historial` de Anticipo / Comprobación) para construir la agenda semanal de campo,
- * permitiendo capturar la actividad programada, detalle, semáforo de cumplimiento,
- * adicionales/desvíos y el bloque administrativo de sábado, y exportar el Excel oficial
- * (`Agenda Semanal YYYY - SEMANA XX.xlsx`) con los datos reales.
+ * permitiendo asignar múltiples actividades por tienda, detalle, semáforo de cumplimiento,
+ * adicionales/desvíos, bloque administrativo de sábado y seguimiento en vivo del equipo.
  *
  * 100% primitivos shadcn/ui, Mobile-First sin scroll horizontal.
  */
@@ -13,7 +12,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   CalendarCheck,
-  FileXls,
   ArrowsClockwise,
   Plus,
   Trash,
@@ -71,8 +69,11 @@ import {
 import {
   ACTIVIDADES_PROGRAMADAS,
   TAREAS_ADMIN_SABADO,
-  descargarAgendaSemanalExcel,
-} from '@/lib/agenda-excel';
+  getActividadTone,
+  normalizarActividadesItem,
+  formatearActividadesTexto,
+} from '@/lib/agenda-catalog';
+import { ActivityMultiSelect } from './ActivityMultiSelect';
 import {
   cn,
   hoy,
@@ -203,6 +204,7 @@ function extraerParadasDeRuta(ruta, porNombre, regionSoporte, baseDefault) {
     }
 
     const esResguardo = destino.esBase || /^RESGUARDO\b/i.test(destino.nombre || '') || String(destino.eco || '') === '0';
+    const actDefault = esResguardo ? 'OTRA' : 'MANTENIMIENTO PREVENTIVO';
     rows.push({
       id: uid(),
       regionSop: regSop,
@@ -210,7 +212,8 @@ function extraerParadasDeRuta(ruta, porNombre, regionSoporte, baseDefault) {
       eco: esResguardo ? '-' : String(destino.eco || '-'),
       tienda: (destino.nombre || '').toUpperCase(),
       km,
-      actividad: esResguardo ? 'OTRA' : 'MANTENIMIENTO PREVENTIVO',
+      actividad: actDefault,
+      actividades: [actDefault],
       detalle: esResguardo ? (destino.nombre || '').toUpperCase() : '',
       status: 'pendiente',
       comentarios: '',
@@ -255,7 +258,7 @@ function construirSemanaDesdeBitacora({
     const ruta = buscarRutaParaDia(historial, { fecha, ingeniero, fuente });
     const nuevasProg = extraerParadasDeRuta(ruta, porNombre, regionSoporte, baseDefault);
 
-    // Si ya había ediciones del usuario para las mismas tiendas ese día, conservar actividad/detalle/status/comentarios
+    // Si ya había ediciones del usuario para las mismas tiendas ese día, conservar actividades/detalle/status/comentarios
     const prevProg = prev?.programadas || [];
     const mergedProg = nuevasProg.length > 0
       ? nuevasProg.map((row, idx) => {
@@ -263,10 +266,13 @@ function construirSemanaDesdeBitacora({
             prevProg.find((p, pIdx) => p.tienda === row.tienda && pIdx === idx) ||
             prevProg.find((p) => p.tienda === row.tienda);
           if (!match) return row;
+          const actsPrev = normalizarActividadesItem(match);
+          const actsFinal = actsPrev.length > 0 ? actsPrev : row.actividades;
           return {
             ...row,
             id: match.id || row.id,
-            actividad: match.actividad || row.actividad,
+            actividades: actsFinal,
+            actividad: formatearActividadesTexto(actsFinal),
             detalle: match.detalle ?? row.detalle,
             status: match.status || row.status,
             comentarios: match.comentarios ?? row.comentarios,
@@ -439,28 +445,23 @@ function AgendaItemRow({
         </div>
       </div>
 
-      {/* Controles principales: Actividad programada + Detalle */}
-      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-12">
-        <div className="sm:col-span-5">
-          <Label className="sr-only">Actividad programada</Label>
-          <Select
-            value={ACTIVIDADES_PROGRAMADAS.includes(item.actividad) ? item.actividad : 'OTRA'}
-            onValueChange={(val) => onUpdate({ actividad: val })}
-          >
-            <SelectTrigger className="h-9 text-xs">
-              <SelectValue placeholder="Actividad programada" />
-            </SelectTrigger>
-            <SelectContent>
-              {ACTIVIDADES_PROGRAMADAS.map((act) => (
-                <SelectItem key={act} value={act} className="text-xs">
-                  {act}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {/* Controles principales: Actividades múltiples + Detalle */}
+      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-start">
+        <div className="sm:col-span-6">
+          <Label className="sr-only">Actividades programadas</Label>
+          <ActivityMultiSelect
+            value={normalizarActividadesItem(item)}
+            onChange={(lista) =>
+              onUpdate({
+                actividades: lista,
+                actividad: formatearActividadesTexto(lista),
+              })
+            }
+            placeholder="Seleccionar actividades..."
+          />
         </div>
 
-        <div className="sm:col-span-7">
+        <div className="sm:col-span-6">
           <Label className="sr-only">Detalle</Label>
           <Input
             type="text"
@@ -524,7 +525,7 @@ export function AgendaModule({
   const [vistaTodaSemana, setVistaTodaSemana] = useState(false);
   const [subVista, setSubVista] = useState('mi_agenda'); // 'mi_agenda' | 'equipo'
   const [filtroStatusEquipo, setFiltroStatusEquipo] = useState('todos');
-  const [exportando, setExportando] = useState(false);
+  const [filtroActividadEquipo, setFiltroActividadEquipo] = useState('todas');
   const [agendasNube, setAgendasNube] = useState([]);
   const [cargandoNube, setCargandoNube] = useState(true);
   const [guardandoNube, setGuardandoNube] = useState(false);
@@ -543,7 +544,7 @@ export function AgendaModule({
     eco: '-',
     regionOpe: '',
     km: '0',
-    actividad: 'MANTENIMIENTO PREVENTIVO',
+    actividades: ['MANTENIMIENTO PREVENTIVO'],
     detalle: '',
   });
 
@@ -991,7 +992,7 @@ export function AgendaModule({
       eco: '-',
       regionOpe: regionSoporte,
       km: '0',
-      actividad: seccion === 'adicionales' ? 'ATENCION DE INCIDENCIA' : 'MANTENIMIENTO PREVENTIVO',
+      actividades: [seccion === 'adicionales' ? 'ATENCION DE INCIDENCIA' : 'MANTENIMIENTO PREVENTIVO'],
       detalle: '',
     });
     setAddModal({ open: true, diaIdx, seccion });
@@ -1016,6 +1017,9 @@ export function AgendaModule({
       toast?.('Escribe el nombre de la tienda o punto de visita', 'error');
       return;
     }
+    const actsSel = Array.isArray(addForm.actividades) && addForm.actividades.length > 0
+      ? addForm.actividades
+      : ['OTRA'];
     const nuevo = {
       id: uid(),
       regionSop: regionSoporte,
@@ -1023,7 +1027,8 @@ export function AgendaModule({
       eco: addForm.eco.trim() || '-',
       tienda: nombre,
       km: addForm.km === '' ? 0 : addForm.km,
-      actividad: addForm.actividad || 'OTRA',
+      actividades: actsSel,
+      actividad: formatearActividadesTexto(actsSel),
       detalle: addForm.detalle.trim(),
       status: 'pendiente',
       comentarios: '',
@@ -1041,28 +1046,6 @@ export function AgendaModule({
     toast?.(`Agregado a ${addModal.seccion === 'adicionales' ? 'Adicionales y Desvíos' : 'Agenda programada'}`);
   };
 
-  const handleDescargarExcel = async () => {
-    setExportando(true);
-    try {
-      if (cambiosSinGuardar || !ultimoGuardado) {
-        await guardarEnNube({ silencioso: true });
-      }
-      await descargarAgendaSemanalExcel({
-        ingenieroNombre: ingenieroSel || perfilActivo?.nombre || 'INGENIERO',
-        regionSoporte,
-        semana: semanaInfo.semana,
-        anio: semanaInfo.anio,
-        dias: diasVisibles,
-      });
-      toast?.(`Descargado: Agenda Semanal ${semanaInfo.anio} - SEMANA ${semanaInfo.semana}.xlsx`);
-    } catch (err) {
-      console.error(err);
-      toast?.(`Error al generar Excel: ${err.message}`, 'error');
-    } finally {
-      setExportando(false);
-    }
-  };
-
   const handleCopiarResumen = async () => {
     const lines = [
       `📅 *AGENDA SEMANAL — SEMANA ${semanaInfo.semana}* (${semanaInfo.anio})`,
@@ -1077,14 +1060,16 @@ export function AgendaModule({
       lines.push(`*${d.largo.toUpperCase()} ${formatearFechaCorta(d.fecha).toUpperCase()}*`);
       prog.forEach((p, idx) => {
         const ecoStr = p.eco && p.eco !== '-' && p.eco !== 'N/A' ? ` [ECO ${p.eco}]` : '';
+        const actsTxt = formatearActividadesTexto(normalizarActividadesItem(p));
         const det = p.detalle ? ` — ${p.detalle}` : '';
-        lines.push(`  ${idx + 1}. ${p.tienda}${ecoStr} (${p.km} km) · ${p.actividad}${det}`);
+        lines.push(`  ${idx + 1}. ${p.tienda}${ecoStr} (${p.km} km) · ${actsTxt}${det}`);
       });
       if (add.length) {
         lines.push('  _Adicionales / Desvíos:_');
         add.forEach((p) => {
+          const actsTxt = formatearActividadesTexto(normalizarActividadesItem(p));
           const det = p.detalle ? ` — ${p.detalle}` : '';
-          lines.push(`  • ${p.tienda} (${p.km} km) · ${p.actividad}${det}`);
+          lines.push(`  • ${p.tienda} (${p.km} km) · ${actsTxt}${det}`);
         });
       }
       lines.push('');
@@ -1338,38 +1323,11 @@ export function AgendaModule({
             </Badge>
           </div>
           <TypographyMuted className="text-xs mt-1">
-            Sincroniza las tiendas de tu Bitácora de Gasolina, define las actividades y descarga el Excel oficial.
+            Sincroniza las tiendas de tu Bitácora, asigna múltiples actividades por sucursal y lleva seguimiento en vivo con tu equipo.
           </TypographyMuted>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant={cambiosSinGuardar ? 'secondary' : 'outline'}
-            size="sm"
-            disabled={guardandoNube || cargandoNube}
-            onClick={() => guardarEnNube({ silencioso: false })}
-            className={cn(
-              'gap-1.5 text-xs',
-              cambiosSinGuardar && 'ring-1 ring-primary/40 font-semibold'
-            )}
-          >
-            {guardandoNube ? (
-              <ArrowsClockwise className="h-4 w-4 animate-spin" />
-            ) : ultimoGuardado && !cambiosSinGuardar ? (
-              <CloudCheck weight="duotone" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            ) : (
-              <FloppyDiskBack weight="duotone" className="h-4 w-4" />
-            )}
-            <span>
-              {guardandoNube
-                ? 'Guardando...'
-                : ultimoGuardado && !cambiosSinGuardar
-                  ? 'Guardado'
-                  : 'Guardar en nube'}
-            </span>
-          </Button>
-
           <Button
             type="button"
             variant="outline"
@@ -1384,13 +1342,29 @@ export function AgendaModule({
 
           <Button
             type="button"
+            variant={cambiosSinGuardar ? 'default' : 'secondary'}
             size="sm"
-            disabled={exportando}
-            onClick={handleDescargarExcel}
-            className="gap-1.5 text-xs font-semibold shadow-xs"
+            disabled={guardandoNube || cargandoNube}
+            onClick={() => guardarEnNube({ silencioso: false })}
+            className={cn(
+              'gap-1.5 text-xs font-semibold',
+              cambiosSinGuardar && 'shadow-xs'
+            )}
           >
-            <FileXls weight="duotone" className="h-4 w-4" />
-            {exportando ? 'Generando...' : `Descargar Excel (Sem ${semanaInfo.semana})`}
+            {guardandoNube ? (
+              <ArrowsClockwise className="h-4 w-4 animate-spin" />
+            ) : ultimoGuardado && !cambiosSinGuardar ? (
+              <CloudCheck weight="duotone" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <FloppyDiskBack weight="duotone" className="h-4 w-4" />
+            )}
+            <span>
+              {guardandoNube
+                ? 'Guardando...'
+                : ultimoGuardado && !cambiosSinGuardar
+                  ? 'Guardado en nube'
+                  : 'Guardar cambios'}
+            </span>
           </Button>
         </div>
       </div>
@@ -1574,6 +1548,19 @@ export function AgendaModule({
                   {f.label}
                 </Button>
               ))}
+              <Select value={filtroActividadEquipo} onValueChange={setFiltroActividadEquipo}>
+                <SelectTrigger className="h-7 w-44 text-[11px]">
+                  <SelectValue placeholder="Actividad" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todas" className="text-xs">Todas las actividades</SelectItem>
+                  {ACTIVIDADES_PROGRAMADAS.map((act) => (
+                    <SelectItem key={act} value={act} className="text-xs">
+                      {act}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
         </div>
@@ -1657,20 +1644,26 @@ export function AgendaModule({
                       ...(d.programadas || []).map((p) => ({ ...p, fecha: d.fecha, seccion: 'programada' })),
                       ...(d.adicionales || []).map((p) => ({ ...p, fecha: d.fecha, seccion: 'adicional' })),
                     ]);
-                const filtradas = filtroStatusEquipo === 'todos'
-                  ? acts
-                  : acts.filter((a) => (a.status || 'pendiente') === filtroStatusEquipo);
+                const filtradas = acts.filter((a) => {
+                  const okStatus =
+                    filtroStatusEquipo === 'todos' || (a.status || 'pendiente') === filtroStatusEquipo;
+                  if (!okStatus) return false;
+                  if (filtroActividadEquipo === 'todas') return true;
+                  return normalizarActividadesItem(a).includes(filtroActividadEquipo);
+                });
                 const totalComp = Number(ag.total_completas || 0);
                 const totalInc = Number(ag.total_incompletas || 0);
                 const totalNo = Number(ag.total_no_realizadas || 0);
                 const totalPend = Number(ag.total_pendientes || 0);
+                const totalTodas = totalComp + totalInc + totalNo + totalPend;
                 const totalEval = totalComp + totalInc + totalNo;
                 const pct = totalEval > 0 ? Math.round((totalComp / totalEval) * 100) : 0;
+                const pctAvance = totalTodas > 0 ? Math.round((totalComp / totalTodas) * 100) : 0;
 
                 return (
                   <Card key={ag.id} className="overflow-hidden border-border/80">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-4 py-3">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-semibold text-foreground">{ag.ingeniero}</span>
                           <Badge variant="outline" className="text-[11px]">{ag.region_soporte}</Badge>
@@ -1678,7 +1671,7 @@ export function AgendaModule({
                             {ag.total_visitas || acts.length} visitas · {ag.total_km || 0} km
                           </Badge>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] tabular-nums">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[11px] tabular-nums">
                           <span className="text-emerald-700 dark:text-emerald-400 font-medium">✅ {totalComp}</span>
                           <span className="text-amber-700 dark:text-amber-400 font-medium">⚠️ {totalInc}</span>
                           <span className="text-rose-700 dark:text-rose-400 font-medium">❌ {totalNo}</span>
@@ -1689,6 +1682,19 @@ export function AgendaModule({
                             </Badge>
                           )}
                         </div>
+                        {totalTodas > 0 && (
+                          <div className="mt-2 flex items-center gap-2 max-w-xs">
+                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-emerald-500 transition-all"
+                                style={{ width: `${pctAvance}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                              {totalComp}/{totalTodas}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -1706,25 +1712,6 @@ export function AgendaModule({
                             Ver / Editar
                           </Button>
                         )}
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="xs"
-                          className="h-7 text-[11px] gap-1"
-                          onClick={async () => {
-                            await descargarAgendaSemanalExcel({
-                              ingenieroNombre: ag.ingeniero,
-                              regionSoporte: ag.region_soporte || 'TUXTLA',
-                              semana: ag.semana,
-                              anio: ag.anio,
-                              dias: ag.incluir_domingo ? ag.dias : (ag.dias || []).slice(0, 6),
-                            });
-                            toast?.(`Excel descargado: ${ag.ingeniero}`);
-                          }}
-                        >
-                          <FileXls className="h-3.5 w-3.5" />
-                          Excel
-                        </Button>
                       </div>
                     </div>
 
@@ -1738,6 +1725,7 @@ export function AgendaModule({
                           {filtradas.map((act, i) => {
                             const stOpt = STATUS_OPTIONS.find((s) => s.value === (act.status || 'pendiente')) || STATUS_OPTIONS[0];
                             const StIcon = stOpt.icon;
+                            const listaActs = normalizarActividadesItem(act);
                             return (
                               <div
                                 key={act.id || `${ag.id}-${i}`}
@@ -1762,9 +1750,25 @@ export function AgendaModule({
                                       </Badge>
                                     )}
                                   </div>
-                                  <div className="mt-0.5 text-[11px] text-muted-foreground truncate">
-                                    {act.actividad}{act.detalle ? ` · ${act.detalle}` : ''}
+                                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                    {listaActs.map((nombreAct) => (
+                                      <Badge
+                                        key={nombreAct}
+                                        variant="outline"
+                                        className={cn(
+                                          'h-4 px-1.5 py-0 text-[10px] font-medium',
+                                          getActividadTone(nombreAct)
+                                        )}
+                                      >
+                                        {nombreAct}
+                                      </Badge>
+                                    ))}
                                   </div>
+                                  {act.detalle && (
+                                    <div className="mt-1 text-[11px] text-muted-foreground line-clamp-2">
+                                      {act.detalle}
+                                    </div>
+                                  )}
                                   {act.comentarios && (
                                     <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
                                       💬 {act.comentarios}
@@ -1870,7 +1874,7 @@ export function AgendaModule({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-              <div className="sm:col-span-5 space-y-1.5">
+              <div className="sm:col-span-8 space-y-1.5">
                 <Label className="text-xs">Región Operativa</Label>
                 <Input
                   type="text"
@@ -1880,7 +1884,7 @@ export function AgendaModule({
                   className="text-base sm:text-sm"
                 />
               </div>
-              <div className="sm:col-span-3 space-y-1.5">
+              <div className="sm:col-span-4 space-y-1.5">
                 <Label className="text-xs">KM</Label>
                 <Input
                   type="text"
@@ -1891,24 +1895,15 @@ export function AgendaModule({
                   className="text-base sm:text-sm font-mono"
                 />
               </div>
-              <div className="sm:col-span-4 space-y-1.5">
-                <Label className="text-xs">Actividad</Label>
-                <Select
-                  value={addForm.actividad}
-                  onValueChange={(val) => setAddForm((f) => ({ ...f, actividad: val }))}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ACTIVIDADES_PROGRAMADAS.map((act) => (
-                      <SelectItem key={act} value={act} className="text-xs">
-                        {act}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Actividades (puedes elegir varias)</Label>
+              <ActivityMultiSelect
+                value={addForm.actividades}
+                onChange={(lista) => setAddForm((f) => ({ ...f, actividades: lista }))}
+                placeholder="Selecciona una o más actividades..."
+              />
             </div>
 
             <div className="space-y-1.5">
