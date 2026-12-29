@@ -215,7 +215,7 @@ export function MobileNavDrawer({
                 onClick={() => runAction(onOpenSettings)}
               >
                 <GearSix weight="duotone" className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate">Ajustes</span>
+                <span className="truncate">Preferencias</span>
               </Button>
             )}
             {onSignOut && (
