@@ -450,6 +450,18 @@ export function aplanarDiasAActividades(agenda) {
     }
     contarStatus(statusVal);
 
+    const listaAct = Array.isArray(it.actividades)
+      ? it.actividades.map((a) => String(a || '').trim().toUpperCase()).filter((a) => a && a !== '-')
+      : String(it.actividad || '')
+          .split(/\s*\+\s*/)
+          .map((a) => a.trim().toUpperCase())
+          .filter((a) => a && a !== '-');
+    const actividadesUnicas = Array.from(new Set(listaAct));
+    const actividadResumen =
+      actividadesUnicas.length > 0
+        ? actividadesUnicas.join(' + ')
+        : String(it.actividad || 'OTRA').trim().toUpperCase();
+
     rows.push({
       id: it.id || `${agendaId}_${dia.fecha}_${seccion}_${orden}`,
       agenda_id: agendaId,
@@ -466,7 +478,8 @@ export function aplanarDiasAActividades(agenda) {
       tienda: String(it.tienda || '').trim().toUpperCase(),
       km: numKm,
       km_texto: kmTexto,
-      actividad: String(it.actividad || 'OTRA').trim().toUpperCase(),
+      actividad: actividadResumen,
+      actividades: actividadesUnicas,
       detalle: String(it.detalle || '').trim(),
       status: statusVal,
       comentarios: String(it.comentarios || '').trim(),
@@ -551,7 +564,15 @@ export async function syncAgendaActividadPatch(id, patch) {
     if (patch.status && ['pendiente', 'completo', 'incompleto', 'no_realizado'].includes(patch.status)) {
       allowed.status = patch.status;
     }
-    if (patch.actividad !== undefined) allowed.actividad = String(patch.actividad).trim().toUpperCase();
+    if (Array.isArray(patch.actividades)) {
+      const limpias = Array.from(
+        new Set(patch.actividades.map((a) => String(a || '').trim().toUpperCase()).filter((a) => a && a !== '-'))
+      );
+      allowed.actividades = limpias;
+      allowed.actividad = limpias.length > 0 ? limpias.join(' + ') : 'OTRA';
+    } else if (patch.actividad !== undefined) {
+      allowed.actividad = String(patch.actividad).trim().toUpperCase();
+    }
     if (patch.detalle !== undefined) allowed.detalle = String(patch.detalle).trim();
     if (patch.comentarios !== undefined) allowed.comentarios = String(patch.comentarios).trim();
     if (patch.seccion && ['programada', 'adicional', 'admin_sabado'].includes(patch.seccion)) {
