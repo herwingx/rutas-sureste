@@ -41,19 +41,19 @@ export function AppRail({
           'group relative h-9 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-medium',
           collapsed && 'justify-center px-0',
           isActive
-            ? 'bg-primary/12 text-primary font-semibold shadow-2xs ring-1 ring-primary/25 hover:bg-primary/15 hover:text-primary'
-            : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground'
+            ? 'bg-accent text-foreground font-semibold shadow-2xs hover:bg-accent hover:text-foreground'
+            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
         )}
       >
         {isActive && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r-full bg-primary"
+            className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-foreground"
           />
         )}
         <Icon
           weight={isActive ? 'fill' : 'duotone'}
-          className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}
+          className={cn('h-4 w-4 shrink-0', isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground')}
           aria-hidden="true"
         />
         {!collapsed && <span className="truncate">{label}</span>}
