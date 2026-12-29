@@ -11,7 +11,6 @@
 
 import { useState } from 'react';
 import {
-  PlusCircle,
   GearSix,
   Sun,
   Moon,
@@ -48,7 +47,6 @@ export function AppRail({
   email = '',
   perfilCompleto = true,
   dark = false,
-  onQuickAction,
   onToggleTheme,
   onOpenProfile,
   onOpenSettings,
@@ -87,7 +85,7 @@ export function AppRail({
           weight={isActive ? 'fill' : 'regular'}
           className={cn(
             'h-4 w-4 shrink-0',
-            isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
+            isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
           )}
           aria-hidden="true"
         />
@@ -136,7 +134,7 @@ export function AppRail({
     <aside
       aria-label="Navegación principal"
       className={cn(
-        'hidden lg:flex flex-col shrink-0 bg-muted/35 dark:bg-[#0d0d0f] transition-[width] duration-200 select-none z-20',
+        'hidden lg:flex flex-col shrink-0 bg-card/45 transition-[width] duration-200 select-none z-20',
         collapsed ? 'w-[60px]' : 'w-[232px]'
       )}
     >
@@ -159,37 +157,6 @@ export function AppRail({
           </div>
         )}
       </div>
-
-      {/* Acción rápida primaria (Quick Create de dashboard-01) */}
-      {onQuickAction && (
-        <div className="px-2.5 pb-2">
-          {collapsed ? (
-            <ActionTooltip label="Bitácora Semanal" side="right">
-              <Button
-                type="button"
-                variant="default"
-                size="icon-sm"
-                onClick={onQuickAction}
-                className="h-8 w-full rounded-lg"
-                aria-label="Generar Bitácora Semanal"
-              >
-                <PlusCircle weight="fill" className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </ActionTooltip>
-          ) : (
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              onClick={onQuickAction}
-              className="h-8 w-full justify-start gap-2 rounded-lg px-2.5 text-xs font-semibold"
-            >
-              <PlusCircle weight="fill" className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">Bitácora Semanal</span>
-            </Button>
-          )}
-        </div>
-      )}
 
       {/* Grupos de navegación */}
       <nav aria-label="Módulos" className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-1 space-y-4">

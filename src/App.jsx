@@ -1894,7 +1894,7 @@ export default function App() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="fixed inset-0 flex h-dvh w-full overflow-hidden bg-background lg:bg-muted/35 lg:dark:bg-[#0d0d0f] text-foreground">
+      <div className="fixed inset-0 flex h-dvh w-full overflow-hidden bg-background lg:bg-card/45 text-foreground">
         {/* ================= SIDEBAR DASHBOARD-01 (SOLO ESCRITORIO lg+) ================= */}
         <AppRail
           items={navVisible({ isAdmin, mobile: false })}
@@ -1910,10 +1910,6 @@ export default function App() {
           email={userSession.email}
           perfilCompleto={perfilCompleto}
           dark={dark}
-          onQuickAction={() => {
-            setBitacoraModalDefaultTab('ambas');
-            setBitacoraModalOpen(true);
-          }}
           onToggleTheme={() => setDark((d) => !d)}
           onOpenProfile={() => {
             setIsOnboardingMode(false);

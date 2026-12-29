@@ -8,7 +8,7 @@
  */
 
 import { useMemo } from 'react';
-import { areaY, barX, barY, defineChart, group, lineY, ruleY } from '@tanstack/charts';
+import { areaY, barX, barY, defineChart, dot, group, lineY, ruleY } from '@tanstack/charts';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal';
@@ -24,7 +24,7 @@ function formatMXNK(v) {
 }
 
 /**
- * Gráfica Hero estilo shadcn `dashboard-01`: Área suave dual (Anticipo vs Comprobación Real).
+ * Gráfica Hero estilo shadcn `dashboard-01`: Área dual (Anticipo vs Comprobación Real).
  * Cuando solo hay 1 semana en el rango, cae automáticamente a barras agrupadas para mantener claridad.
  */
 export function GraficaAreaConciliacion({ serieSemanal = [] }) {
@@ -63,8 +63,7 @@ export function GraficaAreaConciliacion({ serieSemanal = [] }) {
             z: 'serie',
             color: 'serie',
             key: 'id',
-            curve: 'monotone-x',
-            fillOpacity: 0.24,
+            fillOpacity: 0.22,
           }),
           lineY(filas, {
             x: 'semana',
@@ -72,8 +71,15 @@ export function GraficaAreaConciliacion({ serieSemanal = [] }) {
             z: 'serie',
             color: 'serie',
             key: 'id',
-            curve: 'monotone-x',
             strokeWidth: 2.25,
+          }),
+          dot(filas, {
+            x: 'semana',
+            y: 'monto',
+            z: 'serie',
+            color: 'serie',
+            key: 'id',
+            r: 3.5,
           }),
         ],
         scales: {
