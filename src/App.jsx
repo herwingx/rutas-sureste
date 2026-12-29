@@ -1956,7 +1956,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="hidden lg:flex items-center gap-2 shrink-0">
               <AccountMenu
                 email={userSession.email}
                 nombre={perfilActivo?.nombre || ingenieroActivo}

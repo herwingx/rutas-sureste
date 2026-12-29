@@ -39,6 +39,8 @@ import {
   ArrowRight,
   Lightning,
   NavigationArrow,
+  SlidersHorizontal,
+  DotsThree,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -49,6 +51,8 @@ import { Label } from '@/components/ui/label';
 import { Kbd } from '@/components/ui/kbd';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Separator } from '@/components/ui/separator';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import {
   Dialog,
   DialogContent,
@@ -550,11 +554,98 @@ export function RouteBuilderTab({
                 onSelectDay?.(fecha);
               }}
             />
+
+            {/* Popover compacto de ciclo semanal en móvil (ahorra una fila completa) */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Opciones de ciclo semanal"
+                  title={`Semana ${semanaInfo.semana} · Configurar ciclo`}
+                  className="sm:hidden h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                  <SlidersHorizontal weight="duotone" className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-foreground">Ciclo semanal</span>
+                  <Badge variant="secondary" className="font-mono text-[11px]">
+                    Sem. {semanaInfo.semana}
+                  </Badge>
+                </div>
+                {modoOperativo === 'comprobacion' ? (
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { id: 'lun_dom', label: 'Lun–Dom' },
+                      { id: 'dom_sab', label: 'Dom–Sáb' },
+                      { id: 'sab_sab', label: 'Sáb–Sáb' },
+                    ].map((opt) => {
+                      const activo =
+                        varianteComprobacion === opt.id ||
+                        (opt.id === 'sab_sab' && varianteComprobacion === 'sab_vie');
+                      return (
+                        <Button
+                          key={opt.id}
+                          type="button"
+                          size="xs"
+                          variant={activo ? 'default' : 'outline'}
+                          onClick={() => handleCambiarVarianteComprobacion(opt.id)}
+                          className="h-8 text-[11px]"
+                        >
+                          {opt.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-1">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant={varianteAnticipo === 'ciclo_neto' ? 'default' : 'outline'}
+                        onClick={() => handleCambiarVarianteAnticipo('ciclo_neto')}
+                        className="h-8 text-[11px]"
+                      >
+                        Mar–Lun
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant={varianteAnticipo === 'semana_natural' ? 'default' : 'outline'}
+                        onClick={() => handleCambiarVarianteAnticipo('semana_natural')}
+                        className="h-8 text-[11px]"
+                      >
+                        Lun–Dom
+                      </Button>
+                    </div>
+                    {varianteAnticipo === 'ciclo_neto' && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={handleToggleLunesOlvido}
+                        className={cn(
+                          'w-full h-8 text-[11px]',
+                          incluirLunesOlvido &&
+                            'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold'
+                        )}
+                      >
+                        {incluirLunesOlvido ? '✓ Incluir Lunes actual' : '+ Incluir Lunes actual'}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
           </div>
 
-          {/* Opciones de periodo exclusivas de Anticipo */}
+          {/* Opciones de periodo exclusivas de Anticipo (inline en sm+) */}
           {modoOperativo === 'anticipo' && (
-            <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-border/50 text-[11px]">
+            <div className="hidden sm:flex items-center justify-between gap-1.5 pt-1 border-t border-border/50 text-[11px]">
               <div className="inline-flex items-center gap-0.5 bg-muted p-0.5 rounded-md border border-border/60">
                 <Button
                   type="button"
@@ -563,7 +654,7 @@ export function RouteBuilderTab({
                   aria-pressed={varianteAnticipo === 'ciclo_neto'}
                   onClick={() => handleCambiarVarianteAnticipo('ciclo_neto')}
                   className={cn(
-                    'h-6 pointer-coarse:min-h-8 px-2 text-[11px]',
+                    'h-6 px-2 text-[11px]',
                     varianteAnticipo === 'ciclo_neto' &&
                       'bg-card text-foreground font-semibold shadow-2xs hover:bg-card'
                   )}
@@ -577,7 +668,7 @@ export function RouteBuilderTab({
                   aria-pressed={varianteAnticipo === 'semana_natural'}
                   onClick={() => handleCambiarVarianteAnticipo('semana_natural')}
                   className={cn(
-                    'h-6 pointer-coarse:min-h-8 px-2 text-[11px]',
+                    'h-6 px-2 text-[11px]',
                     varianteAnticipo === 'semana_natural' &&
                       'bg-card text-foreground font-semibold shadow-2xs hover:bg-card'
                   )}
@@ -594,7 +685,7 @@ export function RouteBuilderTab({
                   aria-pressed={incluirLunesOlvido}
                   onClick={handleToggleLunesOlvido}
                   className={cn(
-                    'h-6 pointer-coarse:min-h-8 px-2 text-[11px] shrink-0',
+                    'h-6 px-2 text-[11px] shrink-0',
                     incluirLunesOlvido
                       ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-500/20'
                       : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
@@ -606,9 +697,9 @@ export function RouteBuilderTab({
             </div>
           )}
 
-          {/* Selector de inicio de semana para Comprobación (Lun–Dom, Dom–Sáb, Sáb–Vie) */}
+          {/* Selector de inicio de semana para Comprobación (inline en sm+) */}
           {modoOperativo === 'comprobacion' && (
-            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+            <div className="hidden sm:flex items-center justify-between gap-1.5 flex-wrap">
               <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted/70 p-0.5 border border-border/60">
                 {[
                   { id: 'lun_dom', label: 'Lun–Dom' },
@@ -627,7 +718,7 @@ export function RouteBuilderTab({
                       aria-pressed={activo}
                       onClick={() => handleCambiarVarianteComprobacion(opt.id)}
                       className={cn(
-                        'h-6 pointer-coarse:min-h-8 px-2 text-[11px]',
+                        'h-6 px-2 text-[11px]',
                         activo && 'bg-card text-foreground font-semibold shadow-2xs hover:bg-card'
                       )}
                     >
@@ -690,7 +781,7 @@ export function RouteBuilderTab({
           </div>
         </Card>
 
-        {/* Banner de importación rápida de Anticipo -> Comprobación (día o semana completa) */}
+        {/* Banner compacto de importación rápida de Anticipo -> Comprobación (1 línea en móvil) */}
         {(() => {
           const diasClonables =
             modoOperativo === 'comprobacion'
@@ -703,25 +794,39 @@ export function RouteBuilderTab({
               : [];
           if (!anticipoDisponibleParaImportar && diasClonables.length === 0) return null;
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <Lightning weight="fill" className="h-4 w-4 shrink-0 text-amber-500" />
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Lightning weight="fill" className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
                 <span className="truncate font-medium">
-                  {anticipoDisponibleParaImportar
-                    ? `Anticipo (${anticipoDisponibleParaImportar.paradas.length} tiendas · ${anticipoDisponibleParaImportar.totalKm} km)`
-                    : `${diasClonables.length} día${diasClonables.length === 1 ? '' : 's'} de Anticipo por pasar a Comprobación`}
+                  {anticipoDisponibleParaImportar ? (
+                    <>
+                      <span className="sm:hidden">Anticipo ({anticipoDisponibleParaImportar.paradas.length} tdas)</span>
+                      <span className="hidden sm:inline">
+                        Anticipo ({anticipoDisponibleParaImportar.paradas.length} tiendas · {anticipoDisponibleParaImportar.totalKm} km)
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">
+                        {diasClonables.length}d de Anticipo por pasar
+                      </span>
+                      <span className="hidden sm:inline">
+                        {diasClonables.length} día{diasClonables.length === 1 ? '' : 's'} de Anticipo por pasar a Comprobación
+                      </span>
+                    </>
+                  )}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {anticipoDisponibleParaImportar && (
                   <Button
                     type="button"
                     size="xs"
                     variant="outline"
-                    className="border-amber-500/40 bg-card hover:bg-amber-500/20 text-[11px] h-6 px-2"
+                    className="border-amber-500/40 bg-card hover:bg-amber-500/20 text-[11px] h-7 px-2"
                     onClick={() => onCopyAnticipo?.(ruta.fecha)}
                   >
-                    Cargar día
+                    Cargar
                   </Button>
                 )}
                 {diasClonables.length >= 2 && (
@@ -729,10 +834,10 @@ export function RouteBuilderTab({
                     type="button"
                     size="xs"
                     variant="default"
-                    className="bg-amber-600 hover:bg-amber-700 text-white text-[11px] h-6 px-2"
+                    className="bg-amber-600 hover:bg-amber-700 text-white text-[11px] h-7 px-2.5 font-semibold"
                     onClick={() => onCloneWeekAnticipo?.(diasClonables)}
                   >
-                    Clonar semana ({diasClonables.length}d)
+                    Clonar ({diasClonables.length}d)
                   </Button>
                 )}
               </div>
@@ -787,8 +892,8 @@ export function RouteBuilderTab({
                   onMutateRuta((r) => ({ ...r, paradas: r.paradas.slice(0, -1) }));
                 }
               }}
-              placeholder="Buscar sucursal, ECO o pegar coordenadas…"
-              className="pl-9 pr-20 rounded-xl bg-card"
+              placeholder="Buscar tienda, ECO o coord…"
+              className="pl-9 pr-20 rounded-xl bg-card text-base sm:text-sm"
             />
             <div className="absolute right-2 flex items-center gap-1">
               <ActionTooltip label="Pegar lista de tiendas desde Excel o texto">
@@ -895,9 +1000,9 @@ export function RouteBuilderTab({
         </div>
 
         {/* Barra compacta de Base (Salida/Regreso) + Herramientas de Ruta */}
-        <div className="flex items-center justify-between gap-1.5 px-0.5 min-w-0 overflow-x-auto scrollbar-none">
+        <div className="flex items-center justify-between gap-1.5 px-0.5 min-w-0">
           {baseTienda ? (
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <ActionTooltip label={`Incluir salida desde ${baseTienda.nombre}`}>
                 <Button
                   type="button"
@@ -905,7 +1010,7 @@ export function RouteBuilderTab({
                   variant="outline"
                   onClick={() => onMutateRuta((r) => ({ ...r, baseInicio: !r.baseInicio }))}
                   className={cn(
-                    'h-7 pointer-coarse:min-h-8 px-2 text-[11px] shrink-0',
+                    'h-8 sm:h-7 px-2.5 sm:px-2 text-xs sm:text-[11px] shrink-0',
                     ruta.baseInicio
                       ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
                       : 'border-border bg-card/60 text-muted-foreground line-through opacity-70'
@@ -923,7 +1028,7 @@ export function RouteBuilderTab({
                   variant="outline"
                   onClick={() => onMutateRuta((r) => ({ ...r, baseFin: !r.baseFin }))}
                   className={cn(
-                    'h-7 pointer-coarse:min-h-8 px-2 text-[11px] shrink-0',
+                    'h-8 sm:h-7 px-2.5 sm:px-2 text-xs sm:text-[11px] shrink-0',
                     ruta.baseFin
                       ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
                       : 'border-border bg-card/60 text-muted-foreground line-through opacity-70'
@@ -938,15 +1043,125 @@ export function RouteBuilderTab({
             <div />
           )}
 
-          {/* Herramientas rápidas de ruta */}
-          <div className="flex items-center gap-0.5 shrink-0 ml-auto">
+          {/* Herramientas rápidas en móvil: Navegar + Menú Más con etiquetas claras */}
+          <div className="flex sm:hidden items-center gap-1.5 shrink-0 ml-auto">
+            {googleMapsNavUrl && (
+              <Button
+                asChild
+                variant="outline"
+                size="xs"
+                className="h-8 px-2.5 gap-1 text-xs font-medium bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20"
+              >
+                <a href={googleMapsNavUrl} target="_blank" rel="noopener noreferrer" aria-label="Navegar en Google Maps">
+                  <NavigationArrow weight="fill" className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Navegar</span>
+                </a>
+              </Button>
+            )}
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  aria-label="Más herramientas de ruta"
+                  className="h-8 px-2.5 gap-1 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <DotsThree weight="bold" className="h-4 w-4" aria-hidden="true" />
+                  <span>Más</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-56 p-1.5 space-y-0.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={ruta.paradas.length < 3}
+                  onClick={onOptimize}
+                  className="w-full justify-start gap-2.5 h-9 text-xs"
+                >
+                  <CompassTool weight="duotone" className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <span>Optimizar orden</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={ruta.paradas.length < 2}
+                  onClick={() =>
+                    onMutateRuta((r) => ({
+                      ...r,
+                      paradas: [...r.paradas].reverse(),
+                    }))
+                  }
+                  className="w-full justify-start gap-2.5 h-9 text-xs"
+                >
+                  <ArrowsDownUp weight="bold" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Invertir paradas</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!canUndo}
+                  onClick={onUndo}
+                  className="w-full justify-start gap-2.5 h-9 text-xs"
+                >
+                  <ArrowUUpLeft weight="bold" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Deshacer cambio</span>
+                </Button>
+                <Separator className="my-1" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={filasExcel.length === 0}
+                  onClick={onCopyExcel}
+                  className="w-full justify-start gap-2.5 h-9 text-xs"
+                >
+                  <CopySimple weight="duotone" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Copiar para Excel</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={filasExcel.length === 0}
+                  onClick={onCopyWhatsApp}
+                  className="w-full justify-start gap-2.5 h-9 text-xs"
+                >
+                  <ShareNetwork weight="duotone" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  <span>Compartir resumen</span>
+                </Button>
+                {ruta.paradas.length > 0 && (
+                  <>
+                    <Separator className="my-1" />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={onNewRoute}
+                      className="w-full justify-start gap-2.5 h-9 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash weight="duotone" className="h-4 w-4" aria-hidden="true" />
+                      <span>Limpiar paradas del día</span>
+                    </Button>
+                  </>
+                )}
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Herramientas rápidas de ruta (desktop sm+) */}
+          <div className="hidden sm:flex items-center gap-0.5 shrink-0 ml-auto">
             {googleMapsNavUrl && (
               <ActionTooltip label="Abrir navegación GPS completa en Google Maps ($0 costo)">
                 <Button
                   asChild
                   variant="outline"
                   size="icon-xs"
-                  className="bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 h-7 w-7 pointer-coarse:h-8 pointer-coarse:w-8"
+                  className="bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 h-7 w-7"
                 >
                   <a href={googleMapsNavUrl} target="_blank" rel="noopener noreferrer" aria-label="Navegar en Google Maps">
                     <NavigationArrow weight="fill" />
@@ -960,7 +1175,7 @@ export function RouteBuilderTab({
                 size="icon-xs"
                 disabled={ruta.paradas.length < 3}
                 onClick={onOptimize}
-                className="bg-card h-7 w-7 pointer-coarse:h-7 pointer-coarse:w-7"
+                className="bg-card h-7 w-7"
               >
                 <CompassTool weight="duotone" />
               </Button>
@@ -976,7 +1191,7 @@ export function RouteBuilderTab({
                     paradas: [...r.paradas].reverse(),
                   }))
                 }
-                className="bg-card h-7 w-7 pointer-coarse:h-7 pointer-coarse:w-7"
+                className="bg-card h-7 w-7"
               >
                 <ArrowsDownUp weight="bold" />
               </Button>
@@ -987,7 +1202,7 @@ export function RouteBuilderTab({
                 size="icon-xs"
                 disabled={!canUndo}
                 onClick={onUndo}
-                className="bg-card h-7 w-7 pointer-coarse:h-7 pointer-coarse:w-7"
+                className="bg-card h-7 w-7"
               >
                 <ArrowUUpLeft weight="bold" />
               </Button>
@@ -998,7 +1213,7 @@ export function RouteBuilderTab({
                 size="icon-xs"
                 disabled={filasExcel.length === 0}
                 onClick={onCopyExcel}
-                className="bg-card h-7 w-7 pointer-coarse:h-7 pointer-coarse:w-7"
+                className="bg-card h-7 w-7"
               >
                 <CopySimple weight="duotone" />
               </Button>
@@ -1009,7 +1224,7 @@ export function RouteBuilderTab({
                 size="icon-xs"
                 disabled={filasExcel.length === 0}
                 onClick={onCopyWhatsApp}
-                className="bg-card h-7 w-7 pointer-coarse:h-7 pointer-coarse:w-7"
+                className="bg-card h-7 w-7"
               >
                 <ShareNetwork weight="duotone" />
               </Button>
@@ -1021,7 +1236,7 @@ export function RouteBuilderTab({
                   size="icon-xs"
                   onClick={onNewRoute}
                   aria-label="Limpiar paradas del día"
-                  className="h-7 w-7 pointer-coarse:h-7 pointer-coarse:w-7 border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
+                  className="h-7 w-7 border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
                 >
                   <Trash weight="duotone" />
                 </Button>
@@ -1111,134 +1326,145 @@ export function RouteBuilderTab({
                   setDropTarget(null);
                 }}
                 className={cn(
-                  'group relative flex items-center gap-2 px-2.5 py-2 transition-all min-w-0',
+                  'group relative flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2 px-3 py-2.5 sm:px-2.5 sm:py-2 transition-all min-w-0',
                   dragIdx === k && 'opacity-40',
                   dropTarget === k
                     ? 'border-primary ring-1 ring-primary/30'
                     : 'hover:border-primary/40'
                 )}
               >
-                <DotsSixVertical
-                  weight="bold"
-                  className="hidden sm:block h-4 w-4 shrink-0 cursor-grab text-muted-foreground/45 group-hover:text-muted-foreground"
-                />
-                <span
-                  className={cn(
-                    'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
-                    p.desdePernocta
-                      ? 'bg-indigo-600 text-white'
-                      : p.temporal
-                        ? 'bg-secondary text-secondary-foreground'
-                        : 'bg-primary text-primary-foreground'
-                  )}
-                >
-                  {k + 1}
-                </span>
+                <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+                  <DotsSixVertical
+                    weight="bold"
+                    className="hidden sm:block h-4 w-4 shrink-0 cursor-grab text-muted-foreground/45 group-hover:text-muted-foreground"
+                  />
+                  <span
+                    className={cn(
+                      'mt-0.5 sm:mt-0 flex h-6 w-6 sm:h-5 sm:w-5 shrink-0 items-center justify-center rounded-full text-xs sm:text-[11px] font-semibold tabular-nums',
+                      p.desdePernocta
+                        ? 'bg-indigo-600 text-white'
+                        : p.temporal
+                          ? 'bg-secondary text-secondary-foreground'
+                          : 'bg-primary text-primary-foreground'
+                    )}
+                  >
+                    {k + 1}
+                  </span>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <TypographySmall className="truncate font-semibold text-xs">
-                      {p.nombre}
-                    </TypographySmall>
-                    {!p.temporal && tiendaCat?.verificada && (
-                      <ActionTooltip label="Coordenada GPS verificada">
-                        <CheckCircle
-                          weight="fill"
-                          className="h-3.5 w-3.5 text-emerald-500 shrink-0"
-                        />
-                      </ActionTooltip>
-                    )}
-                    {p.desdePernocta ? (
-                      <Badge
-                        variant="outline"
-                        className="text-[11px] px-1.5 py-0 shrink-0 border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-                      >
-                        pernocta
-                      </Badge>
-                    ) : p.temporal ? (
-                      <Badge variant="secondary" className="text-[11px] px-1.5 py-0 shrink-0">
-                        desvío
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground min-w-0">
-                    {p.desdePernocta && idxTramo < 0 && (
-                      <span className="truncate">Punto de salida (pernocta)</span>
-                    )}
-                    {zona && <span className="truncate max-w-28">{zona.nombre}</span>}
-                    {zona && (tramo || (calculando && idxTramo >= 0)) && <span>·</span>}
-                    {tramo ? (
-                      <TypographyMono className="text-[11px] text-muted-foreground tabular-nums shrink-0">
-                        +{tramo.km} km ({duracion(tramo.segundos)})
-                      </TypographyMono>
-                    ) : calculando && idxTramo >= 0 ? (
-                      <Skeleton className="h-3 w-20 rounded inline-block align-middle shrink-0" />
-                    ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <TypographySmall className="truncate font-semibold text-sm sm:text-xs leading-snug">
+                        {p.nombre}
+                      </TypographySmall>
+                      {!p.temporal && tiendaCat?.verificada && (
+                        <ActionTooltip label="Coordenada GPS verificada">
+                          <CheckCircle
+                            weight="fill"
+                            className="h-3.5 w-3.5 text-emerald-500 shrink-0"
+                          />
+                        </ActionTooltip>
+                      )}
+                      {p.desdePernocta ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[11px] px-1.5 py-0 shrink-0 border-indigo-500/40 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
+                        >
+                          pernocta
+                        </Badge>
+                      ) : p.temporal ? (
+                        <Badge variant="secondary" className="text-[11px] px-1.5 py-0 shrink-0">
+                          desvío
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs sm:text-[11px] text-muted-foreground min-w-0">
+                      {p.desdePernocta && idxTramo < 0 && (
+                        <span className="truncate">Punto de salida (pernocta)</span>
+                      )}
+                      {zona && <span className="truncate max-w-44 sm:max-w-28">{zona.nombre}</span>}
+                      {zona && (tramo || (calculando && idxTramo >= 0)) && <span aria-hidden="true">·</span>}
+                      {tramo ? (
+                        <TypographyMono className="text-xs sm:text-[11px] text-muted-foreground tabular-nums shrink-0">
+                          +{tramo.km} km ({duracion(tramo.segundos)})
+                        </TypographyMono>
+                      ) : calculando && idxTramo >= 0 ? (
+                        <Skeleton className="h-3 w-20 rounded inline-block align-middle shrink-0" />
+                      ) : null}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-0.5 shrink-0 opacity-100 lg:opacity-75 lg:group-hover:opacity-100 transition-opacity">
-                  {!p.temporal && tiendaCat && !tiendaCat.verificada && (
-                    <ActionTooltip label="Verificar coordenada GPS en Catálogo">
+                <div className="flex items-center justify-between sm:justify-end gap-1 pl-8 sm:pl-0 pt-1 sm:pt-0 border-t border-border/40 sm:border-t-0 shrink-0 opacity-100 lg:opacity-75 lg:group-hover:opacity-100 transition-opacity">
+                  <div>
+                    {!p.temporal && tiendaCat && !tiendaCat.verificada && (
+                      <ActionTooltip label="Verificar coordenada GPS en Catálogo">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          className="h-7 sm:h-6 px-2 sm:px-1.5 text-[11px] border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 gap-1"
+                          onClick={() => onJumpToAudit(p.nombre)}
+                        >
+                          <Crosshair weight="duotone" className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+                          <span>Verificar GPS</span>
+                        </Button>
+                      </ActionTooltip>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    <ActionTooltip label="Subir">
                       <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        className="h-6 px-1.5 text-[11px] border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
-                        onClick={() => onJumpToAudit(p.nombre)}
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Subir parada"
+                        disabled={k === 0}
+                        className="h-8 w-8 sm:h-6 sm:w-6"
+                        onClick={() =>
+                          onMutateRuta((r) => {
+                            const arr = [...r.paradas];
+                            [arr[k - 1], arr[k]] = [arr[k], arr[k - 1]];
+                            return { ...r, paradas: arr };
+                          })
+                        }
                       >
-                        <Crosshair weight="duotone" className="h-3 w-3" />
-                        <span>GPS</span>
+                        <CaretUp weight="bold" className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                       </Button>
                     </ActionTooltip>
-                  )}
-                  <ActionTooltip label="Subir">
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      disabled={k === 0}
-                      onClick={() =>
-                        onMutateRuta((r) => {
-                          const arr = [...r.paradas];
-                          [arr[k - 1], arr[k]] = [arr[k], arr[k - 1]];
-                          return { ...r, paradas: arr };
-                        })
-                      }
-                    >
-                      <CaretUp weight="bold" />
-                    </Button>
-                  </ActionTooltip>
-                  <ActionTooltip label="Bajar">
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      disabled={k === ruta.paradas.length - 1}
-                      onClick={() =>
-                        onMutateRuta((r) => {
-                          const arr = [...r.paradas];
-                          [arr[k + 1], arr[k]] = [arr[k], arr[k + 1]];
-                          return { ...r, paradas: arr };
-                        })
-                      }
-                    >
-                      <CaretDown weight="bold" />
-                    </Button>
-                  </ActionTooltip>
-                  <ActionTooltip label="Quitar">
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="text-muted-foreground hover:text-destructive"
-                      onClick={() =>
-                        onMutateRuta((r) => ({
-                          ...r,
-                          paradas: r.paradas.filter((_, idx) => idx !== k),
-                        }))
-                      }
-                    >
-                      <Trash />
-                    </Button>
-                  </ActionTooltip>
+                    <ActionTooltip label="Bajar">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Bajar parada"
+                        disabled={k === ruta.paradas.length - 1}
+                        className="h-8 w-8 sm:h-6 sm:w-6"
+                        onClick={() =>
+                          onMutateRuta((r) => {
+                            const arr = [...r.paradas];
+                            [arr[k + 1], arr[k]] = [arr[k], arr[k + 1]];
+                            return { ...r, paradas: arr };
+                          })
+                        }
+                      >
+                        <CaretDown weight="bold" className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                      </Button>
+                    </ActionTooltip>
+                    <ActionTooltip label="Quitar">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label="Quitar parada"
+                        className="h-8 w-8 sm:h-6 sm:w-6 text-muted-foreground hover:text-destructive"
+                        onClick={() =>
+                          onMutateRuta((r) => ({
+                            ...r,
+                            paradas: r.paradas.filter((_, idx) => idx !== k),
+                          }))
+                        }
+                      >
+                        <Trash className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                      </Button>
+                    </ActionTooltip>
+                  </div>
                 </div>
               </Card>
             );
