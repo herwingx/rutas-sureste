@@ -191,10 +191,11 @@ export function BitacoraGeneratorModal({
   const [editandoPerfil, setEditandoPerfil] = useState(false);
   const [guardandoPerfil, setGuardandoPerfil] = useState(false);
 
-  // Modo de exportación: 'ambas' (hojas COMPROBACION y ANTICIPO juntas), 'comprobacion' o 'anticipo'
-  const [modoHojas, setModoHojas] = useState('ambas');
   // Tipo de archivo: Normal (COMPROBACION / ANTICIPO) o Complemento de Jueves (COMPROBACION COMPLEMENTO / ANTICIPO COMPLEMENTO)
   const [esComplemento, setEsComplemento] = useState(false);
+  // Excepción controlada: solo aplica cuando exactamente una de las dos hojas no tiene actividad real (vacaciones / primer ingreso)
+  const [excepcionHojaVacia, setExcepcionHojaVacia] = useState(false);
+  const [motivoExcepcion, setMotivoExcepcion] = useState('');
 
   // Cálculo automático de semana ISO y año (Comprobación = semana actual; Anticipo = semana siguiente)
   const fechaHoyComp = new Date().toLocaleDateString('en-CA');
@@ -338,10 +339,9 @@ export function BitacoraGeneratorModal({
   // Cargar lista de bitácoras guardadas al abrir el modal y auto-seleccionar días del ingeniero activo
   useEffect(() => {
     if (open) {
-      if (modoInicial) {
-        setModoHojas(modoInicial);
-        setSubTabDias(modoInicial === 'anticipo' ? 'anticipo' : 'comprobacion');
-      }
+      setSubTabDias(modoInicial === 'anticipo' ? 'anticipo' : 'comprobacion');
+      setExcepcionHojaVacia(false);
+      setMotivoExcepcion('');
       api('GET', '/api/bitacoras')
         .then((data) => {
           if (Array.isArray(data)) setBitacorasGuardadas(data);
@@ -534,10 +534,40 @@ export function BitacoraGeneratorModal({
     return { km, litros, importe, kmFinal: (Number(kmInicial) || 0) + km };
   }, [diasAnticipo, rend, precio, kmInicial]);
 
-  const resumenTotales = useMemo(() => {
-    if (modoHojas === 'anticipo') return resumenAnticipo;
-    return resumenComprobacion;
-  }, [modoHojas, resumenAnticipo, resumenComprobacion]);
+  // Validación de integridad: exige ambas hojas (Comprobación + Anticipo), con excepción justificada solo si 1 hoja está vacía
+  const tieneComprobacion = diasComprobacion.length > 0;
+  const tieneAnticipo = diasAnticipo.length > 0;
+  const hojaFaltante =
+    !tieneComprobacion && !tieneAnticipo
+      ? 'ambas'
+      : !tieneComprobacion
+      ? 'comprobacion'
+      : !tieneAnticipo
+      ? 'anticipo'
+      : null;
+
+  useEffect(() => {
+    if (!hojaFaltante || hojaFaltante === 'ambas') {
+      setExcepcionHojaVacia(false);
+    }
+  }, [hojaFaltante]);
+
+  const motivoExcepcionLimpio = motivoExcepcion.trim();
+  const excepcionValida =
+    (hojaFaltante === 'comprobacion' || hojaFaltante === 'anticipo') &&
+    excepcionHojaVacia &&
+    motivoExcepcionLimpio.length >= 10;
+  const hojasListasParaExportar = (tieneComprobacion && tieneAnticipo) || excepcionValida;
+  const puedeExportar = perfilCompleto && hojasListasParaExportar;
+
+  const obsComprobacionFinal =
+    excepcionValida && hojaFaltante === 'comprobacion'
+      ? `${obsComprobacion} [SIN ACTIVIDAD JUSTIFICADA: ${motivoExcepcionLimpio.toUpperCase()}]`
+      : obsComprobacion;
+  const obsAnticipoFinal =
+    excepcionValida && hojaFaltante === 'anticipo'
+      ? `${obsAnticipo} [SIN ACTIVIDAD JUSTIFICADA: ${motivoExcepcionLimpio.toUpperCase()}]`
+      : obsAnticipo;
 
   const guardarPerfil = async () => {
     setGuardandoPerfil(true);
@@ -565,15 +595,14 @@ export function BitacoraGeneratorModal({
       onOpenProfile?.();
       return;
     }
-    const tieneDias =
-      modoHojas === 'anticipo'
-        ? diasAnticipo.length > 0
-        : modoHojas === 'comprobacion'
-        ? diasComprobacion.length > 0
-        : diasComprobacion.length > 0 || diasAnticipo.length > 0;
-
-    if (!tieneDias) {
-      return toast('Agrega al menos una ruta antes de archivar la bitácora', 'err');
+    if (!hojasListasParaExportar) {
+      const msg =
+        hojaFaltante === 'ambas'
+          ? 'Captura al menos 1 día en Comprobación y 1 día en Anticipo antes de archivar'
+          : hojaFaltante === 'comprobacion'
+          ? `Falta capturar Comprobación S${semana} (o justificar excepción)`
+          : `Falta capturar Anticipo S${semanaAnticipo} (o justificar excepción)`;
+      return toast(msg, 'err');
     }
 
     setGuardandoSupabase(true);
@@ -582,23 +611,19 @@ export function BitacoraGeneratorModal({
         ingeniero: formIng.nombre,
         semana,
         anio,
-        tipo: modoHojas,
+        tipo: 'ambas',
         km_inicial: Number(kmInicial) || 0,
         rendimiento: formIng.rendimiento,
         costo_litro: formIng.costo_litro,
         dispersion,
         complementos,
-        observaciones_anticipo: obsAnticipo,
-        observaciones_comprobacion: obsComprobacion,
+        observaciones_anticipo: obsAnticipoFinal,
+        observaciones_comprobacion: obsComprobacionFinal,
         dias_anticipo: diasAnticipo,
         dias_comprobacion: diasComprobacion,
         puntos_nuevos: puntosNuevosDetectados,
-        total_km: modoHojas === 'anticipo' ? resumenAnticipo.km : resumenComprobacion.km,
-        total_importe:
-          Math.round(
-            (modoHojas === 'anticipo' ? resumenAnticipo.importe : resumenComprobacion.importe) *
-              100
-          ) / 100,
+        total_km: resumenComprobacion.km,
+        total_importe: Math.round(resumenComprobacion.importe * 100) / 100,
       };
       await api('POST', '/api/bitacoras', payload);
       const lista = await api('GET', '/api/bitacoras');
@@ -621,11 +646,21 @@ export function BitacoraGeneratorModal({
       return;
     }
 
+    if (!overrideData && !hojasListasParaExportar) {
+      const msg =
+        hojaFaltante === 'ambas'
+          ? 'Agrega al menos 1 día en Comprobación y 1 día en Anticipo para descargar el Excel'
+          : hojaFaltante === 'comprobacion'
+          ? `Falta capturar Comprobación S${semana} (o justificar excepción)`
+          : `Falta capturar Anticipo S${semanaAnticipo} (o justificar excepción)`;
+      return toast(msg, 'err');
+    }
+
     const dataUsar = overrideData || {
-      modo: modoHojas,
+      modo: 'ambas',
       esComplemento,
       ingeniero: formIng,
-      semana: modoHojas === 'anticipo' ? semanaAnticipo : semana,
+      semana,
       semanaComprobacion: semana,
       semanaAnticipo,
       kmInicial,
@@ -633,38 +668,21 @@ export function BitacoraGeneratorModal({
       costoLitro: formIng.costo_litro,
       dispersion,
       complementos,
-      observacionesAnticipo: obsAnticipo,
-      observacionesComprobacion: obsComprobacion,
+      observacionesAnticipo: obsAnticipoFinal,
+      observacionesComprobacion: obsComprobacionFinal,
       diasComprobacion,
       diasAnticipo,
-      dias: modoHojas === 'anticipo' ? diasAnticipo : diasComprobacion,
+      dias: diasComprobacion,
       puntosNuevos: puntosNuevosDetectados,
       fotos: fotosEvidencia,
     };
-
-    const tieneDias =
-      modoHojas === 'anticipo'
-        ? diasAnticipo.length > 0
-        : modoHojas === 'comprobacion'
-        ? diasComprobacion.length > 0
-        : diasComprobacion.length > 0 || diasAnticipo.length > 0;
-
-    if (!overrideData && !tieneDias) {
-      return toast(
-        'Agrega al menos una parada a tu ruta o selecciona un día del historial',
-        'err'
-      );
-    }
 
     setDescargando(true);
     try {
       if (!overrideData) {
         guardarEnSupabase().catch(() => {});
         // Persistir último km inicial + rendimiento/costo editados en el perfil
-        const kmFinalGuardar =
-          modoHojas === 'ambas'
-            ? (Number(kmInicial) || 0) + resumenComprobacion.km
-            : Number(kmInicial) || 0;
+        const kmFinalGuardar = (Number(kmInicial) || 0) + resumenComprobacion.km;
         api('PATCH', '/api/ingenieros', {
           ...formIng,
           rendimiento: Number(formIng.rendimiento) || 12.5,
@@ -795,40 +813,20 @@ export function BitacoraGeneratorModal({
                       Complemento (Jue)
                     </Button>
                   </div>
-                  <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 rounded-lg bg-background/70 p-0.5 border border-border/60 min-w-0">
-                    {[
-                      { id: 'comprobacion', label: 'Comprobación' },
-                      { id: 'anticipo', label: 'Anticipo' },
-                      { id: 'ambas', label: 'Ambas hojas' },
-                    ].map((m) => (
-                      <Button
-                        key={m.id}
-                        type="button"
-                        variant={modoHojas === m.id ? 'default' : 'ghost'}
-                        size="xs"
-                        onClick={() => setModoHojas(m.id)}
-                        className="text-[11px] h-7 px-2.5 font-medium truncate"
-                      >
-                        {m.label}
-                      </Button>
-                    ))}
-                  </div>
+                  <Badge
+                    variant="outline"
+                    className="h-7 px-2.5 text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 shrink-0"
+                  >
+                    Ambas hojas · S{semana} + S{semanaAnticipo}
+                  </Badge>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                 <span>
                   {esComplemento
-                    ? modoHojas === 'ambas'
-                      ? 'Genera 2 pestañas ("COMPROBACION COMPLEMENTO" y "ANTICIPO COMPLEMENTO"). Selecciona libremente los días (ej. Sáb/Dom o Lun–Mié y Jue–Lun).'
-                      : modoHojas === 'comprobacion'
-                      ? 'Genera únicamente la pestaña "COMPROBACION COMPLEMENTO" con los días que selecciones.'
-                      : 'Genera únicamente la pestaña "ANTICIPO COMPLEMENTO" con los días restantes.'
-                    : modoHojas === 'ambas'
-                    ? 'Incluye 2 pestañas ("COMPROBACION" y "ANTICIPO") con continuidad automática de odómetro.'
-                    : modoHojas === 'comprobacion'
-                    ? 'Genera únicamente la pestaña de comprobación de gastos con saldo a favor.'
-                    : 'Genera únicamente la pestaña de proyección y solicitud de anticipo.'}
+                    ? 'Formato único con 2 pestañas ("COMPROBACION COMPLEMENTO" y "ANTICIPO COMPLEMENTO"). Requiere ambas hojas para mantener reportes íntegros.'
+                    : 'Formato único con 2 pestañas ("COMPROBACION" y "ANTICIPO") y continuidad automática de odómetro. Ambas hojas son requeridas.'}
                 </span>
               </div>
             </Card>
@@ -1058,12 +1056,12 @@ export function BitacoraGeneratorModal({
                 <div className="flex items-center justify-between gap-1">
                   <Label className="text-xs truncate">Km Final</Label>
                   <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold shrink-0 tabular-nums">
-                    +{resumenTotales.km}
+                    +{resumenComprobacion.km}
                   </span>
                 </div>
                 <Input
                   size="sm"
-                  value={resumenTotales.kmFinal.toLocaleString('es-MX')}
+                  value={resumenComprobacion.kmFinal.toLocaleString('es-MX')}
                   readOnly
                   className="font-mono bg-muted/50 tabular-nums"
                 />
@@ -1118,46 +1116,90 @@ export function BitacoraGeneratorModal({
                 </Button>
               </div>
 
-              {/* Selector de pestaña de días si el modo es 'ambas' */}
-              {modoHojas === 'ambas' && (
-                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-muted/60 border border-border/50 text-xs min-w-0">
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={subTabDias === 'comprobacion' ? 'default' : 'ghost'}
-                    aria-pressed={subTabDias === 'comprobacion'}
-                    onClick={() => setSubTabDias('comprobacion')}
-                    className={cn(
-                      'h-8 min-w-0',
-                      subTabDias === 'comprobacion'
-                        ? 'bg-blue-600 text-white font-semibold hover:bg-blue-700 shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
+              {/* Selector de pestaña de días: Comprobación + Anticipo (ambas requeridas) */}
+              <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-muted/60 border border-border/50 text-xs min-w-0">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={subTabDias === 'comprobacion' ? 'default' : 'ghost'}
+                  aria-pressed={subTabDias === 'comprobacion'}
+                  onClick={() => setSubTabDias('comprobacion')}
+                  className={cn(
+                    'h-8 min-w-0 justify-between px-2.5',
+                    subTabDias === 'comprobacion'
+                      ? 'bg-blue-600 text-white font-semibold hover:bg-blue-700 shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
                     <GasPump weight="duotone" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">Comprobación ({diasComprobacion.length})</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant={subTabDias === 'anticipo' ? 'default' : 'ghost'}
-                    aria-pressed={subTabDias === 'anticipo'}
-                    onClick={() => setSubTabDias('anticipo')}
-                    className={cn(
-                      'h-8 min-w-0',
-                      subTabDias === 'anticipo'
-                        ? 'bg-amber-600 text-white font-semibold hover:bg-amber-700 shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
+                  </span>
+                  {tieneComprobacion ? (
+                    <CheckCircle
+                      weight="fill"
+                      className={cn(
+                        'h-3.5 w-3.5 shrink-0',
+                        subTabDias === 'comprobacion' ? 'text-emerald-200' : 'text-emerald-500'
+                      )}
+                      aria-label="Comprobación completa"
+                    />
+                  ) : (
+                    <span
+                      className={cn(
+                        'text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0',
+                        subTabDias === 'comprobacion'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      )}
+                    >
+                      Falta
+                    </span>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={subTabDias === 'anticipo' ? 'default' : 'ghost'}
+                  aria-pressed={subTabDias === 'anticipo'}
+                  onClick={() => setSubTabDias('anticipo')}
+                  className={cn(
+                    'h-8 min-w-0 justify-between px-2.5',
+                    subTabDias === 'anticipo'
+                      ? 'bg-amber-600 text-white font-semibold hover:bg-amber-700 shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
                     <Receipt weight="duotone" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">Anticipo ({diasAnticipo.length})</span>
-                  </Button>
-                </div>
-              )}
+                  </span>
+                  {tieneAnticipo ? (
+                    <CheckCircle
+                      weight="fill"
+                      className={cn(
+                        'h-3.5 w-3.5 shrink-0',
+                        subTabDias === 'anticipo' ? 'text-emerald-200' : 'text-emerald-500'
+                      )}
+                      aria-label="Anticipo completo"
+                    />
+                  ) : (
+                    <span
+                      className={cn(
+                        'text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0',
+                        subTabDias === 'anticipo'
+                          ? 'bg-white/20 text-white'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      )}
+                    >
+                      Falta
+                    </span>
+                  )}
+                </Button>
+              </div>
 
               {/* LISTA COMPROBACIÓN */}
-              {(modoHojas === 'comprobacion' || (modoHojas === 'ambas' && subTabDias === 'comprobacion')) && (
+              {subTabDias === 'comprobacion' && (
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground min-w-0">
                     <span className="text-[11px] truncate">
@@ -1264,7 +1306,7 @@ export function BitacoraGeneratorModal({
               )}
 
               {/* LISTA ANTICIPO */}
-              {(modoHojas === 'anticipo' || (modoHojas === 'ambas' && subTabDias === 'anticipo')) && (
+              {subTabDias === 'anticipo' && (
                 <div className="space-y-2 min-w-0">
                   <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -1435,29 +1477,25 @@ export function BitacoraGeneratorModal({
 
             {/* 5. OBSERVACIONES POR HOJA */}
             <div className="grid grid-cols-1 gap-2.5 min-w-0">
-              {(modoHojas === 'ambas' || modoHojas === 'anticipo') && (
-                <div className="space-y-1 min-w-0">
-                  <Label className="text-xs">Observaciones Anticipo (Semana {semanaAnticipo})</Label>
-                  <Textarea
-                    rows={2}
-                    value={obsAnticipo}
-                    onChange={(e) => setObsAnticipo(e.target.value)}
-                    className="text-xs resize-none w-full"
-                  />
-                </div>
-              )}
+              <div className="space-y-1 min-w-0">
+                <Label className="text-xs">Observaciones Anticipo (Semana {semanaAnticipo})</Label>
+                <Textarea
+                  rows={2}
+                  value={obsAnticipo}
+                  onChange={(e) => setObsAnticipo(e.target.value)}
+                  className="text-xs resize-none w-full"
+                />
+              </div>
 
-              {(modoHojas === 'ambas' || modoHojas === 'comprobacion') && (
-                <div className="space-y-1 min-w-0">
-                  <Label className="text-xs">Observaciones Comprobación (Semana {semana})</Label>
-                  <Textarea
-                    rows={2}
-                    value={obsComprobacion}
-                    onChange={(e) => setObsComprobacion(e.target.value)}
-                    className="text-xs resize-none w-full"
-                  />
-                </div>
-              )}
+              <div className="space-y-1 min-w-0">
+                <Label className="text-xs">Observaciones Comprobación (Semana {semana})</Label>
+                <Textarea
+                  rows={2}
+                  value={obsComprobacion}
+                  onChange={(e) => setObsComprobacion(e.target.value)}
+                  className="text-xs resize-none w-full"
+                />
+              </div>
             </div>
 
             {/* 5.5 EVIDENCIAS FOTOGRÁFICAS (OPCIONAL — SE INCRUSTAN EN LOS RECUADROS DEL EXCEL) */}
@@ -1552,6 +1590,80 @@ export function BitacoraGeneratorModal({
               </div>
             </Card>
 
+            {/* 5.8 VALIDACIÓN DE INTEGRIDAD Y EXCEPCIÓN CONTROLADA */}
+            {hojaFaltante && (
+              <Card className="p-3 bg-amber-500/10 border-amber-500/35 space-y-2.5 min-w-0">
+                <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-start gap-2 min-w-0 flex-1">
+                    <WarningCircle weight="duotone" className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div className="min-w-0 space-y-0.5">
+                      <TypographySmall className="font-semibold text-xs text-amber-800 dark:text-amber-300 block">
+                        {hojaFaltante === 'ambas'
+                          ? 'Faltan rutas en Comprobación y Anticipo'
+                          : hojaFaltante === 'comprobacion'
+                          ? `Falta capturar Comprobación (Semana ${semana})`
+                          : `Falta capturar Anticipo (Semana ${semanaAnticipo})`}
+                      </TypographySmall>
+                      <TypographyMuted className="text-[11px] block">
+                        {hojaFaltante === 'ambas'
+                          ? 'Selecciona al menos 1 día en cada pestaña para generar el Excel con ambas hojas.'
+                          : 'Para mantener reportes y varianzas exactas, el Excel requiere ambas hojas con rutas.'}
+                      </TypographyMuted>
+                    </div>
+                  </div>
+                  {hojaFaltante !== 'ambas' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-7 text-[11px] border-amber-500/40 bg-background/80 hover:bg-background shrink-0"
+                      onClick={() => setSubTabDias(hojaFaltante)}
+                    >
+                      Ir a {hojaFaltante === 'comprobacion' ? 'Comprobación' : 'Anticipo'}
+                    </Button>
+                  )}
+                </div>
+
+                {hojaFaltante !== 'ambas' && (
+                  <div className="pt-2 border-t border-amber-500/20 space-y-2">
+                    <label className="flex items-center justify-between gap-2 cursor-pointer">
+                      <span className="text-[11px] font-medium text-foreground/90">
+                        Excepción justificada (vacaciones, incapacidad o primer ingreso)
+                      </span>
+                      <Switch
+                        checked={excepcionHojaVacia}
+                        onCheckedChange={(checked) => setExcepcionHojaVacia(Boolean(checked))}
+                      />
+                    </label>
+                    {excepcionHojaVacia && (
+                      <div className="space-y-1">
+                        <Input
+                          value={motivoExcepcion}
+                          onChange={(e) => setMotivoExcepcion(e.target.value)}
+                          placeholder="Ej. Vacaciones programadas del 29 dic al 3 ene / Primer ingreso sin semana previa"
+                          className="h-8 text-xs bg-background"
+                          maxLength={180}
+                        />
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span
+                            className={
+                              excepcionValida
+                                ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                                : 'text-amber-700 dark:text-amber-300'
+                            }
+                          >
+                            {excepcionValida
+                              ? '✓ Excepción válida — se anexará en Observaciones del Excel y Supabase'
+                              : `Escribe un motivo claro (mínimo 10 caracteres · ${motivoExcepcionLimpio.length}/10)`}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </Card>
+            )}
+
             {/* 6. RESUMEN Y BOTONES DE ACCIÓN */}
             <Card className="p-3 bg-primary/5 border-primary/25 flex flex-wrap items-center justify-between gap-3 min-w-0">
               <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1559,28 +1671,17 @@ export function BitacoraGeneratorModal({
                   <GasPump weight="duotone" className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  {modoHojas === 'ambas' ? (
-                    <div className="space-y-0.5 min-w-0">
-                      <TypographySmall className="font-semibold block text-xs tabular-nums">
-                        Comprobación: {resumenComprobacion.km} km · {resumenComprobacion.litros.toFixed(1)} L · {pesos(resumenComprobacion.importe)} ({diasComprobacion.length}d)
-                      </TypographySmall>
-                      <TypographySmall className="font-semibold block text-xs text-amber-700 dark:text-amber-400 tabular-nums">
-                        Anticipo: {resumenAnticipo.km} km · {resumenAnticipo.litros.toFixed(1)} L · {pesos(resumenAnticipo.importe)} ({diasAnticipo.length}d)
-                      </TypographySmall>
-                      <TypographyMuted className="text-[11px] tabular-nums block">
-                        Odómetro Comp: {Number(kmInicial).toLocaleString('es-MX')} → {resumenComprobacion.kmFinal.toLocaleString('es-MX')} km · Ant inicia en {resumenComprobacion.kmFinal.toLocaleString('es-MX')} km
-                      </TypographyMuted>
-                    </div>
-                  ) : (
-                    <div className="min-w-0">
-                      <TypographySmall className="font-semibold block tabular-nums">
-                        Total: {resumenTotales.km} km · {resumenTotales.litros.toFixed(1)} L · {pesos(resumenTotales.importe)}
-                      </TypographySmall>
-                      <TypographyMuted className="text-xs tabular-nums">
-                        Odómetro: {Number(kmInicial).toLocaleString('es-MX')} → {resumenTotales.kmFinal.toLocaleString('es-MX')} km · {modoHojas === 'anticipo' ? diasAnticipo.length : diasComprobacion.length} días
-                      </TypographyMuted>
-                    </div>
-                  )}
+                  <div className="space-y-0.5 min-w-0">
+                    <TypographySmall className="font-semibold block text-xs tabular-nums">
+                      Comprobación: {resumenComprobacion.km} km · {resumenComprobacion.litros.toFixed(1)} L · {pesos(resumenComprobacion.importe)} ({diasComprobacion.length}d)
+                    </TypographySmall>
+                    <TypographySmall className="font-semibold block text-xs text-amber-700 dark:text-amber-400 tabular-nums">
+                      Anticipo: {resumenAnticipo.km} km · {resumenAnticipo.litros.toFixed(1)} L · {pesos(resumenAnticipo.importe)} ({diasAnticipo.length}d)
+                    </TypographySmall>
+                    <TypographyMuted className="text-[11px] tabular-nums block">
+                      Odómetro Comp: {Number(kmInicial).toLocaleString('es-MX')} → {resumenComprobacion.kmFinal.toLocaleString('es-MX')} km · Ant inicia en {resumenComprobacion.kmFinal.toLocaleString('es-MX')} km
+                    </TypographyMuted>
+                  </div>
                 </div>
               </div>
               <Button
@@ -1588,7 +1689,7 @@ export function BitacoraGeneratorModal({
                 size="sm"
                 className="shrink-0"
                 onClick={guardarEnSupabase}
-                disabled={guardandoSupabase || (diasComprobacion.length === 0 && diasAnticipo.length === 0)}
+                disabled={guardandoSupabase || !puedeExportar}
               >
                 <FloppyDiskBack weight="duotone" />
                 <span>{guardandoSupabase ? 'Archivando…' : 'Archivar'}</span>
@@ -1710,7 +1811,7 @@ export function BitacoraGeneratorModal({
               size="lg"
               className={cn(
                 'text-white',
-                perfilCompleto
+                puedeExportar
                   ? 'bg-emerald-600 hover:bg-emerald-700'
                   : 'bg-muted-foreground/50 cursor-not-allowed opacity-75'
               )}
@@ -1722,11 +1823,7 @@ export function BitacoraGeneratorModal({
                 }
                 handleDescargarExcel();
               }}
-              disabled={
-                descargando ||
-                (diasComprobacion.length === 0 && diasAnticipo.length === 0) ||
-                !perfilCompleto
-              }
+              disabled={descargando || !puedeExportar}
             >
               <FileXls weight="duotone" className="h-4 w-4" />
               <span>
@@ -1734,9 +1831,13 @@ export function BitacoraGeneratorModal({
                   ? 'Configura tu ficha vehicular para descargar'
                   : descargando
                   ? 'Generando archivo Excel…'
-                  : modoHojas === 'ambas'
-                  ? `Descargar Excel (Anticipo + Comprobación)`
-                  : `Descargar Bitácora (.xlsx)`}
+                  : !hojasListasParaExportar
+                  ? hojaFaltante === 'ambas'
+                    ? 'Agrega rutas en Comprobación y Anticipo'
+                    : hojaFaltante === 'comprobacion'
+                    ? `Falta Comprobación S${semana}`
+                    : `Falta Anticipo S${semanaAnticipo}`
+                  : 'Descargar Excel (Comprobación + Anticipo)'}
               </span>
             </Button>
           )}
