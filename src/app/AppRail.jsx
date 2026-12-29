@@ -185,7 +185,7 @@ export function AppRail({
       <div className="shrink-0 px-2.5 py-2 space-y-0.5">
         {onOpenSettings &&
           renderUtilBtn({
-            label: 'Ajustes',
+            label: 'Preferencias',
             icon: GearSix,
             onClick: onOpenSettings,
           })}
@@ -267,18 +267,6 @@ export function AppRail({
               >
                 <UserCircle weight="duotone" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <span>Mi ficha y vehículo</span>
-              </Button>
-            )}
-            {onOpenSettings && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={runUserAction(onOpenSettings)}
-                className="w-full justify-start gap-2 h-8 text-xs text-foreground"
-              >
-                <GearSix weight="duotone" className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <span>Configuración</span>
               </Button>
             )}
             <Separator className="my-1" />

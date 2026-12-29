@@ -2385,91 +2385,12 @@ export default function App() {
         <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
           <DialogContent className="max-w-md w-[calc(100%-1.5rem)] p-4 sm:p-6">
             <DialogHeader>
-              <DialogTitle>Configuración</DialogTitle>
+              <DialogTitle>Preferencias de copiado</DialogTitle>
               <DialogDescription>
-                Punto base de operación, rendimiento de combustible y formato de salida para Excel.
+                Formato al copiar rutas para Excel. Punto base, rendimiento y precio de gasolina se editan en Mi ficha y vehículo.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-1">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Punto base (salida / regreso)</Label>
-                <Select
-                  value={ajustes.base}
-                  onValueChange={(v) => setAjustes((a) => ({ ...a, base: v }))}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Selecciona tienda base" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {tiendas
-                      .filter((t) => {
-                        if (isAdmin) return true;
-                        if (!t.nombre.toUpperCase().includes('RESGUARDO')) return true;
-                        const dueno = (t.ingeniero || '').toUpperCase().trim();
-                        const ingNorm = (perfilActivo?.nombre || ingenieroActivo || '')
-                          .toUpperCase()
-                          .trim();
-                        return !dueno || (ingNorm && dueno === ingNorm);
-                      })
-                      .map((t) => (
-                        <SelectItem key={t.nombre} value={t.nombre}>
-                          {t.nombre}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Inputs de rendimiento y combustible adaptados a mobile */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="input-rendimiento" className="text-xs font-medium">
-                    Rendimiento vehicular
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="input-rendimiento"
-                      type="number"
-                      step="0.1"
-                      value={ajustes.kmPorLitro}
-                      onChange={(e) =>
-                        setAjustes((a) => ({
-                          ...a,
-                          kmPorLitro: parseFloat(e.target.value) || 12.5,
-                        }))
-                      }
-                      className="pr-14"
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-mono">
-                      km / L
-                    </span>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="input-precio" className="text-xs font-medium">
-                    Precio gasolina
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="input-precio"
-                      type="number"
-                      step="0.01"
-                      value={ajustes.precioLitro}
-                      onChange={(e) =>
-                        setAjustes((a) => ({
-                          ...a,
-                          precioLitro: parseFloat(e.target.value) || 23.99,
-                        }))
-                      }
-                      className="pr-16"
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-mono">
-                      $ MXN/L
-                    </span>
-                  </div>
-                </div>
-              </div>
-
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold">Separador al copiar para Excel</Label>
                 <Select
