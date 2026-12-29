@@ -60,6 +60,7 @@ export const NAV_ITEMS = [
     icon: CalendarCheck,
     group: 'operacion',
     usesMap: false,
+    mobilePrimary: true,
   },
   {
     id: 'aperturas',
@@ -77,7 +78,6 @@ export const NAV_ITEMS = [
     icon: Storefront,
     group: 'operacion',
     usesMap: true,
-    mobilePrimary: true,
   },
   {
     id: 'historial',
@@ -86,6 +86,7 @@ export const NAV_ITEMS = [
     icon: ClockCounterClockwise,
     group: 'operacion',
     usesMap: false,
+    mobilePrimary: true,
   },
   {
     id: 'reportes',
@@ -94,7 +95,6 @@ export const NAV_ITEMS = [
     icon: ChartBar,
     group: 'administracion',
     usesMap: false,
-    mobilePrimary: true,
   },
   {
     id: 'admin',

@@ -24,7 +24,7 @@ export function BottomNav({ items, active, onSelect }) {
                 onClick={() => onSelect(id)}
                 aria-current={activo ? 'page' : undefined}
                 className={cn(
-                  'relative h-14 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium active:scale-95',
+                  'relative h-15 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium active:scale-95',
                   activo
                     ? 'text-primary font-semibold hover:bg-transparent hover:text-primary'
                     : 'text-muted-foreground hover:bg-accent/40 hover:text-foreground'
@@ -32,7 +32,7 @@ export function BottomNav({ items, active, onSelect }) {
               >
                 <span
                   className={cn(
-                    'flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150',
+                    'flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-150',
                     activo ? 'bg-primary/15 text-primary' : 'bg-transparent'
                   )}
                 >
@@ -42,7 +42,7 @@ export function BottomNav({ items, active, onSelect }) {
                     aria-hidden="true"
                   />
                 </span>
-                <span className="truncate leading-none">{label}</span>
+                <span className="max-w-full truncate leading-tight pb-0.5">{label}</span>
               </Button>
             </li>
           );

@@ -221,9 +221,9 @@ export function MobileNavDrawer({
             {onSignOut && (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                className="min-h-10 justify-start gap-2 rounded-lg px-2.5 text-xs text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 dark:text-rose-400"
+                className="min-h-10 justify-start gap-2 rounded-lg px-2.5 text-xs border-rose-500/30 bg-rose-500/5 text-rose-600 hover:bg-rose-500/15 hover:text-rose-600 dark:text-rose-400"
                 onClick={() => runAction(onSignOut)}
               >
                 <SignOut weight="duotone" className="h-4 w-4 shrink-0" aria-hidden="true" />
