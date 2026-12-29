@@ -26,14 +26,14 @@ export function BottomNav({ items, active, onSelect }) {
                 className={cn(
                   'relative h-15 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium active:scale-95',
                   activo
-                    ? 'text-primary font-semibold hover:bg-transparent hover:text-primary'
+                    ? 'text-foreground font-semibold hover:bg-transparent hover:text-foreground'
                     : 'text-muted-foreground hover:bg-accent/40 hover:text-foreground'
                 )}
               >
                 <span
                   className={cn(
                     'flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-150',
-                    activo ? 'bg-primary/15 text-primary' : 'bg-transparent'
+                    activo ? 'bg-accent text-foreground' : 'bg-transparent'
                   )}
                 >
                   <Icon

@@ -8,7 +8,7 @@ const TabsList = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex min-h-10 pointer-coarse:min-h-11 max-w-full overflow-x-auto scrollbar-none items-center justify-center rounded-xl bg-card p-1 border border-border text-muted-foreground shadow-2xs',
+      'inline-flex min-h-9 pointer-coarse:min-h-10 max-w-full overflow-x-auto scrollbar-none items-center justify-center rounded-lg bg-muted p-1 border border-border/60 text-muted-foreground',
       className
     )}
     {...props}
@@ -20,7 +20,7 @@ const TabsTrigger = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex min-h-8 pointer-coarse:min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs pointer-coarse:text-[13px] font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs data-[state=active]:font-semibold cursor-pointer select-none',
+      'inline-flex min-h-7 pointer-coarse:min-h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-xs pointer-coarse:text-[13px] font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 hover:text-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs data-[state=active]:font-semibold cursor-pointer select-none',
       className
     )}
     {...props}

@@ -72,21 +72,21 @@ export function MobileNavDrawer({
         onClick={() => handleSelect(id)}
         aria-current={isActive ? 'page' : undefined}
         className={cn(
-          'relative min-h-11 w-full justify-start gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
+          'relative min-h-11 w-full justify-start gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
           isActive
-            ? 'bg-primary/12 text-primary font-semibold shadow-2xs ring-1 ring-primary/25 hover:bg-primary/15 hover:text-primary'
-            : 'text-foreground/80 hover:bg-accent/70 hover:text-foreground'
+            ? 'bg-accent text-foreground font-semibold shadow-2xs hover:bg-accent hover:text-foreground'
+            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
         )}
       >
         {isActive && (
           <span
             aria-hidden="true"
-            className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-primary"
+            className="absolute left-0 top-2.5 bottom-2.5 w-0.5 rounded-r-full bg-foreground"
           />
         )}
         <Icon
           weight={isActive ? 'fill' : 'duotone'}
-          className={cn('h-5 w-5 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')}
+          className={cn('h-5 w-5 shrink-0', isActive ? 'text-foreground' : 'text-muted-foreground')}
           aria-hidden="true"
         />
         <span className="truncate">{label}</span>
