@@ -4,51 +4,51 @@
 
 :root {
   color-scheme: light;
-  /* shadcn New York Neutral / Zinc (dashboard-01) */
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.962 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.962 0 0);
-  --muted-foreground: oklch(0.515 0 0);
-  --accent: oklch(0.955 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.905 0 0);
-  --input: oklch(0.885 0 0);
-  --ring: oklch(0.68 0 0);
+  /* Lienzo gris-azulado suave (Slate 100) para que las tarjetas blancas destaquen con profundidad */
+  --background: hsl(214 32% 95.5%);
+  --foreground: hsl(222 47% 11%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(222 47% 11%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(222 47% 11%);
+  --primary: hsl(221 83% 53%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(214 32% 91%);
+  --secondary-foreground: hsl(222 47% 11%);
+  --muted: hsl(214 28% 92%);
+  --muted-foreground: hsl(215 19% 40%);
+  --accent: hsl(214 32% 90%);
+  --accent-foreground: hsl(222 47% 11%);
+  --destructive: hsl(0 84% 60%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --border: hsl(214 26% 85%);
+  --input: hsl(214 26% 83%);
+  --ring: hsl(221 83% 53%);
   --radius: 0.625rem;
 }
 
 .dark {
   color-scheme: dark;
-  /* shadcn New York Neutral / Obsidian (dashboard-01) */
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.178 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.19 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.96 0 0);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.245 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.225 0 0);
-  --muted-foreground: oklch(0.68 0 0);
-  --accent: oklch(0.255 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.62 0.22 25);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.275 0 0);
-  --input: oklch(0.3 0 0);
-  --ring: oklch(0.55 0 0);
+  /* Lienzo profundo (Slate 950) + tarjetas elevadas (Slate 900) con borde definido */
+  --background: hsl(222 47% 7.5%);
+  --foreground: hsl(210 40% 98%);
+  --card: hsl(222 42% 12%);
+  --card-foreground: hsl(210 40% 98%);
+  --popover: hsl(222 44% 13%);
+  --popover-foreground: hsl(210 40% 98%);
+  --primary: hsl(217 91% 60%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(221 39% 17.5%);
+  --secondary-foreground: hsl(210 40% 98%);
+  --muted: hsl(222 38% 16%);
+  --muted-foreground: hsl(215 20% 68%);
+  --accent: hsl(220 36% 20%);
+  --accent-foreground: hsl(210 40% 98%);
+  --destructive: hsl(0 72% 54%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --border: hsl(220 32% 21%);
+  --input: hsl(220 32% 22%);
+  --ring: hsl(217 91% 60%);
 }
 
 @theme inline {
