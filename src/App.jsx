@@ -14,7 +14,8 @@
  */
 
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { CheckCircle, WarningCircle } from '@phosphor-icons/react';
+import { toast as sonnerToast } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -489,14 +490,19 @@ export default function App() {
     onConfirm: null,
   });
 
-  const [toastState, setToastState] = useState(null);
-  const toastTimer = useRef(null);
   const searchInputRef = useRef(null);
 
-  const toast = useCallback((msg, tipo = 'ok') => {
-    setToastState({ msg, tipo });
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastState(null), tipo === 'err' ? 4200 : 2400);
+  const toast = useCallback((msg, tipo = 'ok', options = undefined) => {
+    if (!msg) return;
+    if (tipo === 'err' || tipo === 'error') {
+      sonnerToast.error(msg, { duration: 4500, ...options });
+    } else if (tipo === 'warn' || tipo === 'warning') {
+      sonnerToast.warning(msg, { duration: 3500, ...options });
+    } else if (tipo === 'info') {
+      sonnerToast.info(msg, { duration: 3000, ...options });
+    } else {
+      sonnerToast.success(msg, { duration: 2600, ...options });
+    }
   }, []);
 
   const tiendas = useMemo(
@@ -1877,23 +1883,7 @@ export default function App() {
             ingenierosExistentes={ingenieros}
           />
         </Suspense>
-        {toastState && (
-          <Card
-            className={cn(
-              'fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg px-3.5 py-2 shadow-lg transition-all',
-              toastState.tipo === 'err'
-                ? 'border-destructive bg-destructive text-destructive-foreground'
-                : 'border-border bg-foreground text-background'
-            )}
-          >
-            {toastState.tipo === 'err' ? (
-              <WarningCircle weight="fill" className="h-4 w-4 shrink-0" />
-            ) : (
-              <CheckCircle weight="fill" className="h-4 w-4 shrink-0 text-emerald-400" />
-            )}
-            <TypographySmall className="text-current">{toastState.msg}</TypographySmall>
-          </Card>
-        )}
+        <Toaster theme={dark ? 'dark' : 'light'} />
       </TooltipProvider>
     );
   }
@@ -1932,6 +1922,20 @@ export default function App() {
                 }}
                 baseNombre={ajustes.base}
                 isAdmin={isAdmin}
+                nombre={perfilActivo?.nombre || ingenieroActivo}
+                email={userSession.email}
+                dark={dark}
+                onToggleTheme={() => setDark((d) => !d)}
+                onOpenProfile={() => {
+                  setIsOnboardingMode(false);
+                  setProfileModalOpen(true);
+                }}
+                onOpenSettings={() => setSettingsOpen(true)}
+                onSignOut={async () => {
+                  await supabase.auth.signOut();
+                  setUserSession(null);
+                  toast('Sesión cerrada');
+                }}
               />
               <div className="shrink-0 lg:hidden">
                 <BrandLogo className="h-8 w-8 shrink-0" />
@@ -2631,24 +2635,8 @@ export default function App() {
           </DialogContent>
         </Dialog>
 
-        {/* ================= TOAST FLOTANTE ================= */}
-        {toastState && (
-          <Card
-            className={cn(
-              'fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg px-3.5 py-2 shadow-lg transition-all',
-              toastState.tipo === 'err'
-                ? 'border-destructive bg-destructive text-destructive-foreground'
-                : 'border-border bg-foreground text-background'
-            )}
-          >
-            {toastState.tipo === 'err' ? (
-              <WarningCircle weight="fill" className="h-4 w-4 shrink-0" />
-            ) : (
-              <CheckCircle weight="fill" className="h-4 w-4 shrink-0 text-emerald-400" />
-            )}
-            <TypographySmall className="text-current">{toastState.msg}</TypographySmall>
-          </Card>
-        )}
+        {/* ================= NOTIFICACIONES TOAST (SHADCN SONNER) ================= */}
+        <Toaster theme={dark ? 'dark' : 'light'} />
       </div>
     </TooltipProvider>
   );

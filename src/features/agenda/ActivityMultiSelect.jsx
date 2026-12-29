@@ -9,14 +9,18 @@ import { ACTIVIDADES_PROGRAMADAS, getActividadTone } from '@/lib/agenda-catalog'
 
 /**
  * Selector multi-actividad con primitivos shadcn/ui (`Popover` + `Badge` + `Input`).
- * Permite marcar múltiples actividades del catálogo o agregar una personalizada al vuelo.
+ *
+ * Accesibilidad y UX 2026:
+ * - Cero `<button>` anidados: los chips removibles y el botón `+ Actividad` son hermanos,
+ *   evitando borrados accidentales al tocar en móvil.
+ * - Soporta modo `disabled` (solo lectura para semanas cerradas).
  */
 export function ActivityMultiSelect({
   value = [],
   onChange,
-  placeholder = 'Seleccionar actividades...',
+  placeholder = 'Agregar actividad',
   className,
-  compact = false,
+  disabled = false,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -48,6 +52,7 @@ export function ActivityMultiSelect({
     !allOptions.some((opt) => opt === normalizedQuery);
 
   const toggleActivity = (act) => {
+    if (disabled) return;
     const key = String(act || '').trim().toUpperCase();
     if (!key) return;
     if (selected.includes(key)) {
@@ -58,167 +63,179 @@ export function ActivityMultiSelect({
   };
 
   const addCustom = () => {
-    if (!canAddCustom) return;
+    if (disabled || !canAddCustom) return;
     onChange?.([...selected, normalizedQuery]);
     setQuery('');
   };
 
-  const removeActivity = (e, act) => {
-    e.stopPropagation();
+  const removeActivity = (act) => {
+    if (disabled) return;
     onChange?.(selected.filter((x) => x !== act));
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setOpen((o) => !o);
-            }
-          }}
+    <div
+      className={cn(
+        'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border border-input/80 bg-background/70 px-2 py-1.5 text-xs',
+        disabled && 'bg-muted/30 border-border/50',
+        className
+      )}
+    >
+      {selected.map((act) => (
+        <Badge
+          key={act}
+          variant="outline"
           className={cn(
-            'flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-background px-2 py-1.5 text-left text-xs transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
-            compact && 'min-h-8 py-1',
-            className
+            'h-6 gap-1 px-2 py-0 text-[11px] font-semibold max-w-full',
+            getActividadTone(act)
           )}
         >
-          {selected.length === 0 ? (
-            <span className="flex items-center gap-1.5 text-muted-foreground px-0.5">
-              <Tag className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{placeholder}</span>
-            </span>
-          ) : (
-            <>
-              {selected.map((act) => (
-                <Badge
-                  key={act}
-                  variant="outline"
-                  className={cn(
-                    'h-5 gap-1 px-1.5 py-0 text-[10px] font-semibold max-w-full',
-                    getActividadTone(act)
-                  )}
-                >
-                  <span className="truncate max-w-44">{act}</span>
-                  <button
-                    type="button"
-                    aria-label={`Quitar ${act}`}
-                    onClick={(e) => removeActivity(e, act)}
-                    className="rounded-full hover:bg-black/10 dark:hover:bg-white/15 p-0.5 -mr-0.5"
-                  >
-                    <X weight="bold" className="h-2.5 w-2.5" />
-                  </button>
-                </Badge>
-              ))}
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-muted-foreground px-1">
-                <Plus weight="bold" className="h-2.5 w-2.5" />
-                Agregar
-              </span>
-            </>
-          )}
-        </div>
-      </PopoverTrigger>
-
-      <PopoverContent
-        align="start"
-        className="w-[min(22rem,calc(100vw-2rem))] p-2 space-y-2"
-      >
-        <div className="relative">
-          <MagnifyingGlass className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && canAddCustom) {
-                e.preventDefault();
-                addCustom();
-              }
-            }}
-            placeholder="Buscar o escribir actividad..."
-            className="h-8 pl-8 text-base sm:text-xs"
-            autoFocus
-          />
-        </div>
-
-        <div className="max-h-56 overflow-y-auto space-y-0.5 pr-0.5">
-          {filtered.map((opt) => {
-            const isChecked = selected.includes(opt);
-            return (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => toggleActivity(opt)}
-                className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors',
-                  isChecked
-                    ? 'bg-primary/10 text-foreground font-medium'
-                    : 'hover:bg-accent text-foreground/90'
-                )}
-              >
-                <span
-                  className={cn(
-                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
-                    isChecked
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-muted-foreground/40 bg-background'
-                  )}
-                >
-                  {isChecked && <Check weight="bold" className="h-3 w-3" />}
-                </span>
-                <span className="flex-1 truncate">{opt}</span>
-              </button>
-            );
-          })}
-
-          {canAddCustom && (
+          <span className="truncate max-w-48">{act}</span>
+          {!disabled && (
             <button
               type="button"
-              onClick={addCustom}
-              className="flex w-full items-center gap-2 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 py-1.5 text-left text-xs font-medium text-primary hover:bg-primary/10"
+              aria-label={`Quitar ${act}`}
+              onClick={() => removeActivity(act)}
+              className="ml-0.5 inline-flex h-4 w-4 pointer-coarse:h-5 pointer-coarse:w-5 items-center justify-center rounded-full hover:bg-black/15 dark:hover:bg-white/20 transition-colors"
             >
-              <Plus weight="bold" className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Agregar &ldquo;{normalizedQuery}&rdquo;</span>
+              <X weight="bold" className="h-2.5 w-2.5" aria-hidden="true" />
             </button>
           )}
+        </Badge>
+      ))}
 
-          {filtered.length === 0 && !canAddCustom && (
-            <div className="py-4 text-center text-xs text-muted-foreground">
-              Sin coincidencias
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between border-t border-border pt-1.5">
-          <span className="text-[11px] text-muted-foreground">
-            {selected.length} seleccionada{selected.length === 1 ? '' : 's'}
-          </span>
-          <div className="flex items-center gap-1">
-            {selected.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="h-6 px-2 text-[11px] text-muted-foreground"
-                onClick={() => onChange?.([])}
-              >
-                Limpiar
-              </Button>
-            )}
+      {!disabled && (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
             <Button
               type="button"
+              variant="ghost"
               size="xs"
-              className="h-6 px-2.5 text-[11px]"
-              onClick={() => setOpen(false)}
+              className={cn(
+                'h-6 pointer-coarse:min-h-8 gap-1 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground',
+                selected.length === 0 && 'w-full justify-start px-1'
+              )}
             >
-              Listo
+              {selected.length === 0 ? (
+                <>
+                  <Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{placeholder}</span>
+                </>
+              ) : (
+                <>
+                  <Plus weight="bold" className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>Actividad</span>
+                </>
+              )}
             </Button>
-          </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+          </PopoverTrigger>
+
+          <PopoverContent
+            align="start"
+            className="w-[min(22rem,calc(100vw-2rem))] p-2 space-y-2"
+          >
+            <div className="relative">
+              <MagnifyingGlass
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && canAddCustom) {
+                    e.preventDefault();
+                    addCustom();
+                  }
+                }}
+                placeholder="Buscar o escribir actividad..."
+                className="h-9 pl-8 text-base sm:text-xs"
+                autoFocus
+              />
+            </div>
+
+            <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
+              {filtered.map((opt) => {
+                const isChecked = selected.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => toggleActivity(opt)}
+                    className={cn(
+                      'flex min-h-9 pointer-coarse:min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-xs transition-colors',
+                      isChecked
+                        ? 'bg-primary/12 text-foreground font-semibold'
+                        : 'hover:bg-accent text-foreground/90'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
+                        isChecked
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-muted-foreground/40 bg-background'
+                      )}
+                    >
+                      {isChecked && <Check weight="bold" className="h-3 w-3" aria-hidden="true" />}
+                    </span>
+                    <span className="flex-1 truncate">{opt}</span>
+                  </button>
+                );
+              })}
+
+              {canAddCustom && (
+                <button
+                  type="button"
+                  onClick={addCustom}
+                  className="flex min-h-9 pointer-coarse:min-h-11 w-full items-center gap-2 rounded-md border border-dashed border-primary/40 bg-primary/5 px-2 py-1.5 text-left text-xs font-medium text-primary hover:bg-primary/10"
+                >
+                  <Plus weight="bold" className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Agregar &ldquo;{normalizedQuery}&rdquo;</span>
+                </button>
+              )}
+
+              {filtered.length === 0 && !canAddCustom && (
+                <div className="py-4 text-center text-xs text-muted-foreground">
+                  Sin coincidencias
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-border pt-1.5">
+              <span className="text-[11px] text-muted-foreground">
+                {selected.length} seleccionada{selected.length === 1 ? '' : 's'}
+              </span>
+              <div className="flex items-center gap-1">
+                {selected.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-7 px-2 text-[11px] text-muted-foreground"
+                    onClick={() => onChange?.([])}
+                  >
+                    Limpiar
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="xs"
+                  className="h-7 px-3 text-[11px]"
+                  onClick={() => setOpen(false)}
+                >
+                  Listo
+                </Button>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
+
+      {disabled && selected.length === 0 && (
+        <span className="text-[11px] text-muted-foreground px-1">Sin actividad</span>
+      )}
+    </div>
   );
 }

@@ -34,6 +34,9 @@ import {
   FloppyDiskBack,
   UsersThree,
   User,
+  SlidersHorizontal,
+  LockSimple,
+  LockSimpleOpen,
 } from '@phosphor-icons/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -45,6 +48,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { DatePicker } from '@/components/ui/date-picker';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import {
   Select,
   SelectTrigger,
@@ -347,7 +351,7 @@ function construirSemanaDesdeBitacora({
   });
 }
 
-function StatusPillSelector({ value, onChange }) {
+function StatusPillSelector({ value, onChange, disabled = false }) {
   return (
     <div
       className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center"
@@ -363,16 +367,17 @@ function StatusPillSelector({ value, onChange }) {
             type="button"
             variant="outline"
             size="xs"
+            disabled={disabled}
             onClick={() => onChange(opt.value)}
             aria-pressed={active}
             className={cn(
-              'h-8 pointer-coarse:min-h-9 sm:h-7 min-w-0 px-1 sm:px-2 gap-0.5 sm:gap-1 text-[11px] font-medium transition-all',
+              'h-9 pointer-coarse:min-h-10 sm:h-7 min-w-0 px-1.5 sm:px-2.5 gap-1 text-[11px] font-medium transition-all',
               active
-                ? cn(opt.tone, 'ring-1 ring-current/30 shadow-2xs font-semibold')
-                : 'border-border/60 bg-background text-muted-foreground hover:text-foreground'
+                ? cn(opt.tone, 'ring-1 ring-current/35 shadow-2xs font-semibold')
+                : 'border-border/50 bg-transparent text-muted-foreground hover:bg-accent/50 hover:text-foreground'
             )}
           >
-            <Icon weight={active ? 'fill' : 'regular'} className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+            <Icon weight={active ? 'fill' : 'regular'} className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">{opt.label}</span>
             <span className="sm:hidden truncate">{opt.short}</span>
           </Button>
@@ -387,6 +392,7 @@ function AgendaItemRow({
   index,
   esAdicional,
   esSabado,
+  disabled = false,
   onUpdate,
   onDelete,
   onMoveSection,
@@ -403,15 +409,15 @@ function AgendaItemRow({
   return (
     <div
       className={cn(
-        'rounded-xl border border-border/80 bg-card/60 p-3 transition-colors hover:border-border',
-        esAdicional && 'border-l-2 border-l-primary/70',
-        item.status === 'completo' && 'bg-emerald-500/5',
-        item.status === 'no_realizado' && 'bg-rose-500/5',
-        item.status === 'incompleto' && 'bg-amber-500/5'
+        'px-3 py-3 sm:px-4 transition-colors',
+        esAdicional && 'border-l-2 border-l-primary/70 bg-primary/[0.02]',
+        item.status === 'completo' && 'bg-emerald-500/[0.04]',
+        item.status === 'no_realizado' && 'bg-rose-500/[0.04]',
+        item.status === 'incompleto' && 'bg-amber-500/[0.04]'
       )}
     >
-      {/* Fila superior: índice, tienda, metadatos y acciones */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      {/* Fila superior: índice + tienda (full-width en móvil, sin colisión con km/acciones) */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-bold text-foreground tabular-nums">
             {index + 1}
@@ -427,7 +433,7 @@ function AgendaItemRow({
                 </Badge>
               )}
               {item.regionOpe && (
-                <Badge variant="outline" className="text-[11px] px-1.5 py-0 text-muted-foreground">
+                <Badge variant="outline" className="text-[11px] px-1.5 py-0 text-muted-foreground border-border/60">
                   {item.regionOpe}
                 </Badge>
               )}
@@ -435,66 +441,75 @@ function AgendaItemRow({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* KM editable */}
-          <div className="flex items-center gap-1">
+        {/* KM y acciones rápidas con targets táctiles cómodos */}
+        <div className="flex items-center justify-between sm:justify-end gap-1.5 pl-8 sm:pl-0 shrink-0">
+          <div className="flex items-center gap-1.5">
             <Input
               type="text"
               inputMode="decimal"
               aria-label="Kilómetros"
+              disabled={disabled}
               value={item.km === null || item.km === undefined ? '' : String(item.km)}
               onChange={(e) => onUpdate({ km: e.target.value })}
-              className="h-7 w-16 px-2 text-right text-base sm:text-xs font-mono tabular-nums"
+              className="h-8 pointer-coarse:min-h-10 sm:h-7 w-16 px-2 text-right text-base sm:text-xs font-mono tabular-nums"
               placeholder="0"
             />
-            <span className="text-[11px] text-muted-foreground">km</span>
+            <span className="text-xs text-muted-foreground">km</span>
           </div>
 
-          {!esSabado && !item.esAdmin && onMoveSection && (
+          <div className="flex items-center gap-1">
+            {!disabled && !esSabado && !item.esAdmin && onMoveSection && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={esAdicional ? 'Mover a Programadas' : 'Mover a Adicionales y Desvíos'}
+                title={esAdicional ? 'Mover a Programadas' : 'Mover a Adicionales y Desvíos'}
+                onClick={onMoveSection}
+                className="h-8 w-8 pointer-coarse:h-10 pointer-coarse:w-10 sm:h-7 sm:w-7 text-muted-foreground hover:text-foreground"
+              >
+                {esAdicional ? <ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" /> : <ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />}
+              </Button>
+            )}
+
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              title={esAdicional ? 'Mover a Programadas' : 'Mover a Adicionales y Desvíos'}
-              onClick={onMoveSection}
-              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+              aria-label="Agregar o ver comentarios"
+              title="Agregar o ver comentarios"
+              onClick={() => setMostrarComentario((v) => !v)}
+              className={cn(
+                'h-8 w-8 pointer-coarse:h-10 pointer-coarse:w-10 sm:h-7 sm:w-7',
+                item.comentarios ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+              )}
             >
-              {esAdicional ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+              <ChatText weight={item.comentarios ? 'fill' : 'regular'} className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
             </Button>
-          )}
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            title="Agregar o ver comentarios"
-            onClick={() => setMostrarComentario((v) => !v)}
-            className={cn(
-              'h-7 w-7',
-              item.comentarios ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+            {!disabled && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Quitar parada"
+                title="Quitar parada"
+                onClick={onDelete}
+                className="h-8 w-8 pointer-coarse:h-10 pointer-coarse:w-10 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive"
+              >
+                <Trash className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+              </Button>
             )}
-          >
-            <ChatText weight={item.comentarios ? 'fill' : 'regular'} className="h-3.5 w-3.5" />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            title="Quitar actividad"
-            onClick={onDelete}
-            className="h-7 w-7 text-muted-foreground hover:text-destructive"
-          >
-            <Trash className="h-3.5 w-3.5" />
-          </Button>
+          </div>
         </div>
       </div>
 
       {/* Controles principales: Actividades múltiples + Detalle */}
       <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-start">
-        <div className="sm:col-span-6">
+        <div className="sm:col-span-7">
           <Label className="sr-only">Actividades programadas</Label>
           <ActivityMultiSelect
+            disabled={disabled}
             value={normalizarActividadesItem(item)}
             onChange={(lista) =>
               onUpdate({
@@ -502,17 +517,18 @@ function AgendaItemRow({
                 actividad: formatearActividadesTexto(lista),
               })
             }
-            placeholder="Seleccionar actividades..."
+            placeholder="Agregar actividad..."
           />
         </div>
 
-        <div className="sm:col-span-6">
+        <div className="sm:col-span-5">
           <Label className="sr-only">Detalle</Label>
           <Input
             type="text"
+            disabled={disabled}
             value={item.detalle || ''}
             onChange={(e) => onUpdate({ detalle: e.target.value })}
-            placeholder="Detalle de la actividad (ej. Cambio de Juniper a Fortinet, mantenimiento...)"
+            placeholder="Detalle opcional..."
             className="h-9 text-base sm:text-xs"
           />
         </div>
@@ -521,6 +537,7 @@ function AgendaItemRow({
       {/* Semáforo de estatus */}
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         <StatusPillSelector
+          disabled={disabled}
           value={item.status}
           onChange={(st) => onUpdate({ status: st })}
         />
@@ -536,9 +553,10 @@ function AgendaItemRow({
         <div className="mt-2">
           <Textarea
             rows={2}
+            disabled={disabled}
             value={item.comentarios || ''}
             onChange={(e) => onUpdate({ comentarios: e.target.value })}
-            placeholder="Comentarios (aplica para No Realizado y/o Incompleto)..."
+            placeholder="Comentarios (aplica para No realizado o Incompleto)..."
             className="min-h-14 text-base sm:text-xs resize-y"
           />
         </div>
@@ -638,6 +656,18 @@ export function AgendaModule({
       domingoIso,
     };
   }, [fechaBase]);
+
+  // Cierre automático de semanas pasadas (solo lectura; solo Admin puede reabrir temporalmente)
+  const semanaActualHoy = useMemo(() => calcularSemanaISO(hoy()), []);
+  const esSemanaPasada =
+    semanaInfo.anio < Number(semanaActualHoy.anio) ||
+    (semanaInfo.anio === Number(semanaActualHoy.anio) &&
+      semanaInfo.semana < Number(semanaActualHoy.semana));
+  const [reabiertaAdmin, setReabiertaAdmin] = useState(false);
+  useEffect(() => {
+    setReabiertaAdmin(false);
+  }, [semanaInfo.anio, semanaInfo.semana, ingenieroSel]);
+  const soloLectura = esSemanaPasada && !reabiertaAdmin;
 
   const storageKey = useMemo(
     () => `${STORAGE_PREFIX}:${ingenieroSel || 'default'}:${semanaInfo.anio}-W${semanaInfo.semana}`,
@@ -868,6 +898,7 @@ export function AgendaModule({
   // Auto-guardado con debounce (5s) en Supabase cuando hay cambios pendientes (localStorage respalda en 0ms)
   useEffect(() => {
     if (
+      soloLectura ||
       !cambiosSinGuardar ||
       hidratandoRef.current ||
       guardandoNube ||
@@ -881,7 +912,7 @@ export function AgendaModule({
       guardarEnNube({ silencioso: true });
     }, 5000);
     return () => clearTimeout(timer);
-  }, [cambiosSinGuardar, guardandoNube, ingenieroSel, dias, guardarEnNube]);
+  }, [soloLectura, cambiosSinGuardar, guardandoNube, ingenieroSel, dias, guardarEnNube]);
 
   const sincronizarDesdeBitacora = useCallback(() => {
     setDias((prev) =>
@@ -983,6 +1014,7 @@ export function AgendaModule({
         };
       })
     );
+    toast?.('Parada quitada de la agenda', 'info');
   };
 
   const moverItemSeccion = (diaIdx, desde, itemId) => {
@@ -998,6 +1030,10 @@ export function AgendaModule({
           [hacia]: [...(d[hacia] || []), target],
         };
       })
+    );
+    toast?.(
+      hacia === 'adicionales' ? 'Movido a Adicionales y Desvíos' : 'Movido a Programadas',
+      'info'
     );
   };
 
@@ -1028,6 +1064,9 @@ export function AgendaModule({
         };
       })
     );
+    if (status === 'completo') {
+      toast?.('Paradas del día marcadas como completas');
+    }
   };
 
   const abrirModalAgregar = (diaIdx, seccion) => {
@@ -1134,81 +1173,102 @@ export function AgendaModule({
     const adminSab = dia.adminSabado || [];
     const kmDia = [...prog, ...add].reduce((acc, it) => acc + (Number.isFinite(Number(it.km)) ? Number(it.km) : 0), 0);
 
+    const fechaBannerRaw = formatearFechaBanner(dia.fecha);
+    const fechaBanner = fechaBannerRaw
+      ? fechaBannerRaw.charAt(0).toUpperCase() + fechaBannerRaw.slice(1)
+      : '';
+    const tipoFuenteLabel =
+      dia.tipoFuenteDia === 'comprobacion'
+        ? 'Comprobación'
+        : dia.tipoFuenteDia === 'anticipo'
+          ? 'Anticipo'
+          : dia.tipoFuenteDia;
+
     return (
       <Card key={dia.fecha} className="overflow-hidden border-border/80">
         {/* Encabezado del día */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/40 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-3.5 py-2.5 sm:px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs">
               {dia.corto}
             </span>
             <div className="min-w-0">
-              <div className="text-sm font-semibold capitalize text-foreground leading-tight truncate">
-                {formatearFechaBanner(dia.fecha)}
+              <div className="text-sm font-semibold text-foreground leading-tight truncate">
+                {fechaBanner}
               </div>
-              <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-muted-foreground">
-                <span>{prog.length} programadas</span>
-                {!esSabado && add.length > 0 && <span>· {add.length} desvíos</span>}
+              <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
+                <span>
+                  {prog.length} {prog.length === 1 ? 'programada' : 'programadas'}
+                </span>
+                {!esSabado && add.length > 0 && (
+                  <span>· {add.length} {add.length === 1 ? 'desvío' : 'desvíos'}</span>
+                )}
                 <span className="font-mono tabular-nums">· {Math.round(kmDia * 10) / 10} km</span>
-                {dia.tipoFuenteDia && (
-                  <Badge variant="outline" className="text-[11px] h-4 px-1.5 capitalize">
-                    Bitácora: {dia.tipoFuenteDia}
+                {tipoFuenteLabel && (
+                  <Badge variant="outline" className="text-[10px] h-4 px-1.5 border-border/60">
+                    {tipoFuenteLabel}
                   </Badge>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {prog.length > 0 && (
+          {!soloLectura && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {prog.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => marcarTodoDiaComo(idx, 'programadas', 'completo')}
+                  className="h-8 pointer-coarse:min-h-10 sm:h-7 text-[11px] gap-1"
+                >
+                  <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  Todo completo
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="xs"
-                onClick={() => marcarTodoDiaComo(idx, 'programadas', 'completo')}
-                className="h-7 text-[11px] gap-1"
+                onClick={() => abrirModalAgregar(idx, 'programadas')}
+                className="h-8 pointer-coarse:min-h-10 sm:h-7 text-[11px] gap-1"
               >
-                <CheckCircle weight="duotone" className="h-3.5 w-3.5 text-emerald-600" />
-                Todo completo
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Agregar parada
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              size="xs"
-              onClick={() => abrirModalAgregar(idx, 'programadas')}
-              className="h-7 text-[11px] gap-1"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Agregar parada
-            </Button>
-          </div>
+            </div>
+          )}
         </div>
 
-        {/* Cuerpo: Actividades programadas */}
-        <div className="p-3 sm:p-4 space-y-3">
+        {/* Cuerpo: Actividades programadas (lista limpia con divide-y, sin tarjetas sobre-anidadas) */}
+        <div>
           {prog.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 py-7 px-4 text-center">
-              <Path weight="duotone" className="h-7 w-7 text-muted-foreground/60 mb-2" />
+            <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
+              <Path weight="duotone" className="h-7 w-7 text-muted-foreground/60 mb-2" aria-hidden="true" />
               <TypographySmall className="text-muted-foreground">
                 Sin paradas registradas para este día
               </TypographySmall>
               <TypographyMuted className="text-xs mt-1 max-w-sm">
-                Sincroniza desde tu Bitácora de Gasolina o agrega una tienda / actividad manualmente.
+                {soloLectura
+                  ? 'Esta semana está cerrada en modo solo lectura.'
+                  : 'Sincroniza desde tu Bitácora o agrega una tienda / actividad manualmente.'}
               </TypographyMuted>
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={sincronizarDesdeBitacora} className="gap-1.5 text-xs">
-                  <ArrowsClockwise className="h-3.5 w-3.5" />
-                  Sincronizar Bitácora
-                </Button>
-                <Button type="button" size="sm" onClick={() => abrirModalAgregar(idx, 'programadas')} className="gap-1.5 text-xs">
-                  <Plus className="h-3.5 w-3.5" />
-                  Agregar parada
-                </Button>
-              </div>
+              {!soloLectura && (
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={sincronizarDesdeBitacora} className="gap-1.5 text-xs">
+                    <ArrowsClockwise className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sincronizar Bitácora
+                  </Button>
+                  <Button type="button" size="sm" onClick={() => abrirModalAgregar(idx, 'programadas')} className="gap-1.5 text-xs">
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Agregar parada
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-border/60">
               {prog.map((item, itemIdx) => (
                 <AgendaItemRow
                   key={item.id}
@@ -1216,6 +1276,7 @@ export function AgendaModule({
                   index={itemIdx}
                   esAdicional={false}
                   esSabado={esSabado}
+                  disabled={soloLectura}
                   onUpdate={(patch) => actualizarItem(idx, 'programadas', item.id, patch)}
                   onDelete={() => eliminarItem(idx, 'programadas', item.id)}
                   onMoveSection={() => moverItemSeccion(idx, 'programadas', item.id)}
@@ -1226,10 +1287,10 @@ export function AgendaModule({
 
           {/* Sección ADICIONALES Y DESVIOS (Lunes a Viernes y Domingo) */}
           {!esSabado && (
-            <div className="pt-2">
-              <div className="flex items-center justify-between gap-2 mb-2.5">
+            <div className="border-t border-border/80 bg-muted/15">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-4">
                 <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-primary" />
+                  <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
                   <span className="text-xs font-semibold uppercase tracking-wide text-foreground">
                     Adicionales y desvíos
                   </span>
@@ -1237,20 +1298,22 @@ export function AgendaModule({
                     {add.length}
                   </Badge>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => abrirModalAgregar(idx, 'adicionales')}
-                  className="h-7 text-[11px] gap-1"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Agregar desvío
-                </Button>
+                {!soloLectura && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => abrirModalAgregar(idx, 'adicionales')}
+                    className="h-8 pointer-coarse:min-h-10 sm:h-7 text-[11px] gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Agregar desvío
+                  </Button>
+                )}
               </div>
 
               {add.length > 0 && (
-                <div className="space-y-2.5">
+                <div className="divide-y divide-border/60 border-t border-border/60">
                   {add.map((item, itemIdx) => (
                     <AgendaItemRow
                       key={item.id}
@@ -1258,6 +1321,7 @@ export function AgendaModule({
                       index={prog.length + itemIdx}
                       esAdicional
                       esSabado={false}
+                      disabled={soloLectura}
                       onUpdate={(patch) => actualizarItem(idx, 'adicionales', item.id, patch)}
                       onDelete={() => eliminarItem(idx, 'adicionales', item.id)}
                       onMoveSection={() => moverItemSeccion(idx, 'adicionales', item.id)}
@@ -1356,108 +1420,133 @@ export function AgendaModule({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6 pb-10">
-      {/* Cabecera principal */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <CalendarCheck weight="duotone" className="h-5 w-5 text-primary shrink-0" />
-            <TypographyH3 className="truncate">Agenda Semanal</TypographyH3>
-            <Badge variant="secondary" className="font-mono text-xs tabular-nums">
-              SEMANA {semanaInfo.semana}
-            </Badge>
-          </div>
-          <TypographyMuted className="text-xs mt-1">
-            Sincroniza las tiendas de tu Bitácora, asigna múltiples actividades por sucursal y lleva seguimiento en vivo con tu equipo.
-          </TypographyMuted>
+    <div className="mx-auto w-full max-w-6xl space-y-3 p-3 sm:p-5 pb-10">
+      {/* Cabecera compacta + acciones primarias */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <CalendarCheck weight="duotone" className="h-5 w-5 text-primary shrink-0" aria-hidden="true" />
+          <TypographyH3 className="truncate text-base sm:text-lg">Agenda</TypographyH3>
+          <Badge variant="secondary" className="font-mono text-[11px] tabular-nums shrink-0">
+            S{semanaInfo.semana} · {semanaInfo.anio}
+          </Badge>
+          <span className="hidden md:inline text-xs text-muted-foreground tabular-nums truncate">
+            {formatearFechaCorta(semanaInfo.lunesIso)} — {formatearFechaCorta(incluirDomingo ? semanaInfo.domingoIso : semanaInfo.sabadoIso)}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleCopiarResumen}
-            className="gap-1.5 text-xs"
+            className="h-9 pointer-coarse:min-h-10 gap-1.5 text-xs"
           >
-            <CopySimple weight="duotone" className="h-4 w-4" />
+            <CopySimple weight="duotone" className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Copiar resumen</span>
-            <span className="sm:hidden">Copiar</span>
           </Button>
 
-          <Button
-            type="button"
-            variant={cambiosSinGuardar ? 'default' : 'secondary'}
-            size="sm"
-            disabled={guardandoNube || cargandoNube}
-            onClick={() => guardarEnNube({ silencioso: false })}
-            className={cn(
-              'gap-1.5 text-xs font-semibold',
-              cambiosSinGuardar && 'shadow-xs'
-            )}
-          >
-            {guardandoNube ? (
-              <ArrowsClockwise className="h-4 w-4 animate-spin" />
-            ) : ultimoGuardado && !cambiosSinGuardar ? (
-              <CloudCheck weight="duotone" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            ) : (
-              <FloppyDiskBack weight="duotone" className="h-4 w-4" />
-            )}
-            <span>
-              {guardandoNube
-                ? 'Guardando...'
-                : ultimoGuardado && !cambiosSinGuardar
-                  ? 'Guardado en nube'
-                  : 'Guardar cambios'}
-            </span>
-          </Button>
+          {!soloLectura && (
+            <Button
+              type="button"
+              variant={cambiosSinGuardar ? 'default' : 'secondary'}
+              size="sm"
+              disabled={guardandoNube || cargandoNube}
+              onClick={() => guardarEnNube({ silencioso: false })}
+              className={cn(
+                'h-9 pointer-coarse:min-h-10 gap-1.5 text-xs font-semibold',
+                cambiosSinGuardar && 'shadow-xs'
+              )}
+            >
+              {guardandoNube ? (
+                <ArrowsClockwise className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : ultimoGuardado && !cambiosSinGuardar ? (
+                <CloudCheck weight="duotone" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              ) : (
+                <FloppyDiskBack weight="duotone" className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>
+                {guardandoNube
+                  ? 'Guardando...'
+                  : ultimoGuardado && !cambiosSinGuardar
+                    ? 'Guardado'
+                    : 'Guardar'}
+              </span>
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Barra de controles: Semana, Ingeniero, Fuente de Bitácora */}
-      <Card className="p-3 sm:p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+      {/* Banner de semana cerrada (solo lectura para historial; Admin puede reabrir) */}
+      {esSemanaPasada && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            {soloLectura ? (
+              <LockSimple weight="duotone" className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+            ) : (
+              <LockSimpleOpen weight="duotone" className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+            )}
+            <span className="font-medium text-foreground">
+              {soloLectura
+                ? `Semana ${semanaInfo.semana} cerrada (solo lectura)`
+                : `Semana ${semanaInfo.semana} reabierta temporalmente por Admin`}
+            </span>
+          </div>
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-7 text-[11px] bg-background/80"
+              onClick={() => {
+                setReabiertaAdmin((v) => !v);
+                toast?.(
+                  reabiertaAdmin
+                    ? `Semana ${semanaInfo.semana} bloqueada de nuevo`
+                    : `Semana ${semanaInfo.semana} reabierta para edición`,
+                  'info'
+                );
+              }}
+            >
+              {soloLectura ? 'Reabrir (Admin)' : 'Volver a bloquear'}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Barra compacta de controles (content-first: controles secundarios en Popover "Opciones") */}
+      <Card className="p-2.5 sm:p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Selector de semana */}
-          <div className="md:col-span-4 flex flex-col gap-1.5">
-            <div className="flex h-4 items-center justify-between gap-2">
-              <Label className="text-xs leading-none text-muted-foreground">Semana operativa</Label>
-              <span className="text-[11px] leading-none text-muted-foreground tabular-nums">
-                {formatearFechaCorta(semanaInfo.lunesIso)} — {formatearFechaCorta(incluirDomingo ? semanaInfo.domingoIso : semanaInfo.sabadoIso)} {semanaInfo.anio}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="h-9 w-9 shrink-0"
-                aria-label="Semana anterior"
-                onClick={() => setFechaBase((f) => sumarDiasISO(f, -7))}
-              >
-                <CaretLeft className="h-4 w-4" />
-              </Button>
-              <DatePicker value={fechaBase} onChange={setFechaBase} className="h-9 flex-1 justify-center" />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="h-9 w-9 shrink-0"
-                aria-label="Semana siguiente"
-                onClick={() => setFechaBase((f) => sumarDiasISO(f, 7))}
-              >
-                <CaretRight className="h-4 w-4" />
-              </Button>
-            </div>
+          <div className="flex items-center gap-1 flex-1 min-w-[200px] sm:flex-none sm:w-60">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              className="h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0"
+              aria-label="Semana anterior"
+              onClick={() => setFechaBase((f) => sumarDiasISO(f, -7))}
+            >
+              <CaretLeft className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <DatePicker value={fechaBase} onChange={setFechaBase} className="h-9 pointer-coarse:min-h-10 flex-1 justify-center text-xs" />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              className="h-9 w-9 pointer-coarse:h-10 pointer-coarse:w-10 shrink-0"
+              aria-label="Semana siguiente"
+              onClick={() => setFechaBase((f) => sumarDiasISO(f, 7))}
+            >
+              <CaretRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </div>
 
-          {/* Ingeniero */}
-          <div className="md:col-span-3 flex flex-col gap-1.5">
-            <div className="flex h-4 items-center">
-              <Label className="text-xs leading-none text-muted-foreground">Ingeniero · Región {regionSoporte}</Label>
-            </div>
-            {isAdmin && ingenieros.length > 1 ? (
+          {/* Ingeniero (selector solo para Admin) */}
+          {isAdmin && ingenieros.length > 1 && (
+            <div className="flex-1 min-w-[180px] sm:max-w-xs">
               <Select value={ingenieroSel} onValueChange={setIngenieroSel}>
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger className="h-9 pointer-coarse:min-h-10 text-xs" aria-label="Ingeniero">
                   <SelectValue placeholder="Selecciona ingeniero" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1470,89 +1559,92 @@ export function AgendaModule({
                     ))}
                 </SelectContent>
               </Select>
-            ) : (
-              <div className="flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 text-xs font-medium text-foreground truncate">
-                {ingenieroSel || 'Sin asignar'}
-              </div>
-            )}
-          </div>
-
-          {/* Fuente de bitácora */}
-          <div className="md:col-span-3 flex flex-col gap-1.5">
-            <div className="flex h-4 items-center">
-              <Label className="text-xs leading-none text-muted-foreground">Fuente de Bitácora</Label>
             </div>
-            <Select value={fuente} onValueChange={setFuente}>
-              <SelectTrigger className="h-9 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="combinado" className="text-xs">Combinado (Real + Anticipo)</SelectItem>
-                <SelectItem value="anticipo" className="text-xs">Solo Anticipo (Proyección)</SelectItem>
-                <SelectItem value="comprobacion" className="text-xs">Solo Comprobación (Real)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          )}
 
-          {/* Botón sincronizar */}
-          <div className="md:col-span-2 flex items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={sincronizarDesdeBitacora}
-              className="w-full h-9 gap-1.5 text-xs font-medium"
-            >
-              <ArrowsClockwise weight="bold" className="h-3.5 w-3.5" />
-              Sincronizar
-            </Button>
+          {/* Acciones compactas: Sincronizar + Popover Opciones */}
+          <div className="flex items-center gap-1.5 ml-auto">
+            {!soloLectura && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={sincronizarDesdeBitacora}
+                className="h-9 pointer-coarse:min-h-10 gap-1.5 text-xs font-medium"
+              >
+                <ArrowsClockwise weight="bold" className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sincronizar</span>
+              </Button>
+            )}
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 pointer-coarse:min-h-10 gap-1.5 text-xs"
+                  aria-label="Opciones de agenda"
+                >
+                  <SlidersHorizontal weight="duotone" className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Opciones</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-72 p-3 space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Fuente de Bitácora</Label>
+                  <Select value={fuente} onValueChange={setFuente} disabled={soloLectura}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="combinado" className="text-xs">Combinado (Anticipo + Desvíos)</SelectItem>
+                      <SelectItem value="anticipo" className="text-xs">Solo Anticipo (Proyección)</SelectItem>
+                      <SelectItem value="comprobacion" className="text-xs">Solo Comprobación (Real)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-2.5">
+                  <label className="flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="text-xs text-foreground">Ver toda la semana junta</span>
+                    <Switch checked={vistaTodaSemana} onCheckedChange={setVistaTodaSemana} />
+                  </label>
+                  <label className="flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="text-xs text-foreground">Incluir domingo</span>
+                    <Switch
+                      checked={incluirDomingo}
+                      onCheckedChange={setIncluirDomingo}
+                      disabled={soloLectura}
+                    />
+                  </label>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
 
-        {/* Opciones extra */}
-        <div className="mt-3 pt-3 border-t border-border/60 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="switch-vista-semana"
-                checked={vistaTodaSemana}
-                onCheckedChange={setVistaTodaSemana}
-              />
-              <Label htmlFor="switch-vista-semana" className="text-xs cursor-pointer">
-                Ver toda la semana junta
-              </Label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                id="switch-domingo"
-                checked={incluirDomingo}
-                onCheckedChange={setIncluirDomingo}
-              />
-              <Label htmlFor="switch-domingo" className="text-xs cursor-pointer">
-                Incluir domingo
-              </Label>
-            </div>
+        {/* Tira KPI compacta de 1 línea */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 text-[11px] font-medium tabular-nums">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400" title="Completas">
+              <CheckCircle weight="fill" className="h-3.5 w-3.5" aria-hidden="true" /> {stats.completos}
+            </span>
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400" title="Incompletas">
+              <WarningCircle weight="fill" className="h-3.5 w-3.5" aria-hidden="true" /> {stats.incompletos}
+            </span>
+            <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400" title="No realizadas">
+              <XCircle weight="fill" className="h-3.5 w-3.5" aria-hidden="true" /> {stats.noRealizados}
+            </span>
+            <span className="inline-flex items-center gap-1 text-muted-foreground" title="Pendientes (incluye admin sábado)">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {stats.pendientes}
+            </span>
           </div>
-
-          {/* Semáforo resumen */}
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium tabular-nums">
-            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-              <CheckCircle weight="fill" className="h-3.5 w-3.5" /> {stats.completos}
-            </span>
-            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
-              <WarningCircle weight="fill" className="h-3.5 w-3.5" /> {stats.incompletos}
-            </span>
-            <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-400">
-              <XCircle weight="fill" className="h-3.5 w-3.5" /> {stats.noRealizados}
-            </span>
-            <span className="inline-flex items-center gap-1 text-muted-foreground">
-              <Clock className="h-3.5 w-3.5" /> {stats.pendientes}
-            </span>
-            <Separator orientation="vertical" className="h-3.5" />
-            <TypographyMono className="text-xs font-semibold text-foreground">
-              {stats.programadas + stats.adicionales} visitas · {stats.kmTotal} km
-            </TypographyMono>
-          </div>
+          <TypographyMono className="text-xs font-semibold text-foreground">
+            {stats.programadas + stats.adicionales} visitas · {stats.kmTotal} km
+          </TypographyMono>
         </div>
       </Card>
 
