@@ -8,10 +8,11 @@
  */
 
 import { useMemo } from 'react';
-import { barX, barY, defineChart, group, ruleY } from '@tanstack/charts';
+import { areaY, barX, barY, defineChart, group, lineY, ruleY } from '@tanstack/charts';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { scaleOrdinal } from '@tanstack/charts/scales/ordinal';
+import { scalePoint } from '@tanstack/charts/scales/point';
 import { tooltip } from '@tanstack/charts/tooltip';
 import { Chart } from '@tanstack/charts/react';
 import { TypographyMuted } from '@/components/ui/typography';
@@ -20,6 +21,129 @@ function formatMXNK(v) {
   const n = Number(v) || 0;
   if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
   return `$${Math.round(n)}`;
+}
+
+/**
+ * Gráfica Hero estilo shadcn `dashboard-01`: Área suave dual (Anticipo vs Comprobación Real).
+ * Cuando solo hay 1 semana en el rango, cae automáticamente a barras agrupadas para mantener claridad.
+ */
+export function GraficaAreaConciliacion({ serieSemanal = [] }) {
+  const filas = useMemo(() => {
+    const out = [];
+    serieSemanal.forEach((s) => {
+      out.push({
+        id: `${s.key}-ant`,
+        semana: s.etiqueta,
+        semanaLarga: s.etiquetaLarga,
+        serie: 'Anticipo',
+        monto: Math.round(Number(s.anticipoCosto) || 0),
+        km: s.anticipoKm,
+      });
+      out.push({
+        id: `${s.key}-real`,
+        semana: s.etiqueta,
+        semanaLarga: s.etiquetaLarga,
+        serie: 'Comprobación',
+        monto: Math.round(Number(s.realCosto) || 0),
+        km: s.realKm,
+      });
+    });
+    return out;
+  }, [serieSemanal]);
+
+  const semanasDomain = useMemo(() => serieSemanal.map((s) => s.etiqueta), [serieSemanal]);
+
+  const definition = useMemo(
+    () =>
+      defineChart(({ width }) => ({
+        marks: [
+          areaY(filas, {
+            x: 'semana',
+            y: 'monto',
+            z: 'serie',
+            color: 'serie',
+            key: 'id',
+            curve: 'monotone-x',
+            fillOpacity: 0.24,
+          }),
+          lineY(filas, {
+            x: 'semana',
+            y: 'monto',
+            z: 'serie',
+            color: 'serie',
+            key: 'id',
+            curve: 'monotone-x',
+            strokeWidth: 2.25,
+          }),
+        ],
+        scales: {
+          x: {
+            scale: () => scalePoint().domain(semanasDomain).padding(0.25),
+            axis: {
+              label: width < 420 ? undefined : 'Semana ISO',
+            },
+          },
+          y: {
+            scale: scaleLinear,
+            nice: true,
+            grid: true,
+            axis: {
+              label: 'MXN',
+              ticks: {
+                count: width < 420 ? 4 : 5,
+                format: formatMXNK,
+              },
+            },
+          },
+        },
+        color: {
+          scale: () =>
+            scaleOrdinal()
+              .domain(['Anticipo', 'Comprobación'])
+              .range(['#3b82f6', '#10b981']),
+        },
+        focus: 'group-x',
+        tooltip,
+      })),
+    [filas, semanasDomain]
+  );
+
+  if (!serieSemanal.length) {
+    return (
+      <div className="flex h-[260px] items-center justify-center rounded-lg border border-dashed border-border/70">
+        <TypographyMuted className="text-xs">
+          Sin datos semanales en este rango para graficar.
+        </TypographyMuted>
+      </div>
+    );
+  }
+
+  if (serieSemanal.length < 2) {
+    return <GraficaConciliacionSemanal serieSemanal={serieSemanal} />;
+  }
+
+  return (
+    <div className="w-full min-w-0">
+      <div className="mb-2 flex items-center justify-end gap-4 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-blue-500" aria-hidden="true" />
+          Anticipo (Presupuesto)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
+          Comprobación (Real)
+        </span>
+      </div>
+      <div className="w-full min-w-0 text-foreground">
+        <Chart
+          ariaLabel="Tendencia semanal de Anticipo versus Comprobación real en pesos mexicanos"
+          definition={definition}
+          height={270}
+          initialWidth={680}
+        />
+      </div>
+    </div>
+  );
 }
 
 /**
