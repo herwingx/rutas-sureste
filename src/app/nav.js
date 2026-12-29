@@ -16,8 +16,6 @@ import {
   ShieldCheck,
   ChartBar,
   ClipboardText,
-  Package,
-  UserCheck,
 } from '@phosphor-icons/react';
 
 /**
@@ -105,12 +103,6 @@ export const NAV_ITEMS = [
     usesMap: false,
     adminOnly: true,
   },
-];
-
-/** Próximos módulos planificados del ERP (visibles en el rail como slots arquitectónicos) */
-export const ERP_ROADMAP_ITEMS = [
-  { id: 'inventario', label: 'Inventario CEDIS', icon: Package },
-  { id: 'asistencias', label: 'Cruce Asistencias', icon: UserCheck },
 ];
 
 /** Devuelve los elementos visibles según rol y formato de pantalla. */
