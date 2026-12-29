@@ -1903,7 +1903,7 @@ export default function App() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+      <div className="fixed inset-0 flex h-dvh w-full overflow-hidden bg-background text-foreground">
         {/* ================= RAIL LATERAL ERP (SOLO ESCRITORIO lg+) ================= */}
         <AppRail
           items={navVisible({ isAdmin, mobile: false })}
@@ -1985,7 +1985,7 @@ export default function App() {
             {/* Panel del módulo activo */}
             <section
               className={cn(
-                'min-h-0 min-w-0 flex-1 flex-col bg-background',
+                'min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background',
                 usesMap && 'lg:border-r lg:border-border',
                 mobileTab === 'mapa' ? 'hidden lg:flex' : 'flex'
               )}
