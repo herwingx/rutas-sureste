@@ -1,8 +1,8 @@
 /**
- * @fileoverview Pantalla de Autenticación estilo shadcn `login-02` con layout split screen.
+ * @fileoverview Pantalla de Autenticación estilo shadcn `login-04` (tarjeta centrada 2 columnas).
  *
- * Columna Izquierda: Formulario minimalista de Inicio de Sesión y Registro con nombre manual.
- * Columna Derecha: Hero visual corporativo de Soporte Técnico Tiendas Neto en CIA Sureste.
+ * Columna Izquierda: Formulario limpio de Inicio de Sesión y Registro institucional `@soyneto.com`.
+ * Columna Derecha (`md+`): Hero visual corporativo de Soporte Técnico Tiendas Neto en CIA Sureste.
  */
 
 import { useState, useEffect } from 'react';
@@ -16,10 +16,11 @@ import {
   EyeSlash,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { supabase, esCorreoSoyNeto } from '@/lib/supabase';
-import { cn } from '@/lib/utils';
 
 export function AuthScreen({ onAuthSuccess, toast }) {
   const [modo, setModo] = useState('login'); // 'login' | 'registro'
@@ -204,208 +205,53 @@ export function AuthScreen({ onAuthSuccess, toast }) {
   };
 
   return (
-    <div className="grid min-h-svh lg:grid-cols-2 bg-background text-foreground">
-      {/* ================= COLUMNA IZQUIERDA: FORMULARIO ================= */}
-      <div className="flex flex-col justify-between p-6 sm:p-10 lg:p-12 overflow-y-auto">
-        {/* Cabecera / Marca */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/logo-app.png"
-              alt="Tiendas Neto"
-              className="h-9 w-9 rounded-xl object-contain bg-white p-0.5 border border-border/50 shadow-xs"
-            />
-            <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight leading-none text-foreground">
-                Neto Ops · Sureste
-              </span>
-              <span className="text-[11px] text-muted-foreground font-medium mt-0.5">
-                Tiendas Neto · Soporte Técnico
-              </span>
-            </div>
-          </div>
-
-          <span className="text-xs font-mono font-medium text-muted-foreground bg-muted/60 px-2.5 py-1 rounded-md border border-border/40">
-            CIA Sureste
-          </span>
-        </div>
-
-        {/* Contenido Central */}
-        <div className="my-auto py-8 flex flex-col items-center justify-center">
-          <div className="w-full max-w-sm sm:max-w-md space-y-5">
-            <div className="space-y-1.5 text-center sm:text-left">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                {modo === 'login' ? 'Iniciar Sesión' : 'Registrarte'}
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground">
-                {modo === 'login'
-                  ? 'Ingresa con tu correo institucional para continuar.'
-                  : 'Crea tu cuenta institucional @soyneto.com para comenzar.'}
-              </p>
-            </div>
-
-            {/* Segmented Control (shadcn Button) */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted/60 border border-border/40">
-              <Button
-                type="button"
-                size="sm"
-                variant={modo === 'login' ? 'secondary' : 'ghost'}
-                onClick={() => {
-                  setModo('login');
-                  setErrorMsg('');
-                }}
-                className={cn(
-                  'h-8 pointer-coarse:min-h-10 font-semibold',
-                  modo === 'login' && 'bg-background text-foreground shadow-xs hover:bg-background'
-                )}
-              >
-                Iniciar Sesión
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={modo === 'registro' ? 'secondary' : 'ghost'}
-                onClick={() => {
-                  setModo('registro');
-                  setErrorMsg('');
-                }}
-                className={cn(
-                  'h-8 pointer-coarse:min-h-10 font-semibold',
-                  modo === 'registro' && 'bg-background text-foreground shadow-xs hover:bg-background'
-                )}
-              >
-                Registrarte
-              </Button>
-            </div>
-
-            {/* Error Message */}
-            {errorMsg && (
-              <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2 animate-in fade-in duration-200">
-                <WarningCircle weight="fill" className="h-4 w-4 shrink-0 mt-0.5" />
-                <span className="flex-1">{errorMsg}</span>
-              </div>
-            )}
-
-            {/* ================= FORMULARIO LOGIN ================= */}
-            {modo === 'login' && (
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="login-email" className="text-xs">
-                    Correo institucional
-                  </Label>
-                  <div className="relative">
-                    <EnvelopeSimple
-                      weight="duotone"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+    <div className="flex min-h-svh flex-col items-center justify-center bg-muted/50 dark:bg-background p-4 sm:p-6 md:p-10 text-foreground">
+      <div className="w-full max-w-sm md:max-w-3xl flex flex-col gap-5">
+        <Card className="overflow-hidden p-0 border-border/80 shadow-xl bg-card">
+          <div className="grid p-0 md:grid-cols-2">
+            {/* ================= COLUMNA IZQUIERDA: FORMULARIO (login-04) ================= */}
+            <div className="p-6 sm:p-8 flex flex-col justify-center">
+              <div className="flex flex-col gap-5">
+                {/* Marca + Encabezado centrado estilo login-04 */}
+                <div className="flex flex-col items-center text-center gap-2">
+                  <div className="flex items-center gap-2">
+                    <img
+                      src="/logo-app.png"
+                      alt="Tiendas Neto"
+                      className="h-9 w-9 rounded-xl object-contain bg-white p-0.5 border border-border/60 shadow-2xs"
                     />
-                    <Input
-                      id="login-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nombre.apellido@soyneto.com"
-                      className="pl-9 text-xs h-10"
-                      required
-                      autoFocus
-                    />
+                    <span className="text-sm font-bold tracking-tight text-foreground">
+                      Neto Ops · Sureste
+                    </span>
                   </div>
-                  {email && !emailValido && (
-                    <p className="text-[11px] text-amber-500 flex items-center gap-1">
-                      <WarningCircle weight="bold" />
-                      Debe pertenecer al dominio @soyneto.com
+                  <div className="space-y-1 mt-1">
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                      {modo === 'login' ? 'Bienvenido de vuelta' : 'Crear cuenta'}
+                    </h1>
+                    <p className="text-xs sm:text-sm text-muted-foreground text-balance">
+                      {modo === 'login'
+                        ? 'Inicia sesión con tu correo institucional @soyneto.com'
+                        : 'Registra tu cuenta de Soporte Técnico CIA Sureste'}
                     </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="login-password" className="text-xs">
-                      Contraseña
-                    </Label>
-                  </div>
-                  <div className="relative">
-                    <LockKey
-                      weight="duotone"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                    />
-                    <Input
-                      id="login-password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="pl-9 pr-10 text-xs h-10"
-                      required
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
-                    >
-                      {showPassword ? (
-                        <EyeSlash className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </Button>
                   </div>
                 </div>
 
-                <Button
-                  type="submit"
-                  disabled={cargando || !emailValido}
-                  className="w-full text-xs font-semibold py-2.5 h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all"
-                >
-                  {cargando ? 'Iniciando sesión…' : 'Iniciar Sesión'}
-                  <ArrowRight weight="bold" className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </form>
-            )}
-
-            {/* ================= FORMULARIO REGISTRO ================= */}
-            {modo === 'registro' && (
-              <form onSubmit={handleRegistro} className="space-y-3.5">
-                {!permitirRegistros ? (
-                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
-                    <WarningCircle weight="fill" className="h-5 w-5 shrink-0 text-amber-500 mt-0.5" aria-hidden="true" />
-                    <div>
-                      <span className="font-semibold block text-sm">Registros Deshabilitados</span>
-                      <p className="text-muted-foreground mt-0.5 leading-normal">
-                        El registro de nuevos usuarios está cerrado temporalmente por el Administrador. Si necesitas una cuenta, contacta a Herwing Eduardo Vázquez Macías.
-                      </p>
-                    </div>
+                {/* Alerta de error */}
+                {errorMsg && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2 animate-in fade-in duration-200"
+                  >
+                    <WarningCircle weight="fill" className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="flex-1">{errorMsg}</span>
                   </div>
-                ) : (
-                  <>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="reg-nombre" className="text-xs">
-                        Nombre Completo
-                      </Label>
-                      <div className="relative">
-                        <User
-                          weight="duotone"
-                          className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <Input
-                          id="reg-nombre"
-                          autoComplete="name"
-                          value={nombre}
-                          onChange={(e) => setNombre(e.target.value.toUpperCase())}
-                          placeholder="NOMBRE Y APELLIDOS (EJ. HERWING VAZQUEZ MACIAS)"
-                          className="pl-9 text-xs font-semibold uppercase h-9"
-                          required
-                          autoFocus
-                        />
-                      </div>
-                    </div>
+                )}
 
+                {/* ================= FORMULARIO LOGIN ================= */}
+                {modo === 'login' && (
+                  <form onSubmit={handleLogin} className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="reg-email" className="text-xs">
+                      <Label htmlFor="login-email" className="text-xs font-medium">
                         Correo institucional
                       </Label>
                       <div className="relative">
@@ -415,28 +261,31 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                           aria-hidden="true"
                         />
                         <Input
-                          id="reg-email"
+                          id="login-email"
                           type="email"
                           autoComplete="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="nombre.apellido@soyneto.com"
-                          className="pl-9 text-xs h-9"
+                          className="pl-9 h-10 text-base sm:text-sm"
                           required
+                          autoFocus
                         />
                       </div>
                       {email && !emailValido && (
                         <p className="text-[11px] text-amber-500 flex items-center gap-1">
                           <WarningCircle weight="bold" aria-hidden="true" />
-                          Debe ser @soyneto.com
+                          Debe pertenecer al dominio @soyneto.com
                         </p>
                       )}
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="reg-password" className="text-xs">
-                        Contraseña
-                      </Label>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="login-password" className="text-xs font-medium">
+                          Contraseña
+                        </Label>
+                      </div>
                       <div className="relative">
                         <LockKey
                           weight="duotone"
@@ -444,13 +293,13 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                           aria-hidden="true"
                         />
                         <Input
-                          id="reg-password"
+                          id="login-password"
                           type={showPassword ? 'text' : 'password'}
-                          autoComplete="new-password"
+                          autoComplete="current-password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Mínimo 6 caracteres"
-                          className="pl-9 pr-10 text-xs h-9"
+                          placeholder="••••••••"
+                          className="pl-9 pr-10 h-10 text-base sm:text-sm"
                           required
                         />
                         <Button
@@ -470,63 +319,205 @@ export function AuthScreen({ onAuthSuccess, toast }) {
                       </div>
                     </div>
 
-                    <div className="pt-1">
-                      <Button
-                        type="submit"
-                        disabled={cargando || !emailValido || !permitirRegistros}
-                        className="w-full text-xs font-semibold py-2.5 h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all"
-                      >
-                        {cargando ? 'Creando cuenta…' : 'Crear Cuenta'}
-                        <ArrowRight weight="bold" className="ml-1.5 h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-
-                    <p className="text-[11px] text-muted-foreground text-center pt-1">
-                      Configurarás tu ficha vehicular y odómetro al ingresar al sistema.
-                    </p>
-                  </>
+                    <Button
+                      type="submit"
+                      disabled={cargando || !emailValido}
+                      className="w-full h-10 text-sm font-semibold rounded-lg"
+                    >
+                      {cargando ? 'Iniciando sesión…' : 'Iniciar sesión'}
+                      <ArrowRight weight="bold" className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </form>
                 )}
-              </form>
-            )}
+
+                {/* ================= FORMULARIO REGISTRO ================= */}
+                {modo === 'registro' && (
+                  <form onSubmit={handleRegistro} className="space-y-3.5">
+                    {!permitirRegistros ? (
+                      <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+                        <WarningCircle weight="fill" className="h-5 w-5 shrink-0 text-amber-500 mt-0.5" aria-hidden="true" />
+                        <div>
+                          <span className="font-semibold block text-sm">Registros deshabilitados</span>
+                          <p className="text-muted-foreground mt-0.5 leading-normal">
+                            El registro de nuevos usuarios está cerrado temporalmente por el Administrador. Si necesitas una cuenta, contacta a Herwing Eduardo Vázquez Macías.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="reg-nombre" className="text-xs font-medium">
+                            Nombre completo
+                          </Label>
+                          <div className="relative">
+                            <User
+                              weight="duotone"
+                              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <Input
+                              id="reg-nombre"
+                              autoComplete="name"
+                              value={nombre}
+                              onChange={(e) => setNombre(e.target.value.toUpperCase())}
+                              placeholder="NOMBRE Y APELLIDOS"
+                              className="pl-9 h-10 text-base sm:text-xs font-semibold uppercase"
+                              required
+                              autoFocus
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="reg-email" className="text-xs font-medium">
+                            Correo institucional
+                          </Label>
+                          <div className="relative">
+                            <EnvelopeSimple
+                              weight="duotone"
+                              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <Input
+                              id="reg-email"
+                              type="email"
+                              autoComplete="email"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                              placeholder="nombre.apellido@soyneto.com"
+                              className="pl-9 h-10 text-base sm:text-sm"
+                              required
+                            />
+                          </div>
+                          {email && !emailValido && (
+                            <p className="text-[11px] text-amber-500 flex items-center gap-1">
+                              <WarningCircle weight="bold" aria-hidden="true" />
+                              Debe ser @soyneto.com
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="reg-password" className="text-xs font-medium">
+                            Contraseña
+                          </Label>
+                          <div className="relative">
+                            <LockKey
+                              weight="duotone"
+                              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <Input
+                              id="reg-password"
+                              type={showPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              placeholder="Mínimo 6 caracteres"
+                              className="pl-9 pr-10 h-10 text-base sm:text-sm"
+                              required
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                              onClick={() => setShowPassword((v) => !v)}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
+                            >
+                              {showPassword ? (
+                                <EyeSlash className="h-4 w-4" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+
+                        <Button
+                          type="submit"
+                          disabled={cargando || !emailValido || !permitirRegistros}
+                          className="w-full h-10 text-sm font-semibold rounded-lg mt-1"
+                        >
+                          {cargando ? 'Creando cuenta…' : 'Crear cuenta'}
+                          <ArrowRight weight="bold" className="ml-1.5 h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </>
+                    )}
+                  </form>
+                )}
+
+                {/* Separador + Cambio de modo estilo login-04 */}
+                <div className="relative flex items-center justify-center">
+                  <Separator />
+                  <span className="absolute bg-card px-2 text-[11px] text-muted-foreground">
+                    Acceso interno
+                  </span>
+                </div>
+
+                <div className="text-center text-xs text-muted-foreground">
+                  {modo === 'login' ? (
+                    <>
+                      ¿Aún no tienes cuenta?{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModo('registro');
+                          setErrorMsg('');
+                        }}
+                        className="font-semibold text-foreground underline underline-offset-4 hover:text-primary transition-colors cursor-pointer"
+                      >
+                        Regístrate
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      ¿Ya tienes cuenta?{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModo('login');
+                          setErrorMsg('');
+                        }}
+                        className="font-semibold text-foreground underline underline-offset-4 hover:text-primary transition-colors cursor-pointer"
+                      >
+                        Inicia sesión
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* ================= COLUMNA DERECHA: IMAGEN CORPORATIVA (login-04) ================= */}
+            <div className="relative hidden md:block bg-muted overflow-hidden min-h-[460px]">
+              <img
+                src="/hero-ingeniero.png"
+                alt="Soporte Técnico Tiendas Neto"
+                className="absolute inset-0 h-full w-full object-cover object-center dark:brightness-[0.82]"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
+              <div className="absolute bottom-5 left-5 right-5 rounded-xl bg-slate-950/70 backdrop-blur-md border border-white/10 p-4 text-white">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-semibold">
+                    CIA Sureste
+                  </span>
+                </div>
+                <p className="text-xs text-slate-200 leading-relaxed">
+                  Planeación de rutas, agenda semanal y conciliación de combustible para Soporte Técnico.
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
+        </Card>
 
-        {/* Pie de pantalla */}
-        <div className="text-center sm:text-left text-[11px] text-muted-foreground pt-4 border-t border-border/40">
-          Tiendas Neto · Soporte Técnico CIA Sureste
-        </div>
-      </div>
-
-      {/* ================= COLUMNA DERECHA: HERO VISUAL DEL INGENIERO ================= */}
-      <div className="relative hidden lg:block bg-slate-950 overflow-hidden">
-        <img
-          src="/hero-ingeniero.png"
-          alt="Soporte Técnico Tiendas Neto"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
-        />
-
-        {/* Gradiente */}
-        <div className="absolute inset-0 bg-linear-to-t from-slate-950/90 via-slate-950/25 to-slate-950/10" />
-
-        {/* Tarjeta corporativa limpia */}
-        <div className="absolute bottom-8 left-8 right-8 p-5 rounded-2xl bg-card/85 backdrop-blur-xl border border-white/10 shadow-2xl">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
-              Soporte Técnico · CIA Sureste
-            </span>
-          </div>
-          <p className="text-sm font-medium text-foreground leading-relaxed">
-            Planeación y ruteo de visitas a sucursales en CIA Sureste.
-          </p>
-          <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground border-t border-border/40 pt-2.5">
-            <span className="font-semibold text-foreground">Soporte Técnico</span>
-            <span>Tiendas Neto</span>
-          </div>
-        </div>
+        <p className="px-4 text-center text-[11px] text-muted-foreground text-balance">
+          Tiendas Neto · Plataforma operativa interna de Soporte Técnico CIA Sureste.
+        </p>
       </div>
     </div>
   );
