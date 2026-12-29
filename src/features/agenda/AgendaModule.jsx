@@ -224,21 +224,37 @@ function extraerParadasDeRuta(ruta, porNombre, regionSoporte, baseDefault) {
   return rows;
 }
 
-function buscarRutaParaDia(historial, { fecha, ingeniero, fuente }) {
-  if (!Array.isArray(historial) || !fecha) return null;
+function buscarRutasDelDia(historial, { fecha, ingeniero }) {
+  if (!Array.isArray(historial) || !fecha) return { ant: null, comp: null };
   const delDia = historial.filter((h) => {
     const coincideIng = !h.ingeniero || !ingeniero || h.ingeniero === ingeniero;
     return h.fecha === fecha && coincideIng;
   });
-  if (!delDia.length) return null;
+  if (!delDia.length) return { ant: null, comp: null };
 
-  const comp = delDia.find((h) => (h.tipo || 'comprobacion') === 'comprobacion');
-  const ant = delDia.find((h) => h.tipo === 'anticipo');
+  const comp = delDia.find((h) => (h.tipo || 'comprobacion') === 'comprobacion') || null;
+  const ant = delDia.find((h) => h.tipo === 'anticipo') || null;
+  return { ant, comp };
+}
 
-  if (fuente === 'anticipo') return ant || null;
-  if (fuente === 'comprobacion') return comp || null;
-  // Combinado: prioriza Comprobación (real) si existe; si no, Anticipo (proyección)
-  return comp || ant || null;
+function mergeFilasPreservandoEdiciones(nuevas, prevLista = []) {
+  return nuevas.map((row, idx) => {
+    const match =
+      prevLista.find((p, pIdx) => p.tienda === row.tienda && pIdx === idx) ||
+      prevLista.find((p) => p.tienda === row.tienda);
+    if (!match) return row;
+    const actsPrev = normalizarActividadesItem(match);
+    const actsFinal = actsPrev.length > 0 ? actsPrev : row.actividades;
+    return {
+      ...row,
+      id: match.id || row.id,
+      actividades: actsFinal,
+      actividad: formatearActividadesTexto(actsFinal),
+      detalle: match.detalle ?? row.detalle,
+      status: match.status || row.status,
+      comentarios: match.comentarios ?? row.comentarios,
+    };
+  });
 }
 
 function construirSemanaDesdeBitacora({
@@ -255,30 +271,59 @@ function construirSemanaDesdeBitacora({
   return DIAS_META.map((meta) => {
     const fecha = sumarDiasISO(lunesIso, meta.offset);
     const prev = prevDias?.find((d) => d.fecha === fecha);
-    const ruta = buscarRutaParaDia(historial, { fecha, ingeniero, fuente });
-    const nuevasProg = extraerParadasDeRuta(ruta, porNombre, regionSoporte, baseDefault);
+    const { ant, comp } = buscarRutasDelDia(historial, { fecha, ingeniero });
 
-    // Si ya había ediciones del usuario para las mismas tiendas ese día, conservar actividades/detalle/status/comentarios
     const prevProg = prev?.programadas || [];
-    const mergedProg = nuevasProg.length > 0
-      ? nuevasProg.map((row, idx) => {
-          const match =
-            prevProg.find((p, pIdx) => p.tienda === row.tienda && pIdx === idx) ||
-            prevProg.find((p) => p.tienda === row.tienda);
-          if (!match) return row;
-          const actsPrev = normalizarActividadesItem(match);
-          const actsFinal = actsPrev.length > 0 ? actsPrev : row.actividades;
-          return {
-            ...row,
-            id: match.id || row.id,
-            actividades: actsFinal,
-            actividad: formatearActividadesTexto(actsFinal),
-            detalle: match.detalle ?? row.detalle,
-            status: match.status || row.status,
-            comentarios: match.comentarios ?? row.comentarios,
-          };
-        })
-      : prevProg;
+    const prevAdd = prev?.adicionales || [];
+
+    let nuevasProg = [];
+    let desviosDesdeComp = [];
+    let tipoFuenteDia = null;
+
+    if (fuente === 'anticipo') {
+      nuevasProg = extraerParadasDeRuta(ant, porNombre, regionSoporte, baseDefault);
+      tipoFuenteDia = ant ? 'anticipo' : null;
+    } else if (fuente === 'comprobacion') {
+      nuevasProg = extraerParadasDeRuta(comp, porNombre, regionSoporte, baseDefault);
+      tipoFuenteDia = comp ? 'comprobacion' : null;
+    } else if (ant && comp) {
+      // Modo Combinado con Anticipo + Comprobación:
+      // 1) Programadas conserva el plan original del Anticipo (actualizando km real si se visitó en Comprobación).
+      // 2) Cualquier tienda visitada en Comprobación que NO estaba en el Anticipo entra en Adicionales y Desvíos.
+      const paradasAnt = extraerParadasDeRuta(ant, porNombre, regionSoporte, baseDefault);
+      const paradasComp = extraerParadasDeRuta(comp, porNombre, regionSoporte, baseDefault);
+      const tiendasAntSet = new Set(paradasAnt.map((r) => r.tienda));
+      const kmRealPorTienda = new Map(paradasComp.map((r) => [r.tienda, r.km]));
+
+      nuevasProg = paradasAnt.map((r) =>
+        kmRealPorTienda.has(r.tienda) ? { ...r, km: kmRealPorTienda.get(r.tienda) } : r
+      );
+
+      desviosDesdeComp = paradasComp
+        .filter((r) => !tiendasAntSet.has(r.tienda) && !/^RESGUARDO\b/i.test(r.tienda))
+        .map((r) => ({
+          ...r,
+          actividades: ['ATENCION DE INCIDENCIA'],
+          actividad: 'ATENCION DE INCIDENCIA',
+        }));
+
+      tipoFuenteDia = 'comprobacion';
+    } else {
+      const rutaUnica = comp || ant;
+      nuevasProg = extraerParadasDeRuta(rutaUnica, porNombre, regionSoporte, baseDefault);
+      tipoFuenteDia = rutaUnica ? (rutaUnica.tipo || 'comprobacion') : null;
+    }
+
+    const mergedProg =
+      nuevasProg.length > 0 ? mergeFilasPreservandoEdiciones(nuevasProg, prevProg) : prevProg;
+
+    let mergedAdd = prevAdd;
+    if (desviosDesdeComp.length > 0) {
+      const desviosMerged = mergeFilasPreservandoEdiciones(desviosDesdeComp, prevAdd);
+      const tiendasDesvioSet = new Set(desviosMerged.map((d) => d.tienda));
+      const manualesPrevios = prevAdd.filter((p) => !tiendasDesvioSet.has(p.tienda));
+      mergedAdd = [...manualesPrevios, ...desviosMerged];
+    }
 
     const adminSabado =
       meta.diaSemana === 6
@@ -294,9 +339,9 @@ function construirSemanaDesdeBitacora({
       diaSemana: meta.diaSemana,
       corto: meta.corto,
       largo: meta.largo,
-      tipoFuenteDia: ruta ? (ruta.tipo || 'comprobacion') : null,
+      tipoFuenteDia,
       programadas: mergedProg,
-      adicionales: prev?.adicionales || [],
+      adicionales: mergedAdd,
       adminSabado,
     };
   });
